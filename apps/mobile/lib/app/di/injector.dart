@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../experience/app_experience_controller.dart';
 import '../platform/device_photo_pickers.dart';
 import '../platform/device_video_picker.dart';
+import '../platform/firebase_setup.dart';
 import '../platform/in_app_arrival_camera.dart';
 import '../router/app_router.dart' show appNavigatorKey;
 import 'in_call_chat_adapter.dart';
@@ -65,7 +66,11 @@ Future<void> configureDependencies(AppConfig config, AppLogger logger) async {
   backendConfigured = config.validate().isEmpty;
   if (backendConfigured) {
     final client = await initSupabase(config);
-    final session = SupabaseSessionGateway(client);
+    final session = SupabaseSessionGateway(
+      client,
+      api: () => sl<ApiClient>(),
+      otp: await firebasePhoneOtp(config.firebase),
+    );
     sl
       ..registerSingleton<SessionGateway>(session)
       ..registerSingleton<AccessTokenProvider>(session)

@@ -213,3 +213,20 @@ select case when (select count(*) from gifts.catalogue where name ilike '%gift%'
                  'premium_gift=Yacht:150000,super_gift=Rocket:200000,elite_gift=Castle:300000'
             then 'PASS gift catalogue has recognisable names and unchanged prices'
             else 'FAIL gift catalogue names/prices: ' || (select string_agg(id || '=' || name || ':' || diamond_price, ',' order by sort_order) from gifts.catalogue) end;
+-- Sign-in SMS daily allowance (2026-12-01): 3 per number per day, then NULL.
+-- Each call is its own statement so they run in this order.
+create temp table sms_t (step int, v text);
+insert into sms_t select 1, coalesce(identity.take_sms_allowance(repeat('a', 64), date '2026-12-01', 3)::text, 'null');
+insert into sms_t select 2, coalesce(identity.take_sms_allowance(repeat('a', 64), date '2026-12-01', 3)::text, 'null');
+insert into sms_t select 3, coalesce(identity.take_sms_allowance(repeat('a', 64), date '2026-12-01', 3)::text, 'null');
+insert into sms_t select 4, coalesce(identity.take_sms_allowance(repeat('a', 64), date '2026-12-01', 3)::text, 'null');
+insert into sms_t select 5, coalesce(identity.take_sms_allowance(repeat('b', 64), date '2026-12-01', 3)::text, 'null');
+insert into sms_t select 6, coalesce(identity.take_sms_allowance(repeat('a', 64), date '2026-12-02', 3)::text, 'null');
+insert into sms_t select 7, (select count(*) from identity.sms_daily_allowance where phone_hash = repeat('a', 64))::text;
+insert into sms_t select 8, coalesce(identity.take_sms_allowance('not-a-hash', date '2026-12-01', 3)::text, 'null');
+select case when (select string_agg(v, ',' order by step) from sms_t) = '2,1,0,null,2,2,1,null'
+            then 'PASS sms allowance: 3 per number per day, separate numbers, next day resets, old rows pruned'
+            else 'FAIL sms allowance: ' || (select string_agg(v, ',' order by step) from sms_t) end;
+set role authenticated;
+select pg_temp.expect_error($q$ select * from identity.sms_daily_allowance $q$, 'authenticated role cannot read sms allowance');
+reset role;

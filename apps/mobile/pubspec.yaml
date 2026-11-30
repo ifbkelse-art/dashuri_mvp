@@ -51,6 +51,8 @@ dependencies:
     path: ../../packages/features/video_call
   feature_wallet:
     path: ../../packages/features/wallet
+  firebase_auth: ^7.1.0
+  firebase_core: ^5.2.0
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.1

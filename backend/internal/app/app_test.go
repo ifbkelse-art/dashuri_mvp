@@ -47,9 +47,11 @@ func TestEveryContractRouteIsMountedAndAuthenticated(t *testing.T) {
 			req := httptest.NewRequest(strings.ToUpper(m[1]), concrete, strings.NewReader(`{}`))
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
-			webhook := strings.Contains(path, "/webhooks/")
+			// Webhooks and phone sign-in (/v1/auth/…) are public: they only
+			// have to be mounted.
+			webhook := strings.Contains(path, "/webhooks/") || strings.HasPrefix(path, "/v1/auth/")
 			switch {
-			case webhook && rr.Code == http.StatusNotFound:
+			case webhook && (rr.Code == http.StatusNotFound || rr.Code == http.StatusMethodNotAllowed):
 				t.Errorf("%s %s not mounted", m[1], path)
 			case !webhook && rr.Code != http.StatusUnauthorized:
 				t.Errorf("%s %s: got %d, want 401 without token", m[1], path, rr.Code)

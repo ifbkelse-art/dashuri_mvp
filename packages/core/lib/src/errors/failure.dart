@@ -59,8 +59,13 @@ final class BusinessRuleFailure extends Failure {
 }
 
 final class RateLimitedFailure extends Failure {
-  const RateLimitedFailure({this.retryAfter, super.message})
-    : super(code: 'rate_limited');
+  /// [code] is the server's problem code when it is more specific than
+  /// `rate_limited` (e.g. `otp_daily_limit`).
+  const RateLimitedFailure({
+    this.retryAfter,
+    super.message,
+    super.code = 'rate_limited',
+  });
 
   final Duration? retryAfter;
 }

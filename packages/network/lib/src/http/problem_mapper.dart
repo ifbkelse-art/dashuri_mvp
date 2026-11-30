@@ -21,7 +21,10 @@ Failure failureFromProblem(int? status, Object? body) {
               message: detail,
             )
           : ConflictFailure(code: code, message: detail),
-    429 => RateLimitedFailure(message: detail),
+    429 => RateLimitedFailure(
+      code: code == 'unknown' ? 'rate_limited' : code,
+      message: detail,
+    ),
     _ when status != null && status >= 500 => ServerFailure(
       code: code,
       message: detail,

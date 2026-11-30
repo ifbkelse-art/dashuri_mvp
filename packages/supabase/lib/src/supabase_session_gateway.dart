@@ -2,12 +2,27 @@ import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_network/dashuri_network.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
-/// Supabase Auth (phone OTP) behind the [SessionGateway] contract.
+import 'phone_otp_provider.dart';
+
+/// Supabase Auth behind the [SessionGateway] contract.
+///
+/// Phone OTP: with [otp] and [api] (Firebase phone auth, 1 Dec 2026) the API
+/// first checks the number's daily SMS allowance, [otp] sends and checks the
+/// code, and the API exchanges the provider's ID token for a normal Supabase
+/// session, stored with `setSession`. Without them, Supabase Auth's built-in
+/// SMS is used (local `supabase start` with test OTPs).
 final class SupabaseSessionGateway
     implements SessionGateway, AccessTokenProvider {
-  SupabaseSessionGateway(this._client);
+  SupabaseSessionGateway(
+    this._client, {
+    ApiClient Function()? api,
+    PhoneOtpProvider? otp,
+  }) : _api = api,
+       _otp = otp;
 
   final sb.SupabaseClient _client;
+  final ApiClient Function()? _api;
+  final PhoneOtpProvider? _otp;
 
   @override
   Stream<AuthSession?> watchSession() =>
@@ -28,14 +43,31 @@ final class SupabaseSessionGateway
   }
 
   @override
-  Future<Result<void>> requestPhoneOtp(String e164Phone) =>
-      _guard(() => _client.auth.signInWithOtp(phone: e164Phone));
+  Future<Result<void>> requestPhoneOtp(String e164Phone) async {
+    final api = _api;
+    final otp = _otp;
+    if (api == null || otp == null) {
+      return _guard(() => _client.auth.signInWithOtp(phone: e164Phone));
+    }
+    final allowance = await api().post<void>(
+      '/v1/auth/phone/allowance',
+      body: {'phone': e164Phone},
+      decode: (_) {},
+    );
+    if (allowance case Err(:final failure)) return Err(failure);
+    return otp.sendCode(e164Phone);
+  }
 
   @override
   Future<Result<AuthSession>> verifyPhoneOtp({
     required String e164Phone,
     required String code,
   }) async {
+    final api = _api;
+    final otp = _otp;
+    if (api != null && otp != null) {
+      return _verifyThroughProvider(api(), otp, e164Phone, code);
+    }
     final result = await _guard(
       () => _client.auth.verifyOTP(
         phone: e164Phone,
@@ -52,6 +84,50 @@ final class SupabaseSessionGateway
       },
       Err(:final failure) => Err(failure),
     };
+  }
+
+  Future<Result<AuthSession>> _verifyThroughProvider(
+    ApiClient api,
+    PhoneOtpProvider otp,
+    String e164Phone,
+    String code,
+  ) async {
+    final String idToken;
+    switch (await otp.verifyCode(e164Phone: e164Phone, code: code)) {
+      case Err(:final failure):
+        return Err(failure);
+      case Success(:final value):
+        idToken = value;
+    }
+    final exchanged = await api.post<String>(
+      '/v1/auth/phone/session',
+      body: {'id_token': idToken},
+      decode: (json) =>
+          (json! as Map<String, Object?>)['refresh_token']! as String,
+    );
+    // The provider's own session is not needed after the exchange.
+    await otp.signOut();
+    switch (exchanged) {
+      case Err(:final failure):
+        return Err(failure);
+      case Success(value: final refreshToken):
+        final stored = await _guard(
+          () => _client.auth.setSession(refreshToken),
+        );
+        switch (stored) {
+          case Err(:final failure):
+            return Err(failure);
+          case Success(:final value):
+            final session = _map(value.session);
+            return session == null
+                ? const Err(
+                    UnauthenticatedFailure(
+                      message: 'No session after OTP verification',
+                    ),
+                  )
+                : Success(session);
+        }
+    }
   }
 
   @override

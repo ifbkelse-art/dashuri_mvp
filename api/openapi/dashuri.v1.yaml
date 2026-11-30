@@ -13,6 +13,7 @@ security:
 tags:
   - name: accounts
   - name: admin
+  - name: auth
   - name: calls
   - name: chat
   - name: discovery
@@ -31,6 +32,96 @@ tags:
   - name: wallet
   - name: webhooks
 paths:
+  /v1/auth/phone/allowance:
+    post:
+      operationId: takePhoneSmsAllowance
+      tags: [auth]
+      summary: Check and record one sign-in SMS for a number (daily limit)
+      description: "Public. Call right before asking Firebase to send a code. Counts one SMS for the number (default limit 3 per number per day, IST). Firebase test numbers in OTP_UNLIMITED_NUMBERS are not counted."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone]
+              properties:
+                phone: {type: string, description: "+91XXXXXXXXXX or the 10 digits", example: "+919876543210"}
+      responses:
+        "200":
+          description: SMS allowed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed, remaining_today, daily_limit]
+                properties:
+                  allowed: {type: boolean}
+                  remaining_today: {type: integer, example: 2}
+                  daily_limit: {type: integer, example: 3}
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          description: "`code` one of: otp_daily_limit, rate_limited"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "`code` otp_not_configured"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/auth/phone/session:
+    post:
+      operationId: createPhoneSession
+      tags: [auth]
+      summary: Exchange a Firebase phone ID token for a Supabase session
+      description: "Public. The API verifies the Firebase ID token (Google keys, aud/iss = Firebase project, phone sign-in) and returns a normal Supabase session for that number; clients store it with setSession. The user is created on first sign-in."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id_token]
+              properties:
+                id_token: {type: string, description: Firebase ID token after phone sign-in}
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, refresh_token, token_type, expires_in]
+                properties:
+                  access_token: {type: string}
+                  refresh_token: {type: string}
+                  token_type: {type: string, example: bearer}
+                  expires_in: {type: integer}
+                  expires_at: {type: integer}
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          description: "`code` account_banned"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "503":
+          description: "`code` one of: otp_not_configured, otp_session_unavailable"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /v1/me:
     get:
       operationId: getMe

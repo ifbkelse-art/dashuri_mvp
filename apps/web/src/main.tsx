@@ -18,5 +18,5 @@ if (import.meta.env.VITE_DEMO === '1') {
   root.render(<main className="signin"><div className="banner error" role="alert">Not configured. Missing: {missing.join(', ')}. Copy .env.example to .env.local.</div></main>);
 } else {
   const supabase = createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'dashuri-web-auth' } });
-  root.render(<StrictMode><AuthProvider supabase={supabase} apiBaseUrl={cfg.apiBaseUrl}><App /></AuthProvider></StrictMode>);
+  root.render(<StrictMode><AuthProvider supabase={supabase} apiBaseUrl={cfg.apiBaseUrl} firebase={cfg.firebase}><App /></AuthProvider></StrictMode>);
 }

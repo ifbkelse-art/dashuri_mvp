@@ -21,6 +21,7 @@ final class AppConfig extends Equatable {
     this.giftsEnabled = false,
     this.arrivalPhotosEnabled = false,
     this.payoutsEnabled = false,
+    this.firebase,
   });
 
   /// Reads `--dart-define` values. Missing values are empty strings;
@@ -53,6 +54,14 @@ final class AppConfig extends Equatable {
       'DASHURI_ARRIVAL_PHOTOS_ENABLED',
     ),
     payoutsEnabled: const bool.fromEnvironment('DASHURI_PAYOUTS_ENABLED'),
+    firebase: FirebaseConfig.fromValues(
+      apiKey: const String.fromEnvironment('DASHURI_FIREBASE_API_KEY'),
+      appId: const String.fromEnvironment('DASHURI_FIREBASE_APP_ID'),
+      projectId: const String.fromEnvironment('DASHURI_FIREBASE_PROJECT_ID'),
+      messagingSenderId: const String.fromEnvironment(
+        'DASHURI_FIREBASE_MESSAGING_SENDER_ID',
+      ),
+    ),
   );
 
   final AppEnvironment environment;
@@ -101,6 +110,12 @@ final class AppConfig extends Equatable {
   /// authority (PAYOUTS_ENABLED); turn both on together.
   final bool payoutsEnabled;
 
+  /// Firebase app settings for phone sign-in (docs/auth/PHONE_OTP.md). When
+  /// set, sign-in codes are sent by Firebase and the Go API exchanges the
+  /// result for a Supabase session; when null, Supabase Auth's built-in SMS
+  /// is used (local `supabase start`). These values are public identifiers.
+  final FirebaseConfig? firebase;
+
   /// Names of missing required values; empty when the config is usable.
   List<String> validate() => [
     if (apiBaseUrl.toString().isEmpty) 'DASHURI_API_BASE_URL',
@@ -122,5 +137,40 @@ final class AppConfig extends Equatable {
     giftsEnabled,
     arrivalPhotosEnabled,
     payoutsEnabled,
+    firebase,
   ];
+}
+
+/// Firebase app identifiers (from the Firebase console's Android or web app
+/// settings). Not secrets: they ship in every Firebase app.
+final class FirebaseConfig extends Equatable {
+  const FirebaseConfig({
+    required this.apiKey,
+    required this.appId,
+    required this.projectId,
+    required this.messagingSenderId,
+  });
+
+  /// Null unless every value is present.
+  static FirebaseConfig? fromValues({
+    required String apiKey,
+    required String appId,
+    required String projectId,
+    required String messagingSenderId,
+  }) => [apiKey, appId, projectId, messagingSenderId].any((v) => v.isEmpty)
+      ? null
+      : FirebaseConfig(
+          apiKey: apiKey,
+          appId: appId,
+          projectId: projectId,
+          messagingSenderId: messagingSenderId,
+        );
+
+  final String apiKey;
+  final String appId;
+  final String projectId;
+  final String messagingSenderId;
+
+  @override
+  List<Object?> get props => [apiKey, appId, projectId, messagingSenderId];
 }

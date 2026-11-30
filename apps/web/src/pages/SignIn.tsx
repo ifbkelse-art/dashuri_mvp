@@ -2,6 +2,23 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { LegalFooter } from '../components/LegalFooter';
 import { LoginHelp } from '../components/LoginHelp';
+import { RECAPTCHA_CONTAINER_ID } from '../auth/firebasePhone';
+import { ApiError } from '../lib/api';
+
+/** Customer-facing message. Never shows provider internals (SMS gateway errors). */
+export function signInError(x: unknown, sent: boolean): string {
+  const code = x instanceof ApiError ? x.code : '';
+  const status = x instanceof ApiError ? x.status : -1;
+  if (status === 0) return "Can't reach the server. Check your connection and try again.";
+  if (code === 'otp_daily_limit') return "This number has used today's sign-in codes. Please try again tomorrow.";
+  if (status === 429) return 'Too many attempts. Please wait a few minutes before trying again.';
+  if (code === 'otp_provider_unavailable') return "We couldn't reach the SMS service. Try again in a minute.";
+  if (code === 'account_banned') return 'This account has been banned. Contact support if you think this is a mistake.';
+  if (!sent) return "We couldn't send a code to this number. Check the number and try again.";
+  const m = x instanceof Error ? x.message.toLowerCase() : '';
+  if (code === 'otp_expired' || m.includes('expired')) return 'That code has expired. Go back and request a new one.';
+  return 'That code is not right. Please check it and try again.';
+}
 
 export function SignIn() {
   const { sendCode, verifyCode, api } = useAuth();
@@ -15,11 +32,7 @@ export function SignIn() {
     e.preventDefault(); setBusy(true); setErr(null);
     try { if (!sent) { await sendCode(phone); setSent(true); } else await verifyCode(phone, code); }
     catch (x) {
-      // Never show provider internals (e.g. SMS gateway errors) to the customer.
-      const m = x instanceof Error ? x.message.toLowerCase() : '';
-      setErr(!sent
-        ? "We couldn't send a code to this number. Check the number and try again."
-        : m.includes('expired') ? 'That code has expired. Go back and request a new one.' : 'That code is not right. Please check it and try again.');
+      setErr(signInError(x, sent));
     }
     finally { setBusy(false); }
   }
@@ -35,6 +48,7 @@ export function SignIn() {
           <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required />
         </label>}
         {err && <div className="banner error" role="alert">{err}</div>}
+        <div id={RECAPTCHA_CONTAINER_ID} />
         <button className="btn" disabled={busy}>{busy ? 'Please wait…' : sent ? 'Verify and continue' : 'Send code'}</button>
         <p className="fine">By continuing you accept our <a href="/terms/" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</p>
       </form>

@@ -146,6 +146,17 @@ type Config struct {
 	// by Validate (2026-11-27).
 	ArrivalPhotoAutoApproveUnscanned bool
 
+	// Phone sign-in (docs/auth/PHONE_OTP.md): Firebase phone auth sends and
+	// checks the code; the API verifies the Firebase ID token and issues a
+	// Supabase session with the Auth admin API.
+	FirebaseProjectID    string // Firebase project id (aud/iss of ID tokens)
+	SupabaseAuthAdminKey string // secret: Supabase secret (service role) key
+	// OTPDailyLimit is sign-in SMS per number per day (IST); default 3.
+	OTPDailyLimit int
+	// OTPUnlimitedNumbers skip the daily limit: Firebase test numbers that
+	// never receive a real SMS. OTP_UNLIMITED_NUMBERS="+919999999999,…"
+	OTPUnlimitedNumbers []string
+
 	// AdminOrigins are the browser origins of the admin web console allowed
 	// by CORS (ADMIN_ORIGINS, comma-separated). Empty: CORS off.
 	AdminOrigins []string
@@ -222,6 +233,11 @@ func Load() (Config, error) {
 
 		AdminOrigins: getList("ADMIN_ORIGINS"),
 
+		FirebaseProjectID:    strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID")),
+		SupabaseAuthAdminKey: strings.TrimSpace(os.Getenv("SUPABASE_AUTH_ADMIN_KEY")),
+		OTPDailyLimit:        getInt("OTP_DAILY_LIMIT_PER_NUMBER", 3),
+		OTPUnlimitedNumbers:  getList("OTP_UNLIMITED_NUMBERS"),
+
 		DiscoveryVerifiedBoostXP: getNonNegativeInt64("DISCOVERY_VERIFIED_BOOST_XP", DefaultDiscoveryVerifiedBoostXP),
 	}
 	return c, c.Validate()
@@ -279,6 +295,11 @@ func (c Config) Validate() error {
 	// unscanned photos is a development/staging convenience only.
 	if c.Env == "production" && c.ArrivalPhotoAutoApproveUnscanned {
 		return fmt.Errorf("config: ARRIVAL_PHOTO_AUTO_APPROVE_UNSCANNED is not allowed in production (photos must be moderated)")
+	}
+	for _, n := range c.OTPUnlimitedNumbers {
+		if !strings.HasPrefix(n, "+91") || len(n) != 13 {
+			return fmt.Errorf("config: OTP_UNLIMITED_NUMBERS entries must be +91XXXXXXXXXX")
+		}
 	}
 	if c.Env == "development" {
 		return nil
