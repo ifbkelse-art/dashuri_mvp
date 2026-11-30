@@ -29,6 +29,11 @@ android {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         // TODO(founder): confirm before first Play upload — the applicationId can never change afterwards.
         applicationId = "com.bkenterprises.dashuri"
+        // Sideloaded demo builds only (e.g. DASHURI_APP_ID_SUFFIX=.rzpdemo) so they
+        // install next to the Play app. Never set it for Play uploads.
+        (project.findProperty("DASHURI_APP_ID_SUFFIX") ?: System.getenv("DASHURI_APP_ID_SUFFIX"))
+            ?.toString()?.takeIf { it.isNotBlank() }
+            ?.let { applicationIdSuffix = it }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
