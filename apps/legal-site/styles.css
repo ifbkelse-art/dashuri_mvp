@@ -1,0 +1,19 @@
+/* Placeholder styles. Replace when the site is designed. */
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1a1a1a; background: #fff; }
+header, main, footer { max-width: 760px; margin: 0 auto; padding: 16px; }
+header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; border-bottom: 1px solid #ddd; }
+.brand { font-weight: 700; font-size: 20px; color: inherit; text-decoration: none; }
+nav a { margin-right: 12px; }
+h1 { line-height: 1.2; }
+h2 { margin-top: 32px; font-size: 20px; }
+.updated { color: #666; }
+table { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
+th, td { border: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }
+footer { border-top: 1px solid #ddd; color: #555; font-size: 14px; }
+a { color: #761C3B; }
+@media (prefers-color-scheme: dark) {
+  body { color: #eee; background: #121212; }
+  header, footer, th, td { border-color: #333; }
+  .updated, footer { color: #aaa; }
+  a { color: #f0a7c0; }
+}

@@ -33,6 +33,18 @@
         "dev:demo"
       ],
       "port": 5175
+    },
+    {
+      "name": "legal-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5176",
+        "-d",
+        "apps/legal-site"
+      ],
+      "port": 5176
     }
   ]
 }
