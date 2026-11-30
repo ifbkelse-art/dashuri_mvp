@@ -41,7 +41,7 @@ Switches (all OFF/false today): app `DASHURI_USER_CHOICE_BILLING`, server `PLAY_
 | Item | State (from project records, 30 Nov) | Action under Approach B |
 |---|---|---|
 | 6 one-time products `diamonds_4000` … `diamonds_290000` (India) | Active (unless you deactivated them for Approach A) | **Keep active** (reactivate if needed) |
-| Closed testing – Alpha | 0.1.0 (4) in review; 0.1.0 (5) built locally; **0.1.0 (6) built 1 Dec** (`apps/mobile/build/export/dashuri-0.1.0+6.aab`, commit `dfcff5f`, `DASHURI_USER_CHOICE_BILLING=true`, same flags and upload key as build 5) | Upload build 6 **after** Google's onboarding email (step 4.7). Before enrollment Play should show its normal purchase flow, but Google does not document the unenrolled case. |
+| Closed testing – Alpha | 0.1.0 (4) in review; 0.1.0 (5) built locally; **0.1.0 (6) built 1 Dec** (`apps/mobile/build/export/dashuri-0.1.0+6.aab`, commit `dfcff5f`, `DASHURI_USER_CHOICE_BILLING=true`, same flags and upload key as build 5) | **Build 6 will not be released (founder, 1 Dec).** Razorpay ships in **production v1**; build that release with `DASHURI_USER_CHOICE_BILLING=true` after Google's onboarding email (step 4.7). |
 | Licence testers | configured | Keep; use for testing (step 9) |
 | Service account `dashuri-play-verifier@…` | View financial data + Manage orders | **Keep** (it verifies Play purchases and will report external transactions) |
 | RTDN topic `play-rtdn`, push `play-rtdn-push`, job `dashuri-poll-voided` | live in `dashuri-dev` | **Keep** (Play refunds/chargebacks) |
