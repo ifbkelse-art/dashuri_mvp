@@ -22,6 +22,14 @@ type Deps struct {
 	Console ConsoleRepository
 	// Events pushes wallet.updated to the adjusted user (optional).
 	Events Publisher
+	// Finance is the read model for the finance overview (nil → 503).
+	Finance FinanceRepository
+	// FinanceStatus describes which payment / payout rails are configured.
+	FinanceStatus FinanceStatus
+	// PlayServiceFeeBPS (PLAY_SERVICE_FEE_BPS) and AltTaxBPS feed the Google
+	// fee ESTIMATES in the finance summary. 0 = no estimate shown.
+	PlayServiceFeeBPS int64
+	AltTaxBPS         int64
 }
 
 // Publisher sends realtime hints (satisfied by wiring.Publisher).

@@ -1,12 +1,12 @@
 {
   "pins" : [
     {
-      "identity" : "core-ios-sdk",
+      "identity" : "razorpay-pod",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/cashfree/core-ios-sdk",
+      "location" : "https://github.com/razorpay/razorpay-pod.git",
       "state" : {
-        "revision" : "173208a2154ad733841346ff8b94cd63cac13905",
-        "version" : "2.5.3"
+        "revision" : "5f7eb7e716309ad31fdd485138d46be7bdf5b919",
+        "version" : "1.5.9"
       }
     },
     {

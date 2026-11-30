@@ -4,8 +4,8 @@ Static marketing and policy site (built 25 Nov 2026). There are no dependencies 
 
 ## Pages
 
-- **Marketing:** `/`, `/hosts/`, `/safety/`, `/contact/`.
-- **Policies (version 1.0):** `/terms/`, `/privacy/`, `/community-guidelines/`, `/child-safety/`, `/refunds/`, `/host-agreement/`, `/grievance/`, `/delete-account/`, plus a `/legal/` index with company information and the 404 page.
+- **Marketing:** `/`, `/about/`, `/pricing/`, `/hosts/`, `/safety/`, `/contact/`.
+- **Policies (version 1.0):** `/terms/`, `/privacy/`, `/community-guidelines/`, `/child-safety/`, `/refunds/`, `/shipping/`, `/cancellation/`, `/host-agreement/`, `/grievance/`, `/delete-account/`, plus a `/legal/` index with company information and the 404 page.
 
 Google Play Console needs three of these URLs:
 - privacy policy: `/privacy/`;

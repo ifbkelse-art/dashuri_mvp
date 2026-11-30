@@ -7,7 +7,7 @@ import (
 
 func validProduction() Config {
 	return Config{
-		Env: "production", CashfreeEnv: "sandbox",
+		Env: "production", CashfreeEnv: "sandbox", PayoutMode: "IMPS",
 		DatabaseURL: "postgres://x", SupabaseURL: "https://x.supabase.co", SupabaseJWKSURL: "https://x/jwks",
 		SupabaseIssuer: "https://x/auth/v1", PlayPackageName: "app.dashuri", GoogleCredentialsFile: "/creds.json",
 		StreamAPIKey: "k", StreamAPISecret: "s", RealtimeAPIKey: "r",
@@ -50,5 +50,57 @@ func TestIssuerRequiredOutsideDevelopment(t *testing.T) {
 	c.SupabaseIssuer = ""
 	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "SUPABASE_JWT_ISSUER") {
 		t.Fatalf("want issuer required, got %v", err)
+	}
+}
+
+func TestRazorpayKeysMatchEnvironment(t *testing.T) {
+	c := validProduction()
+	c.RazorpayKeyID = "rzp_test_abc"
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "production needs a live key") {
+		t.Fatalf("production accepted a test key: %v", err)
+	}
+	c.RazorpayKeyID = "rzp_live_abc"
+	if err := c.Validate(); err != nil {
+		t.Fatalf("production refused a live key: %v", err)
+	}
+	c.Env = "staging"
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "live keys are only allowed in production") {
+		t.Fatalf("staging accepted a live key: %v", err)
+	}
+	c.RazorpayKeyID = "not_a_key"
+	if err := c.Validate(); err == nil {
+		t.Fatal("accepted a malformed key")
+	}
+}
+
+func TestRazorpayEnabledNeedsAllSecrets(t *testing.T) {
+	c := validProduction()
+	c.RazorpayEnabled, c.RazorpayKeyID, c.RazorpayKeySecret = true, "rzp_live_x", "s"
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "RAZORPAY_WEBHOOK_SECRET") {
+		t.Fatalf("want webhook secret required, got %v", err)
+	}
+	c.RazorpayWebhookSecret = "w"
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	c.PayoutsEnabled = true
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "RAZORPAYX_ACCOUNT_NUMBER") {
+		t.Fatalf("want RazorpayX settings required, got %v", err)
+	}
+}
+
+func TestUserChoiceBillingNeedsTaxRateAndPlayCredentials(t *testing.T) {
+	c := validProduction()
+	c.PlayAltBillingEnabled = true
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "PLAY_ALT_BILLING_TAX_BPS") {
+		t.Fatalf("want tax rate required, got %v", err)
+	}
+	c.PlayAltBillingTaxBPS = 1800
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	c.GoogleCredentialsFile = ""
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "GOOGLE_APPLICATION_CREDENTIALS") {
+		t.Fatalf("want credentials required, got %v", err)
 	}
 }

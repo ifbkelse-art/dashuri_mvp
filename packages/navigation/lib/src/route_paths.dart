@@ -31,8 +31,10 @@ abstract final class RoutePaths {
   static const conversation = '/messages/:conversationId'; // CH02/CH04/CH05
   static const buyDiamonds = '/wallet/buy'; // W02
   static const checkout =
-      '/wallet/checkout/:productId'; // W03/W04 (Play sheet or Cashfree)
+      '/wallet/checkout/:productId'; // W03/W04 (Razorpay checkout)
   static const paymentResult = '/wallet/payment/:orderId'; // W05–W07
+  static const purchaseHistory =
+      '/wallet/purchases'; // purchase history (2026-11-30)
   static const transactions = '/wallet/transactions'; // W08
   static const giftsSent =
       '/wallet/gifts'; // customer gift history (2026-11-26)

@@ -30,6 +30,22 @@ final class PurchaseNeedsVerification extends PurchaseUpdate {
   List<Object?> get props => [productId, purchaseToken, orderId];
 }
 
+/// User choice billing (India): in Google Play's choice screen the user
+/// picked the alternative billing system (Razorpay). Play hands over an
+/// [externalTransactionToken] that must go to the server with the Razorpay
+/// order; the server reports the transaction to Google Play within 24 hours.
+final class PurchaseAlternativeBillingChosen extends PurchaseUpdate {
+  const PurchaseAlternativeBillingChosen(
+    super.productId, {
+    required this.externalTransactionToken,
+  });
+
+  final String externalTransactionToken;
+
+  @override
+  List<Object?> get props => [productId, externalTransactionToken];
+}
+
 final class PurchaseCancelled extends PurchaseUpdate {
   const PurchaseCancelled(super.productId);
 }

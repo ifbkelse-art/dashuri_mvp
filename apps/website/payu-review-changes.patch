@@ -1,0 +1,214 @@
+diff --git a/apps/website/README.md b/apps/website/README.md
+index 273e1f5..4a3ff01 100644
+--- a/apps/website/README.md
++++ b/apps/website/README.md
+@@ -4,8 +4,8 @@ Static marketing and policy site (built 25 Nov 2026). There are no dependencies
+ 
+ ## Pages
+ 
+-- **Marketing:** `/`, `/hosts/`, `/safety/`, `/contact/`.
+-- **Policies (version 1.0):** `/terms/`, `/privacy/`, `/community-guidelines/`, `/child-safety/`, `/refunds/`, `/host-agreement/`, `/grievance/`, `/delete-account/`, plus a `/legal/` index with company information and the 404 page.
++- **Marketing:** `/`, `/about/`, `/pricing/`, `/hosts/`, `/safety/`, `/contact/`.
++- **Policies (version 1.0):** `/terms/`, `/privacy/`, `/community-guidelines/`, `/child-safety/`, `/refunds/`, `/shipping/`, `/cancellation/`, `/host-agreement/`, `/grievance/`, `/delete-account/`, plus a `/legal/` index with company information and the 404 page.
+ 
+ Google Play Console needs three of these URLs:
+ - privacy policy: `/privacy/`;
+diff --git a/apps/website/build.mjs b/apps/website/build.mjs
+index cebca83..0c888ce 100644
+--- a/apps/website/build.mjs
++++ b/apps/website/build.mjs
+@@ -16,6 +16,8 @@ export const logo = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64
+ 
+ const nav = [
+   ['/', 'Home'],
++  ['/about/', 'About us'],
++  ['/pricing/', 'Pricing'],
+   ['/hosts/', 'Become a host'],
+   ['/safety/', 'Safety'],
+   ['/legal/', 'Legal'],
+@@ -40,7 +42,8 @@ function footer() {
+   <div>
+     <a class="brand" href="/" aria-label="${site.name} home">${logo}<span>${site.name}</span></a>
+     <p class="muted">${esc(site.tagline)} For adults 18+ in India.</p>
+-    <p><a href="mailto:${site.supportEmail}">${site.supportEmail}</a> · <a href="/grievance/">Grievance Officer</a></p>
++    <p><a href="mailto:${site.supportEmail}">${site.supportEmail}</a> · ${esc(site.supportPhone)} · <a href="/grievance/">Grievance Officer</a></p>
++    <p class="muted">${esc(site.operatorName)}, ${esc(site.registeredAddress)}</p>
+   </div>
+   <div><h2>Dashuri</h2><ul>${nav.slice(1).map(([h, l]) => `<li><a href="${h}">${l}</a></li>`).join('')}</ul></div>
+   <div><h2>Policies</h2><ul>${legal}</ul></div>
+diff --git a/apps/website/src/legal.mjs b/apps/website/src/legal.mjs
+index b7e4102..5a9f660 100644
+--- a/apps/website/src/legal.mjs
++++ b/apps/website/src/legal.mjs
+@@ -47,7 +47,7 @@ export const legalPages = [
+ <ul>
+ <li>Diamonds are a virtual item used to pay for video calls on Dashuri. They are a limited, personal, non-transferable licence to use a feature of the Service. They are not money, a deposit, a wallet balance, a prepaid payment instrument or property, and they have no cash value.</li>
+ <li>Diamonds cannot be sold, exchanged, gifted to other users, withdrawn or redeemed for cash, except where the law requires a refund.</li>
+-<li>Diamonds are bought through Google Play at the price shown at checkout, which includes applicable taxes. Google Play’s terms also apply to the purchase.</li>
++<li>Diamonds are currently bought through Google Play in the Dashuri app, at the price shown at checkout, which includes applicable taxes. Google Play’s terms also apply to the purchase. We plan to add purchases on our website through a licensed payment partner; when available, the prices on our <a href="/pricing/">Pricing page</a> and these Terms will apply.</li>
+ <li>Purchased Diamonds do not expire while your account is open. Promotional Diamonds that we give for free expire 30 days after we give them. When you spend Diamonds, promotional Diamonds are used first.</li>
+ <li>The full rules on charging, failed calls and refunds are in the <a href="/refunds/">Diamonds, Billing &amp; Refunds Policy</a>.</li>
+ </ul>`],
+@@ -235,11 +235,35 @@ export const legalPages = [
+ <li>When a purchase is refunded or charged back, the Diamonds from that purchase that are still unspent are removed from your wallet. Repeated refund or chargeback abuse may lead to account restrictions.</li>
+ <li>Approved refunds are paid to the original payment method through Google Play.</li>
+ </ul>`],
++      ['Website purchases (once web checkout is available)', '<p>Website purchases are not available yet. When they are, the following will apply to Diamonds bought on our website: email <a href="mailto:{email}">{email}</a> with your order ID within 7 days of purchase. Approved refunds are returned to the original payment method within 5–7 working days. Diamonds already spent on completed calls are not refunded.</p>'],
+       ['Account closure', '<p>Unused Diamonds are lost if you delete your account, so spend or ask about them first. If we close the Service, or close your account for a reason other than a breach of our Terms, we refund unused purchased Diamonds. Promotional Diamonds are never refunded.</p>'],
+       ['Your consumer rights', '<p>Nothing in this policy limits your rights under the Consumer Protection Act, 2019. You can also raise a complaint through our <a href="/grievance/">grievance process</a> or the National Consumer Helpline (1915, consumerhelpline.gov.in).</p>'],
+     ],
+   },
+ 
++  {
++    slug: 'shipping',
++    title: 'Shipping & Delivery Policy',
++    summary: 'Dashuri sells digital Diamonds only. Nothing is shipped, and Diamonds are delivered to your wallet instantly.',
++    sections: [
++      ['Digital goods only', '<p>Dashuri sells Diamonds, a virtual in-app currency used to pay for video calls. We do not sell or ship any physical product, so there are no shipping charges and no delivery address is needed.</p>'],
++      ['How and when Diamonds are delivered', '<p>Diamonds are added to your Dashuri wallet in the app as soon as the payment is confirmed, usually within a few seconds. Each purchase is credited once. Your wallet shows every purchase.</p>'],
++      ['If Diamonds do not arrive', '<p>If your payment was taken but Diamonds were not credited within 30 minutes, email <a href="mailto:{email}">{email}</a> or call {phone} with your order number and the time of payment. We check our records and either credit the Diamonds or refund the payment under the <a href="/refunds/">Billing &amp; Refunds Policy</a>.</p>'],
++      ['Who we are', '<p>Dashuri is operated by {operator}, {address}.</p>'],
++    ],
++  },
++  {
++    slug: 'cancellation',
++    title: 'Cancellation Policy',
++    summary: 'How to cancel a call, a purchase or your account, and what is refunded.',
++    sections: [
++      ['Calls', '<p>You can end a call at any time. You are charged only for the time the call was connected, and a call that never connects is not charged. See the <a href="/refunds/">Billing &amp; Refunds Policy</a>.</p>'],
++      ['Diamond purchases', '<p>Diamonds are digital goods credited immediately, so a purchase cannot be cancelled once the Diamonds are in your wallet. Unspent Diamonds from a purchase that is refunded are removed from your wallet. Refund rules are in the <a href="/refunds/">Billing &amp; Refunds Policy</a>.</p>'],
++      ['No subscriptions', '<p>Dashuri has no subscriptions or recurring charges, so there is nothing to cancel each month.</p>'],
++      ['Your account', '<p>You can delete your account at any time from Settings › Delete account in the app, or by email. See <a href="/delete-account/">Delete your account</a>. Unused Diamonds are lost when an account is deleted.</p>'],
++      ['Questions', '<p>Email <a href="mailto:{email}">{email}</a> or call {phone}.</p>'],
++    ],
++  },
+   {
+     slug: 'host-agreement',
+     title: 'Host Agreement',
+diff --git a/apps/website/src/pages.mjs b/apps/website/src/pages.mjs
+index 4e2d8ff..d5089b3 100644
+--- a/apps/website/src/pages.mjs
++++ b/apps/website/src/pages.mjs
+@@ -67,7 +67,7 @@ function home(site) {
+     <li>Each host shows their rate in Diamonds per minute before you call.</li>
+     <li>Calls that never connect are not charged; reserved Diamonds come back automatically.</li>
+     <li>Your wallet shows every purchase and every call.</li>
+-    <li>Diamonds are added only after Google Play confirms the payment.</li>
++    <li>Diamonds are added as soon as your payment is confirmed.</li>
+   </ul>
+ </div></section>
+ 
+@@ -180,10 +180,90 @@ function contact(site) {
+     <a href="/child-safety/"><strong>Child safety</strong><span>Report a concern about a minor.</span></a>
+     <a href="/delete-account/"><strong>Delete your account</strong><span>Steps with or without the app.</span></a>
+   </div>
++  <h2>Business details</h2>
++  <p>${site.operatorName}<br>${site.registeredAddress}<br>Customer care: <a href="tel:${site.supportPhone.replace(/[^0-9+]/g, '')}">${site.supportPhone}</a><br>Email: <a href="mailto:${site.supportEmail}">${site.supportEmail}</a></p>
+   <p class="muted spaced">In the app you can also use Settings › Help &amp; support.</p>
+ </div></section>`;
+ }
+ 
++function about(site) {
++  return `
++<section class="hero"><div class="wrap">
++  <div>
++    <p class="eyebrow">About us</p>
++    <h1 class="display">Real conversations, face to face.</h1>
++    <p class="lead">Dashuri is a video-calling app for adults in India. It connects you with hosts for one-to-one conversations, with clear prices and safety tools built into every call.</p>
++  </div>
++</div></section>
++
++<section class="section"><div class="wrap split">
++  <div><p class="eyebrow">Our story</p><h2 class="h2">Why we built Dashuri</h2></div>
++  <div>
++    <p class="lead">Good conversation is hard to find. We wanted a simple, honest place to talk to a real person, where you know the price up front and everyone is treated with respect.</p>
++    <p class="muted">Dashuri is a brand of ${site.operatorName}, ${site.registeredAddress}. Udyam registration: ${site.udyam}. Customer care: ${site.supportPhone}.</p>
++  </div>
++</div></section>
++
++<section class="section"><div class="wrap">
++  <div class="section-head"><p class="eyebrow">What we stand for</p><h2 class="h2">Our principles</h2></div>
++  <div class="grid grid-3">
++    ${card('coin', 'Clear pricing', 'You see each host’s rate per minute before you call, and you pay only for the time you talk.')}
++    ${card('shield', 'Safety first', 'Adults only, ID-checked hosts, reporting and blocking, and automatic safety checks during calls.')}
++    ${card('lock', 'Respect for privacy', 'Calls are not recorded, and you choose who can message you.')}
++  </div>
++</div></section>
++
++<section class="section"><div class="wrap">
++  <div class="band">
++    <h2 class="h2">Talk to us</h2>
++    <p>Questions, feedback or ideas? We read every message.</p>
++    <div class="actions actions-tight"><a class="btn btn-primary" href="/contact/">Contact us</a><a class="btn btn-ghost" href="/safety/">How we keep Dashuri safe</a></div>
++  </div>
++</div></section>`;
++}
++
++const packs = [
++  ['Starter', 4000, 99],
++  ['Small', 12500, 299],
++  ['Medium', 26000, 599],
++  ['Popular', 54000, 1199],
++  ['Large', 140000, 2999],
++  ['Premium', 290000, 5999],
++];
++const inr = (n) => '₹' + n.toLocaleString('en-IN');
++const num = (n) => n.toLocaleString('en-IN');
++
++function pricing(site) {
++  const rows = packs
++    .map(([name, d, r]) => `<tr><th scope="row">${name}</th><td>${num(d)} Diamonds</td><td>${inr(r)}</td></tr>`)
++    .join('');
++  return `
++<section class="doc"><div class="wrap">
++  <p class="eyebrow">Pricing</p>
++  <h1>Simple, clear pricing</h1>
++  <p class="lead">Dashuri has no subscription and no joining fee. You buy Diamonds, then pay for video calls by the minute.</p>
++  <h2>Diamond packs</h2>
++  <table><thead><tr><th scope="col">Pack</th><th scope="col">Diamonds</th><th scope="col">Price (INR, incl. taxes)</th></tr></thead><tbody>${rows}</tbody></table>
++  <p class="muted">Prices are in Indian rupees and include applicable taxes. Payment is made securely at checkout and the exact amount is shown before you pay. Diamonds are digital: they are credited to your wallet instantly and have no cash value.</p>
++  <div class="actions"><a class="btn btn-primary" href="/buy/">Buy Diamonds</a></div>
++  <h2>What a call costs</h2>
++  <p>Each host sets a rate in Diamonds per minute, shown on their profile before you call. You pay only for the time the call is connected; calls that never connect are not charged.</p>
++  <h2>Related policies</h2>
++  <p><a href="/refunds/">Billing &amp; Refunds</a> · <a href="/cancellation/">Cancellation</a> · <a href="/shipping/">Shipping &amp; Delivery</a> · <a href="/terms/">Terms of Service</a></p>
++</div></section>`;
++}
++
++function buy(site) {
++  return `
++<section class="doc"><div class="wrap">
++  <p class="eyebrow">Buy Diamonds</p>
++  <h1>Web checkout coming soon</h1>
++  <p class="lead">Buying Diamonds on the website is not available yet. For now, use the Dashuri app.</p>
++  <p>Diamonds are currently bought through Google Play in the app. See the <a href="/pricing/">Pricing page</a> for the packs, and the <a href="/refunds/">Billing &amp; Refunds Policy</a> for how purchases and refunds work.</p>
++  <p class="muted">Questions? Email <a href="mailto:${site.supportEmail}">${site.supportEmail}</a> or call ${site.supportPhone}.</p>
++</div></section>`;
++}
++
+ function notFound() {
+   return `
+ <section class="doc"><div class="wrap">
+@@ -197,6 +277,9 @@ function notFound() {
+ export function pages(site) {
+   return [
+     { path: '/', title: 'Home', description: 'One-to-one video calls with hosts, for adults in India. See the price before you call; pay only for the minutes you talk.', body: home(site) },
++    { path: '/about/', title: 'About us', description: 'About Dashuri: one-to-one video calls with hosts for adults in India, with clear pricing and safety built in.', body: about(site) },
++    { path: '/pricing/', title: 'Pricing', description: 'Dashuri Diamond packs and call pricing in Indian rupees. No subscriptions; pay only for the minutes you talk.', body: pricing(site) },
++    { path: '/buy/', title: 'Buy Diamonds', description: 'Web checkout for Diamonds is coming soon. Use the Dashuri app for now.', body: buy(site) },
+     { path: '/hosts/', title: 'Become a host', description: 'Host video calls on Dashuri on your own schedule and earn Beans for every minute.', body: hosts(site) },
+     { path: '/safety/', title: 'Safety', description: 'How Dashuri keeps calls safe: adults only, ID-checked hosts, reporting, blocking and automatic safety checks.', body: safety(site) },
+     { path: '/contact/', title: 'Contact', description: 'Contact Dashuri support, raise a complaint or report a safety concern.', body: contact(site) },
+diff --git a/apps/website/src/site.mjs b/apps/website/src/site.mjs
+index 48bf347..046781d 100644
+--- a/apps/website/src/site.mjs
++++ b/apps/website/src/site.mjs
+@@ -25,6 +25,8 @@ export const site = {
+   operatorName: 'BK Enterprises',
+   // Full postal address of the operator's principal place of business.
+   registeredAddress: '10, Lakshmipuram Main Road, Palani, Tamil Nadu 624601, India',
++  // Udyam registration number of the operator (shown on the About page).
++  udyam: 'UDYAM-TN-06-0112826',
+   // Customer care phone number (E-Commerce Rules require one).
+   supportPhone: '04545-295 719',
+   // Name and designation of the Grievance Officer (a person, in India).

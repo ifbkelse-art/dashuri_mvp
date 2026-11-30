@@ -321,16 +321,17 @@ class _DiamondsCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: DashuriTokens.neutral0,
-                      foregroundColor: DashuriTokens.neutral900,
-                      minimumSize: const Size(48, 44),
+                  if (AppCapabilities.canBuy(context))
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: DashuriTokens.neutral0,
+                        foregroundColor: DashuriTokens.neutral900,
+                        minimumSize: const Size(48, 44),
+                      ),
+                      onPressed: () => context.push(RoutePaths.buyDiamonds),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Buy'),
                     ),
-                    onPressed: () => context.push(RoutePaths.buyDiamonds),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Buy'),
-                  ),
                 ],
               ),
             ),

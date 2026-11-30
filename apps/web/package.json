@@ -1,0 +1,33 @@
+{
+  "name": "dashuri-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Dashuri on the web: the customer app in a browser, on the same API, auth and ledger as the mobile app.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "dev:demo": "VITE_DEMO=1 VITE_API_BASE_URL= VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= vite"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.45.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.28.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "6.6.3",
+    "@testing-library/react": "16.0.1",
+    "@testing-library/user-event": "14.5.2",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.3",
+    "jsdom": "25.0.1",
+    "typescript": "5.6.3",
+    "vite": "5.4.10",
+    "vitest": "2.1.4"
+  }
+}

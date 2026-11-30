@@ -183,7 +183,7 @@ func TestCashfreeGuards(t *testing.T) {
 	// Packages expose prices, rails and the ₹ estimate basis.
 	list, err := m.svc.ListDiamondPackages(ctx, principal(noPhone))
 	if err != nil || len(list.Items) != 6 || list.Items[0].PricePaise != 9900 || list.ApproxPaisePerDiamondMilli != 2475 ||
-		len(list.Rails) != 2 || list.Rails[0] != "google_play" || list.Rails[1] != "cashfree" {
+		len(list.Rails) != 3 || list.Rails[0] != "google_play" || list.Rails[1] != "razorpay" || list.Rails[2] != "cashfree" {
 		t.Fatalf("%+v %v", list, err)
 	}
 	// Poll job expires orders older than 24 h after a final check.

@@ -96,7 +96,13 @@ class _Ready extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: DashuriTokens.space6),
-              if (state.insufficient) ...[
+              if (state.insufficient && !AppCapabilities.canBuy(context)) ...[
+                Text(
+                  "You don't have enough Diamonds for this call.",
+                  style: theme.textTheme.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ] else if (state.insufficient) ...[
                 PrimaryButton(
                   label: 'Buy Diamonds',
                   icon: Icons.add_rounded,

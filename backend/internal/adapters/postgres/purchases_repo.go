@@ -137,6 +137,17 @@ func (r PurchasesRepo) CreditPurchase(ctx context.Context, c purchases.Credit) (
 				return purchases.ErrNotCreditable
 			}
 		}
+		if c.GatewayOrderID != "" {
+			var state, reason string
+			err := tx.QueryRow(ctx, `select state, coalesce(failure_reason, '') from commerce.gateway_orders where order_id = $1 for update`,
+				c.GatewayOrderID).Scan(&state, &reason)
+			if err != nil {
+				return err
+			}
+			if state == "failed" && reason == "amount_mismatch" {
+				return purchases.ErrNotCreditable
+			}
+		}
 		if _, err := tx.Exec(ctx, `
 			insert into commerce.purchases (user_id, product_id, purchase_token_hash, order_id, state, diamonds, rail)
 			values ($1, $2, $3, $4, 'pending', $5, $6)
@@ -156,6 +167,9 @@ func (r PurchasesRepo) CreditPurchase(ctx context.Context, c purchases.Credit) (
 		}
 		if p.State == "credited" || p.State == "reversed" {
 			out, replayed = p, true
+			if err := markGatewayCredited(ctx, tx, c, p.ID); err != nil {
+				return err
+			}
 			return r.markCashfreeCredited(ctx, tx, c.CashfreeOrderID, p.ID, p.State)
 		}
 		entryID, _, err := PostEntry(ctx, tx, c.Entry(p.ID))
@@ -178,9 +192,32 @@ func (r PurchasesRepo) CreditPurchase(ctx context.Context, c purchases.Credit) (
 		}
 		p.State, p.Diamonds = "credited", c.Diamonds
 		out = p
+		if err := markGatewayCredited(ctx, tx, c, p.ID); err != nil {
+			return err
+		}
 		return r.markCashfreeCredited(ctx, tx, c.CashfreeOrderID, p.ID, "credited")
 	})
 	return out, replayed, err
+}
+
+// markGatewayCredited moves the locked gateway order to credited with the
+// payment that paid it (from created or expired: a late capture still credits).
+func markGatewayCredited(ctx context.Context, tx pgx.Tx, c purchases.Credit, purchaseID string) error {
+	if c.GatewayOrderID == "" {
+		return nil
+	}
+	if c.AltReport != nil {
+		// Same transaction as the credit: a credited user-choice order always
+		// has its Google Play report queued.
+		if err := enqueueAltReport(ctx, tx, *c.AltReport); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(ctx, `
+		update commerce.gateway_orders set state = 'credited', purchase_id = $2, paid_payment_id = $3,
+		       failure_reason = null, credited_at = coalesce(credited_at, now())
+		 where order_id = $1 and state <> 'credited'`, c.GatewayOrderID, purchaseID, nullIfEmpty(c.GatewayPaymentID))
+	return err
 }
 
 func (PurchasesRepo) markCashfreeCredited(ctx context.Context, tx pgx.Tx, orderID, purchaseID, purchaseState string) error {

@@ -61,7 +61,9 @@ func TestWithdrawalRefusedWhileDisabledAndNoBeansMove(t *testing.T) {
 	if _, err := enabled.RequestWithdrawal(ctx, p, payouts.WithdrawalRequest{Beans: 100000}); ruleCode(err) != "payout_method_missing" {
 		t.Fatalf("want payout_method_missing, got %v", err)
 	}
-	if _, err := adm.Exec(ctx, `insert into payouts.beneficiaries (host_id, provider, beneficiary_ref, name_verified) values ($1, 'test', 'ref', true)`, host); err != nil {
+	// A verified method: provider validation completed with an active account and the name approved.
+	if _, err := adm.Exec(ctx, `insert into payouts.beneficiaries (host_id, provider, beneficiary_ref, name_verified, method, fund_account_id,
+		validation_status, validation_account_status, name_review) values ($1, 'test', 'fa_test', true, 'vpa', 'fa_test_'||$2, 'completed', 'active', 'approved')`, host, host); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := enabled.RequestWithdrawal(ctx, p, payouts.WithdrawalRequest{Beans: 99999}); ruleCode(err) != "below_minimum_withdrawal" {
@@ -71,8 +73,9 @@ func TestWithdrawalRefusedWhileDisabledAndNoBeansMove(t *testing.T) {
 	if err != nil || w.Status != "requested" || w.AmountPaise != 100000 {
 		t.Fatalf("%+v %v", w, err)
 	}
-	if _, err := enabled.RequestWithdrawal(ctx, p, payouts.WithdrawalRequest{Beans: 100000}); ruleCode(err) != "insufficient_available_beans" {
-		t.Fatalf("want insufficient_available_beans, got %v", err)
+	// One open withdrawal per host.
+	if _, err := enabled.RequestWithdrawal(ctx, p, payouts.WithdrawalRequest{Beans: 100000}); ruleCode(err) != "withdrawal_in_progress" {
+		t.Fatalf("want withdrawal_in_progress, got %v", err)
 	}
 	if a, pp := balance(t, api, host, ledger.UserBeanAvailable), balance(t, api, host, ledger.UserBeanPayoutPending); a != 50000 || pp != 200000 {
 		t.Fatalf("available=%d pending=%d", a, pp)

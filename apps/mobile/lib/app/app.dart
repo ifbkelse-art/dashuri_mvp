@@ -90,7 +90,10 @@ class _DashuriAppState extends State<DashuriApp> {
             ),
           );
         },
-        child: child ?? const SizedBox.shrink(),
+        child: AppCapabilities(
+          inAppPurchases: inAppPurchasesEnabled,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
     ),
   );

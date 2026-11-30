@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dashuri_core/dashuri_core.dart';
+import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:feature_purchases/feature_purchases.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,6 +16,9 @@ class _Bloc extends MockBloc<PurchaseEvent, PurchaseState>
 class _ResultCubit extends MockCubit<PaymentResultState>
     implements PaymentResultCubit {}
 
+class _HistoryCubit extends MockCubit<PurchaseHistoryState>
+    implements PurchaseHistoryCubit {}
+
 const ready = PurchaseState(
   status: PurchaseStatus.ready,
   packages: [starter, popular],
@@ -29,6 +33,15 @@ Widget withBloc(PurchaseBloc b, Widget child) =>
 
 void main() {
   setUpAll(() => registerFallbackValue(const PurchasePackagesRequested()));
+
+  test('state labels read naturally', () {
+    expect(IndianBillingStates.label('TAMIL NADU'), 'Tamil Nadu');
+    expect(
+      IndianBillingStates.label('DADRA AND NAGAR HAVELI AND DAMAN AND DIU'),
+      'Dadra and Nagar Haveli and Daman and Diu',
+    );
+    expect(IndianBillingStates.values, hasLength(38));
+  });
 
   test('W02 grid columns: 2 on phones, 3–4 on tablets', () {
     expect(BuyDiamondsPage.columnsFor(360), 2);
@@ -102,7 +115,32 @@ void main() {
         verify(() => b.add(const PurchasePackagesRequested())).called(1);
       });
 
-      testWidgets('W03 summary; rail sheet when both rails are on', (
+      testWidgets(
+        'W02 purchases switched off: balance only, no prices or buy',
+        (tester) async {
+          final b = _Bloc();
+          when(() => b.state).thenReturn(ready);
+          await pumpPage(
+            tester,
+            AppCapabilities(
+              inAppPurchases: false,
+              child: withBloc(b, const BuyDiamondsPage()),
+            ),
+            size: size,
+          );
+          expect(
+            find.text("Buying Diamonds isn't available in this app"),
+            findsOneWidget,
+          );
+          expect(find.textContaining('₹'), findsNothing);
+          expect(find.textContaining('Continue'), findsNothing);
+          expect(find.textContaining('http'), findsNothing);
+          expect(find.textContaining(amount('12,480')), findsOneWidget);
+          expect(find.text('Purchase history'), findsOneWidget);
+        },
+      );
+
+      testWidgets('W03 Pay opens Google Play (which shows its choice screen)', (
         tester,
       ) async {
         final b = _Bloc();
@@ -113,31 +151,9 @@ void main() {
           size: size,
         );
         expect(find.text('Includes GST'), findsOneWidget);
-        expect(find.text('Pay ₹1,199'), findsOneWidget);
-        await tester.tap(find.text('Pay ₹1,199'));
-        await tester.pumpAndSettle();
-        expect(find.text('How would you like to pay?'), findsOneWidget);
-        await tester.tap(find.text('UPI, cards & net banking').last);
-        await tester.pumpAndSettle();
-        verify(
-          () => b.add(const PurchaseCashfreeRequested('dia_1199')),
-        ).called(1);
-      });
-
-      testWidgets('W03 single rail pays directly with Play', (tester) async {
-        final b = _Bloc();
-        when(() => b.state).thenReturn(
-          const PurchaseState(
-            status: PurchaseStatus.ready,
-            packages: [popular],
-            rails: {PaymentRail.googlePlay},
-            serverRails: bothRails,
-          ),
-        );
-        await pumpPage(
-          tester,
-          withBloc(b, const CheckoutPage(productId: 'dia_1199')),
-          size: size,
+        expect(
+          find.textContaining('Google Play will ask how you want to pay'),
+          findsOneWidget,
         );
         await tester.tap(find.text('Pay ₹1,199'));
         await tester.pump();
@@ -146,15 +162,13 @@ void main() {
         ).called(1);
       });
 
-      testWidgets('W03 verification failure offers a retry; W04 processing', (
-        tester,
-      ) async {
+      testWidgets('W03 Pay is disabled without a usable rail', (tester) async {
         final b = _Bloc();
         when(() => b.state).thenReturn(
-          ready.copyWith(
-            status: PurchaseStatus.failed,
-            failure: const NetworkFailure(),
-            canRetryVerification: true,
+          const PurchaseState(
+            status: PurchaseStatus.ready,
+            packages: [popular],
+            serverRails: bothRails,
           ),
         );
         await pumpPage(
@@ -162,24 +176,89 @@ void main() {
           withBloc(b, const CheckoutPage(productId: 'dia_1199')),
           size: size,
         );
-        await tester.ensureVisible(find.text('Retry confirmation'));
+        expect(find.textContaining('needs Google Play'), findsOneWidget);
+        await tester.tap(find.text('Pay ₹1,199'));
         await tester.pump();
-        await tester.tap(find.text('Retry confirmation'));
-        verify(() => b.add(const PurchaseVerificationRetried())).called(1);
+        verifyNever(() => b.add(any()));
+      });
+
+      testWidgets('W03 without user choice: Google Play only', (tester) async {
+        final b = _Bloc();
+        when(
+          () => b.state,
+        ).thenReturn(ready.copyWith(rails: {PaymentRail.googlePlay}));
+        await pumpPage(
+          tester,
+          withBloc(b, const CheckoutPage(productId: 'dia_1199')),
+          size: size,
+        );
+        expect(
+          find.text('Pay with your Google Play payment methods'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Razorpay'), findsNothing);
+      });
+
+      testWidgets('alternative chosen in Play → state sheet → continue', (
+        tester,
+      ) async {
+        final b = _Bloc();
+        whenListen(
+          b,
+          Stream.fromIterable([
+            ready.copyWith(
+              status: PurchaseStatus.choosingBillingState,
+              pendingAlternative: alternative,
+              billingState: 'KERALA',
+            ),
+          ]),
+          initialState: ready,
+        );
+        await pumpPage(
+          tester,
+          withBloc(b, const CheckoutPage(productId: 'dia_1199')),
+          size: size,
+        );
+        // The processing spinner never settles: pump the sheet animation.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('Your state'), findsOneWidget);
+        await tester.tap(find.text('Continue to payment'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        verify(
+          () => b.add(const PurchaseBillingStateSelected('KERALA')),
+        ).called(1);
+      });
+
+      testWidgets('W03 failure banner; W04 processing', (tester) async {
+        final b = _Bloc();
+        when(() => b.state).thenReturn(
+          ready.copyWith(
+            status: PurchaseStatus.failed,
+            failure: const ServerFailure(code: 'too_many_orders'),
+          ),
+        );
+        await pumpPage(
+          tester,
+          withBloc(b, const CheckoutPage(productId: 'dia_1199')),
+          size: size,
+        );
+        expect(
+          find.textContaining('Too many checkout attempts'),
+          findsOneWidget,
+        );
 
         final p = _Bloc();
         when(() => p.state).thenReturn(
-          ready.copyWith(
-            status: PurchaseStatus.confirming,
-            cashfreeOrder: order(),
-          ),
+          ready.copyWith(status: PurchaseStatus.confirming, order: order()),
         );
         await pumpPage(
           tester,
           withBloc(p, const CheckoutPage(productId: 'dia_1199')),
           size: size,
         );
-        expect(find.text('Waiting for confirmation'), findsOneWidget);
+        expect(find.text('Confirming your payment'), findsOneWidget);
         expect(find.textContaining('Order dsh_1'), findsOneWidget);
       });
 
@@ -188,7 +267,7 @@ void main() {
       ) async {
         final b = _Bloc();
         const result = PaymentResult(
-          rail: PaymentRail.cashfree,
+          rail: PaymentRail.razorpay,
           outcome: PaymentOutcome.success,
           orderId: 'dsh_1',
           productId: 'dia_1199',
@@ -230,7 +309,7 @@ void main() {
           tester,
           const PaymentResultLoaded(
             PaymentResult(
-              rail: PaymentRail.googlePlay,
+              rail: PaymentRail.razorpay,
               outcome: PaymentOutcome.success,
               orderId: 'p1',
               productId: 'dia_1199',
@@ -255,7 +334,7 @@ void main() {
           tester,
           const PaymentResultLoaded(
             PaymentResult(
-              rail: PaymentRail.cashfree,
+              rail: PaymentRail.razorpay,
               outcome: PaymentOutcome.failed,
               orderId: 'dsh_1',
               productId: 'dia_1199',
@@ -271,10 +350,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('Try again · ₹1,199'));
         await tester.pumpAndSettle();
-        expect(
-          find.text('route:/wallet/checkout/dia_1199?rail=cashfree'),
-          findsOneWidget,
-        );
+        expect(find.text('route:/wallet/checkout/dia_1199'), findsOneWidget);
       });
 
       testWidgets('W07 pending with check again; load error', (tester) async {
@@ -282,7 +358,7 @@ void main() {
           tester,
           const PaymentResultLoaded(
             PaymentResult(
-              rail: PaymentRail.cashfree,
+              rail: PaymentRail.razorpay,
               outcome: PaymentOutcome.pending,
               orderId: 'dsh_1',
               productId: 'dia_1199',
@@ -298,6 +374,52 @@ void main() {
 
         await pumpResult(tester, const PaymentResultFailed(NotFoundFailure()));
         expect(find.text("We couldn't load this payment"), findsOneWidget);
+      });
+
+      testWidgets('purchase history shows server rows and refunds', (
+        tester,
+      ) async {
+        final c = _HistoryCubit();
+        when(() => c.state).thenReturn(
+          PurchaseHistoryState(
+            loading: false,
+            items: [
+              PurchaseHistoryItem(
+                purchaseId: 'p1',
+                productId: 'dia_1199',
+                diamonds: 54000,
+                pricePaise: 119900,
+                rail: 'razorpay',
+                state: 'credited',
+                orderId: 'dsh_1',
+                createdAt: DateTime.utc(2026, 11, 30),
+                refundState: 'none',
+              ),
+              PurchaseHistoryItem(
+                purchaseId: 'p2',
+                productId: 'dia_99',
+                diamonds: 4000,
+                pricePaise: 9900,
+                rail: 'razorpay',
+                state: 'reversed',
+                createdAt: DateTime.utc(2026, 11, 29),
+                refundState: 'full',
+              ),
+            ],
+          ),
+        );
+        when(c.refresh).thenAnswer((_) async {});
+        await pumpPage(
+          tester,
+          BlocProvider<PurchaseHistoryCubit>.value(
+            value: c,
+            child: const PurchaseHistoryPage(),
+          ),
+          size: size,
+        );
+        expect(find.text('54,000 Diamonds'), findsOneWidget);
+        expect(find.text('Added'), findsOneWidget);
+        expect(find.text('Refunded'), findsOneWidget);
       });
     });
   }

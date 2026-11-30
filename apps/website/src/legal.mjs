@@ -47,7 +47,7 @@ export const legalPages = [
 <ul>
 <li>Diamonds are a virtual item used to pay for video calls on Dashuri. They are a limited, personal, non-transferable licence to use a feature of the Service. They are not money, a deposit, a wallet balance, a prepaid payment instrument or property, and they have no cash value.</li>
 <li>Diamonds cannot be sold, exchanged, gifted to other users, withdrawn or redeemed for cash, except where the law requires a refund.</li>
-<li>Diamonds are bought through Google Play at the price shown at checkout, which includes applicable taxes. Google Play’s terms also apply to the purchase.</li>
+<li>Diamonds are currently bought through Google Play in the Dashuri app, at the price shown at checkout, which includes applicable taxes. Google Play’s terms also apply to the purchase. We plan to add purchases on our website through a licensed payment partner; when available, the prices on our <a href="/pricing/">Pricing page</a> and these Terms will apply.</li>
 <li>Purchased Diamonds do not expire while your account is open. Promotional Diamonds that we give for free expire 30 days after we give them. When you spend Diamonds, promotional Diamonds are used first.</li>
 <li>The full rules on charging, failed calls and refunds are in the <a href="/refunds/">Diamonds, Billing &amp; Refunds Policy</a>.</li>
 </ul>`],
@@ -235,11 +235,35 @@ export const legalPages = [
 <li>When a purchase is refunded or charged back, the Diamonds from that purchase that are still unspent are removed from your wallet. Repeated refund or chargeback abuse may lead to account restrictions.</li>
 <li>Approved refunds are paid to the original payment method through Google Play.</li>
 </ul>`],
+      ['Website purchases (once web checkout is available)', '<p>Website purchases are not available yet. When they are, the following will apply to Diamonds bought on our website: email <a href="mailto:{email}">{email}</a> with your order ID within 7 days of purchase. Approved refunds are returned to the original payment method within 5–7 working days. Diamonds already spent on completed calls are not refunded.</p>'],
       ['Account closure', '<p>Unused Diamonds are lost if you delete your account, so spend or ask about them first. If we close the Service, or close your account for a reason other than a breach of our Terms, we refund unused purchased Diamonds. Promotional Diamonds are never refunded.</p>'],
       ['Your consumer rights', '<p>Nothing in this policy limits your rights under the Consumer Protection Act, 2019. You can also raise a complaint through our <a href="/grievance/">grievance process</a> or the National Consumer Helpline (1915, consumerhelpline.gov.in).</p>'],
     ],
   },
 
+  {
+    slug: 'shipping',
+    title: 'Shipping & Delivery Policy',
+    summary: 'Dashuri sells digital Diamonds only. Nothing is shipped, and Diamonds are delivered to your wallet instantly.',
+    sections: [
+      ['Digital goods only', '<p>Dashuri sells Diamonds, a virtual in-app currency used to pay for video calls. We do not sell or ship any physical product, so there are no shipping charges and no delivery address is needed.</p>'],
+      ['How and when Diamonds are delivered', '<p>Diamonds are added to your Dashuri wallet in the app as soon as the payment is confirmed, usually within a few seconds. Each purchase is credited once. Your wallet shows every purchase.</p>'],
+      ['If Diamonds do not arrive', '<p>If your payment was taken but Diamonds were not credited within 30 minutes, email <a href="mailto:{email}">{email}</a> or call {phone} with your order number and the time of payment. We check our records and either credit the Diamonds or refund the payment under the <a href="/refunds/">Billing &amp; Refunds Policy</a>.</p>'],
+      ['Who we are', '<p>Dashuri is operated by {operator}, {address}.</p>'],
+    ],
+  },
+  {
+    slug: 'cancellation',
+    title: 'Cancellation Policy',
+    summary: 'How to cancel a call, a purchase or your account, and what is refunded.',
+    sections: [
+      ['Calls', '<p>You can end a call at any time. You are charged only for the time the call was connected, and a call that never connects is not charged. See the <a href="/refunds/">Billing &amp; Refunds Policy</a>.</p>'],
+      ['Diamond purchases', '<p>Diamonds are digital goods credited immediately, so a purchase cannot be cancelled once the Diamonds are in your wallet. Unspent Diamonds from a purchase that is refunded are removed from your wallet. Refund rules are in the <a href="/refunds/">Billing &amp; Refunds Policy</a>.</p>'],
+      ['No subscriptions', '<p>Dashuri has no subscriptions or recurring charges, so there is nothing to cancel each month.</p>'],
+      ['Your account', '<p>You can delete your account at any time from Settings › Delete account in the app, or by email. See <a href="/delete-account/">Delete your account</a>. Unused Diamonds are lost when an account is deleted.</p>'],
+      ['Questions', '<p>Email <a href="mailto:{email}">{email}</a> or call {phone}.</p>'],
+    ],
+  },
   {
     slug: 'host-agreement',
     title: 'Host Agreement',

@@ -1,5 +1,7 @@
 # Google Play Billing: setup guide and checklist
 
+> **Still current (30 Nov 2026, Approach B).** Google Play Billing stays one of Dashuri's two payment providers. Razorpay is added as the alternative under Google Play's user choice billing for India: see `docs/payments/RAZORPAY.md` and `docs/payments/GOOGLE_PLAY_CONSOLE_MIGRATION_CHECKLIST.md`.
+
 **Date:** 24 Nov 2026 · **Scope:** setting up Google Play Billing for **testing with license testers** (no real money). The app and server code for Play Billing already exists; this guide covers the console, cloud and build setup around it. Nothing here deploys to production or enables payouts.
 
 **Founder decisions applied:** Play developer account exists; app ID `com.bkenterprises.dashuri` is final; Cashfree stays disabled; 5:4 stays modelling-only (the conversion rule is not touched by this setup).

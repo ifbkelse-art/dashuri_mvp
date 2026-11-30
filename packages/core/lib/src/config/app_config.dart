@@ -14,7 +14,8 @@ final class AppConfig extends Equatable {
     required this.supabaseUrl,
     required this.supabasePublishableKey,
     this.supportEmail = '',
-    this.cashfreeEnabled = false,
+    this.inAppPurchasesEnabled = true,
+    this.userChoiceBillingEnabled = false,
     this.reelsEnabled = false,
     this.inCallChatEnabled = false,
     this.giftsEnabled = false,
@@ -36,7 +37,13 @@ final class AppConfig extends Equatable {
       'DASHURI_SUPABASE_PUBLISHABLE_KEY',
     ),
     supportEmail: const String.fromEnvironment('DASHURI_SUPPORT_EMAIL'),
-    cashfreeEnabled: const bool.fromEnvironment('DASHURI_CASHFREE_ENABLED'),
+    inAppPurchasesEnabled: const bool.fromEnvironment(
+      'DASHURI_IN_APP_PURCHASES',
+      defaultValue: true,
+    ),
+    userChoiceBillingEnabled: const bool.fromEnvironment(
+      'DASHURI_USER_CHOICE_BILLING',
+    ),
     reelsEnabled: const bool.fromEnvironment('DASHURI_REELS_ENABLED'),
     inCallChatEnabled: const bool.fromEnvironment(
       'DASHURI_IN_CALL_CHAT_ENABLED',
@@ -61,9 +68,16 @@ final class AppConfig extends Equatable {
   /// not configured, in which case the app says so instead of guessing.
   final String supportEmail;
 
-  /// Shows the Cashfree rail when the server also lists it (ADR-011).
-  /// Off by default; Play Billing stays the default rail.
-  final bool cashfreeEnabled;
+  /// Diamond purchases in the app (Google Play Billing). On by default; a
+  /// kill switch that hides every Buy entry point when off.
+  final bool inAppPurchasesEnabled;
+
+  /// Google Play user choice billing (India): Google Play shows its choice
+  /// screen and Razorpay is the alternative billing system. OFF by default;
+  /// turn on only after Play Console enrollment is complete
+  /// (docs/payments/GOOGLE_PLAY_CONSOLE_MIGRATION_CHECKLIST.md). The server
+  /// must also run with PLAY_ALT_BILLING_ENABLED.
+  final bool userChoiceBillingEnabled;
 
   /// EXPERIMENT — shows the Reels tab (docs/reels). Off by default; when
   /// off, no Reels route or tab is registered at all.
@@ -101,7 +115,8 @@ final class AppConfig extends Equatable {
     supabaseUrl,
     supabasePublishableKey,
     supportEmail,
-    cashfreeEnabled,
+    inAppPurchasesEnabled,
+    userChoiceBillingEnabled,
     reelsEnabled,
     inCallChatEnabled,
     giftsEnabled,

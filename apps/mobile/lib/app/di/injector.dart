@@ -37,6 +37,10 @@ bool backendConfigured = true;
 /// EXPERIMENT — Reels tab and routes (DASHURI_REELS_ENABLED, default off).
 bool reelsEnabled = false;
 
+/// Whether this build sells Diamonds in-app (AppConfig.inAppPurchasesEnabled,
+/// on by default); the root provides it as AppCapabilities.
+bool inAppPurchasesEnabled = true;
+
 /// Composition root: platform adapters first, then each feature.
 /// To add a feature: depend on it in pubspec.yaml, call its `register…Feature(sl)`
 /// here and add its routes in `router/app_router.dart`.
@@ -102,7 +106,16 @@ Future<void> configureDependencies(AppConfig config, AppLogger logger) async {
   registerVideoCallFeature(sl);
   registerChatFeature(sl);
   registerWalletFeature(sl);
-  registerPurchasesFeature(sl, cashfreeEnabled: config.cashfreeEnabled);
+  inAppPurchasesEnabled = config.inAppPurchasesEnabled;
+  registerPurchasesFeature(
+    sl,
+    userChoiceBilling: config.userChoiceBillingEnabled,
+    // DEVELOPMENT DEMO ONLY: in-app Razorpay without Google's choice screen,
+    // against a local demo API. Ignored in staging/production builds.
+    razorpayDirectDemo:
+        const bool.fromEnvironment('DASHURI_RAZORPAY_DIRECT_DEMO') &&
+        config.environment == AppEnvironment.development,
+  );
   registerHostFeature(sl);
   registerSafetyFeature(sl);
   registerNotificationsFeature(sl);

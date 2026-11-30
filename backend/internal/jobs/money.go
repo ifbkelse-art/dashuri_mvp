@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"dashuri/backend/internal/adapters/postgres"
 	"dashuri/backend/internal/app"
@@ -38,6 +39,31 @@ func init() {
 		Name: "poll-voided-purchases", Schedule: "daily 04:00",
 		Doc: "Play Voided Purchases API (30 days) → reversal of the unspent amount.",
 		Run: PollVoidedPurchases,
+	})
+	Register(Job{
+		Name: "poll-razorpay-orders", Schedule: "every 10 min",
+		Doc: "Re-check open Razorpay orders (<24 h) with the provider; credit captured ones once; expire older ones.",
+		Run: PollGatewayOrders,
+	})
+	Register(Job{
+		Name: "reconcile-razorpay-payments", Schedule: "daily 03:00",
+		Doc: "Compare Razorpay payments (last 3 days) with orders and the ledger; repair missed credits/refunds; record discrepancies.",
+		Run: ReconcileGatewayPayments,
+	})
+	Register(Job{
+		Name: "report-play-alternative-billing", Schedule: "every 5 min",
+		Doc: "Report Razorpay (user choice billing) transactions and refunds to Google Play; retries with backoff; 24-hour deadline.",
+		Run: ReportPlayAlternativeBilling,
+	})
+	Register(Job{
+		Name: "sync-razorpayx-payouts", Schedule: "every 15 min",
+		Doc: "Re-read open RazorpayX payout attempts and pending fund-account validations; re-send lost creates with the same idempotency key.",
+		Run: SyncPayouts,
+	})
+	Register(Job{
+		Name: "reconcile-payouts", Schedule: "daily 03:30",
+		Doc: "Compare payout attempts (last 3 days) with RazorpayX; check reserved Beans equal open withdrawals; record discrepancies.",
+		Run: ReconcilePayouts,
 	})
 }
 
@@ -110,6 +136,50 @@ func PollCashfreeOrders(ctx context.Context, env wiring.Env) error {
 	return nil
 }
 
+// PollGatewayOrders re-checks open Razorpay orders so a lost webhook still credits.
+func PollGatewayOrders(ctx context.Context, env wiring.Env) error {
+	checked, expired, err := app.NewPurchasesService(env).PollGatewayOrders(ctx)
+	if err != nil {
+		return skipUnavailable("poll-razorpay-orders", err)
+	}
+	slog.Info("gateway orders polled", "checked", checked, "expired", expired)
+	return nil
+}
+
+// ReconcileGatewayPayments runs the daily payments reconciliation over the
+// last 3 days (overlapping windows are safe: repairs are idempotent and an
+// open finding is recorded once).
+func ReconcileGatewayPayments(ctx context.Context, env wiring.Env) error {
+	to := env.Clock.Now()
+	rep, err := app.NewPurchasesService(env).ReconcilePayments(ctx, to.Add(-72*time.Hour), to)
+	if err != nil {
+		return skipUnavailable("reconcile-razorpay-payments", err)
+	}
+	slog.Info("payments reconciliation", "run_id", rep.RunID, "checked", rep.Checked, "discrepancies", rep.Discrepancies)
+	return nil
+}
+
+// SyncPayouts repairs lost payout webhooks and lost create responses.
+func SyncPayouts(ctx context.Context, env wiring.Env) error {
+	a, v, err := app.NewPayoutsService(env).SyncPayouts(ctx)
+	if err != nil {
+		return skipUnavailable("sync-razorpayx-payouts", err)
+	}
+	slog.Info("payouts synced", "attempts", a, "validations", v)
+	return nil
+}
+
+// ReconcilePayouts runs the daily payout reconciliation over the last 3 days.
+func ReconcilePayouts(ctx context.Context, env wiring.Env) error {
+	to := env.Clock.Now()
+	rep, err := app.NewPayoutsService(env).ReconcilePayouts(ctx, to.Add(-72*time.Hour), to)
+	if err != nil {
+		return skipUnavailable("reconcile-payouts", err)
+	}
+	slog.Info("payouts reconciliation", "run_id", rep.RunID, "checked", rep.Checked, "discrepancies", rep.Discrepancies)
+	return nil
+}
+
 // PollVoidedPurchases uses the same reversal path as RTDN.
 func PollVoidedPurchases(ctx context.Context, env wiring.Env) error {
 	n, err := app.NewPurchasesService(env).PollVoidedPurchases(ctx)
@@ -121,5 +191,16 @@ func PollVoidedPurchases(ctx context.Context, env wiring.Env) error {
 		return skipUnavailable("poll-voided-purchases", err)
 	}
 	slog.Info("voided purchases processed", "reversed", n)
+	return nil
+}
+
+// ReportPlayAlternativeBilling sends due Google Play alternative-billing
+// reports (Google's limit is 24 hours after authorization).
+func ReportPlayAlternativeBilling(ctx context.Context, env wiring.Env) error {
+	n, err := app.NewPurchasesService(env).ReportAltBilling(ctx, 500)
+	if err != nil {
+		return skipUnavailable("report-play-alternative-billing", err)
+	}
+	slog.Info("play alternative billing reported", "reported", n)
 	return nil
 }

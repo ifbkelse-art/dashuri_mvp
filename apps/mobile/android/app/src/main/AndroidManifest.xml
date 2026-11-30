@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Coarse city detection only (founder decision F4); never fine location. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <!-- Play Billing -->
+    <!-- Play Billing (Diamond purchases; user choice billing in India) -->
     <uses-permission android:name="com.android.vending.BILLING"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Foreground services: the Stream SDK declares five FOREGROUND_SERVICE_* permissions

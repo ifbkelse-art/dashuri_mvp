@@ -88,6 +88,9 @@ const (
 	EntryPromoExpiry          EntryType = "promo_expiry"
 	EntryAdjustment           EntryType = "adjustment" // manual; dual control required
 	EntryGiftSend             EntryType = "gift_send"  // virtual gift during a call
+	// Payout lifecycle (RazorpayX, 2026-11-30).
+	EntryWithdrawalReleased EntryType = "withdrawal_released" // reservation returned to available
+	EntryPayoutReversed     EntryType = "payout_reversed"     // bank returned a processed payout
 )
 
 // Entry is one atomic, balanced journal entry.

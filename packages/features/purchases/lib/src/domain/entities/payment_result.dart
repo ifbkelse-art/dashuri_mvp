@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-import 'cashfree_order.dart';
+import 'gateway_order.dart';
 import 'payment_rail.dart';
 
 enum PaymentOutcome { success, failed, pending }
@@ -19,21 +19,20 @@ final class PaymentResult extends Equatable {
     this.failureCode,
   });
 
-  /// Maps a server-confirmed Cashfree order. [fallbackFailureCode] explains
-  /// a failure when the order itself carries no reason (e.g. SDK error code).
-  factory PaymentResult.fromCashfreeOrder(
-    CashfreeOrder order, {
+  /// Maps a server-confirmed order. [fallbackFailureCode] explains a failure
+  /// when the order itself carries no reason (e.g. the checkout's error).
+  factory PaymentResult.fromGatewayOrder(
+    GatewayOrder order, {
     String? fallbackFailureCode,
   }) {
     final outcome = switch (order.state) {
-      CashfreeOrderState.credited => PaymentOutcome.success,
-      CashfreeOrderState.failed ||
-      CashfreeOrderState.expired => PaymentOutcome.failed,
-      CashfreeOrderState.created ||
-      CashfreeOrderState.pending => PaymentOutcome.pending,
+      GatewayOrderState.credited => PaymentOutcome.success,
+      GatewayOrderState.failed ||
+      GatewayOrderState.expired => PaymentOutcome.failed,
+      GatewayOrderState.created => PaymentOutcome.pending,
     };
     return PaymentResult(
-      rail: PaymentRail.cashfree,
+      rail: PaymentRail.fromWire(order.provider) ?? PaymentRail.razorpay,
       outcome: outcome,
       orderId: order.orderId,
       productId: order.productId,
@@ -41,8 +40,8 @@ final class PaymentResult extends Equatable {
       diamondsCredited: order.diamondsCredited,
       amountPaise: order.amountPaise,
       failureCode: switch (order.state) {
-        CashfreeOrderState.expired => 'payment_expired',
-        CashfreeOrderState.failed => fallbackFailureCode ?? 'payment_failed',
+        GatewayOrderState.expired => 'payment_expired',
+        GatewayOrderState.failed => fallbackFailureCode ?? 'payment_failed',
         _ => null,
       },
     );
@@ -51,7 +50,7 @@ final class PaymentResult extends Equatable {
   final PaymentRail rail;
   final PaymentOutcome outcome;
 
-  /// Cashfree order id or the server purchase id (Play). Shown as reference.
+  /// Dashuri order id. Shown as reference.
   final String orderId;
   final String productId;
 

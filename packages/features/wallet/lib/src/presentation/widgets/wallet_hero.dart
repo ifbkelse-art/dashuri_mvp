@@ -11,7 +11,9 @@ class WalletHero extends StatelessWidget {
   });
 
   final int availableDiamonds;
-  final VoidCallback onBuy;
+
+  /// Null hides "Buy Diamonds" (builds without in-app purchases).
+  final VoidCallback? onBuy;
   final VoidCallback onHistory;
 
   @override
@@ -83,15 +85,16 @@ class WalletHero extends StatelessWidget {
             spacing: DashuriTokens.space3,
             runSpacing: DashuriTokens.space3,
             children: [
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: onHero,
-                  foregroundColor: DashuriTokens.neutral900,
+              if (onBuy != null)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: onHero,
+                    foregroundColor: DashuriTokens.neutral900,
+                  ),
+                  onPressed: onBuy,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Buy Diamonds'),
                 ),
-                onPressed: onBuy,
-                icon: const Icon(Icons.add),
-                label: const Text('Buy Diamonds'),
-              ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: onHero.withValues(alpha: .14),

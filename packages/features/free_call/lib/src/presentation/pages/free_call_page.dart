@@ -94,45 +94,49 @@ class _Flow extends StatelessWidget {
   const _Flow();
 
   @override
-  Widget build(BuildContext context) =>
-      BlocConsumer<FreeCallCardCubit, FreeCallCardState>(
-        listener: (context, s) {
-          if (s is FreeCallCardStateLoaded && s.data.isAvailable) {
-            unawaited(context.read<FreeCallMatchCubit>().start());
-          }
+  Widget build(
+    BuildContext context,
+  ) => BlocConsumer<FreeCallCardCubit, FreeCallCardState>(
+    listener: (context, s) {
+      if (s is FreeCallCardStateLoaded && s.data.isAvailable) {
+        unawaited(context.read<FreeCallMatchCubit>().start());
+      }
+    },
+    builder: (context, card) => switch (card) {
+      FreeCallCardStateInitial() ||
+      FreeCallCardStateLoading() => const LoadingView(),
+      FreeCallCardStateFailed(:final failure) => ErrorStateView(
+        title: "Couldn't load your Free Call Card",
+        message: freeCallFailureMessage(failure),
+        onRetry: context.read<FreeCallCardCubit>().load,
+      ),
+      FreeCallCardStateLoaded(:final data) when !data.isAvailable => _Message(
+        icon: Icons.card_giftcard_rounded,
+        title: switch (data.status) {
+          'used' => 'Free Call Card used',
+          'unavailable_on_platform' => 'Free calls are Android only',
+          _ => 'Free call not available',
         },
-        builder: (context, card) => switch (card) {
-          FreeCallCardStateInitial() ||
-          FreeCallCardStateLoading() => const LoadingView(),
-          FreeCallCardStateFailed(:final failure) => ErrorStateView(
-            title: "Couldn't load your Free Call Card",
-            message: freeCallFailureMessage(failure),
-            onRetry: context.read<FreeCallCardCubit>().load,
-          ),
-          FreeCallCardStateLoaded(:final data) when !data.isAvailable =>
-            _Message(
-              icon: Icons.card_giftcard_rounded,
-              title: switch (data.status) {
-                'used' => 'Free Call Card used',
-                'unavailable_on_platform' => 'Free calls are Android only',
-                _ => 'Free call not available',
-              },
-              message: switch (data.status) {
-                'used' =>
-                  "You've already had your free minute. Buy Diamonds to call "
-                      'any host.',
-                'unavailable_on_platform' =>
-                  "The Free Call Card isn't available on this device.",
-                _ => 'The Free Call Card is for new customers only.',
-              },
-              actionLabel: data.status == 'used' ? 'Buy Diamonds' : null,
-              onAction: data.status == 'used'
-                  ? () => context.push(RoutePaths.buyDiamonds)
-                  : null,
-            ),
-          FreeCallCardStateLoaded() => const _Matching(),
+        message: switch (data.status) {
+          'used' when !AppCapabilities.canBuy(context) =>
+            "You've already had your free minute.",
+          'used' =>
+            "You've already had your free minute. Buy Diamonds to call "
+                'any host.',
+          'unavailable_on_platform' =>
+            "The Free Call Card isn't available on this device.",
+          _ => 'The Free Call Card is for new customers only.',
         },
-      );
+        actionLabel: data.status == 'used' && AppCapabilities.canBuy(context)
+            ? 'Buy Diamonds'
+            : null,
+        onAction: data.status == 'used' && AppCapabilities.canBuy(context)
+            ? () => context.push(RoutePaths.buyDiamonds)
+            : null,
+      ),
+      FreeCallCardStateLoaded() => const _Matching(),
+    },
+  );
 }
 
 class _Matching extends StatelessWidget {

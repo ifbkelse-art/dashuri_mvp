@@ -2,17 +2,29 @@ package app
 
 import (
 	"dashuri/backend/internal/adapters/postgres"
+	"dashuri/backend/internal/adapters/razorpay"
 	"dashuri/backend/internal/modules/payouts"
 	"dashuri/backend/internal/wiring"
 )
 
 // wirePayouts builds the payouts module from shared infrastructure.
-// No PayoutProvider adapter exists: none has been chosen (R3-7), so
-// PAYOUTS_ENABLED must stay false and requests return 503 payouts_not_enabled.
-func wirePayouts(env wiring.Env) *payouts.Service {
-	d := payouts.Deps{Rules: env.Rules, Enabled: env.Config.PayoutsEnabled, Clock: env.Clock}
+func wirePayouts(env wiring.Env) *payouts.Service { return NewPayoutsService(env) }
+
+// NewPayoutsService is also used by the payout jobs. PAYOUTS_ENABLED=false
+// answers 503 payouts_not_enabled before any Beans move; without RazorpayX
+// credentials the provider is nil and approvals answer 503
+// payouts_not_configured.
+func NewPayoutsService(env wiring.Env) *payouts.Service {
+	cfg := env.Config
+	d := payouts.Deps{Rules: env.Rules, Enabled: cfg.PayoutsEnabled, Clock: env.Clock, DefaultMode: cfg.PayoutMode}
 	if env.Pool != nil {
 		d.Repo = postgres.PayoutsRepo{Pool: env.Pool, Tx: env.Tx}
+	}
+	if env.Realtime != nil {
+		d.Events = env.Realtime
+	}
+	if cfg.RazorpayXKeyID != "" && cfg.RazorpayXKeySecret != "" && cfg.RazorpayXAccountNumber != "" {
+		d.Provider = razorpay.NewPayouts(cfg.RazorpayXKeyID, cfg.RazorpayXKeySecret, cfg.RazorpayXAccountNumber, cfg.RazorpayXWebhookSecret, env.HTTP)
 	}
 	return payouts.NewService(d)
 }

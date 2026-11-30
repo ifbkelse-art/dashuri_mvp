@@ -22,21 +22,56 @@ type Config struct {
 	// stack. Refused outside development.
 	SupabaseDevJWTSecret string
 	ShutdownTimeout      time.Duration
-	PayoutsEnabled       bool // false until incorporation + payout provider (R3-7)
+	PayoutsEnabled       bool // PAYOUTS_ENABLED: host withdrawals (needs RazorpayX activation; see docs/payments/RAZORPAY.md)
 	FreeCallEnabled      bool // Android-only feature (S4)
 	SupportEmail         string
 
-	// Google Play Billing (default rail, ADR-010).
+	// Google Play Billing (Diamond purchases; one of two providers).
 	PlayPackageName string
 	// GoogleCredentialsFile is a service-account JSON file with the Android
-	// Publisher scope (mounted from Secret Manager). Empty disables Play verification.
+	// Publisher scope (mounted from Secret Manager). Empty disables Play
+	// verification and alternative-billing reporting. Also used by Play
+	// Integrity and FCM.
 	GoogleCredentialsFile string
 	// PlayRTDNAudience is the OIDC audience configured on the Pub/Sub push subscription.
 	PlayRTDNAudience string
 	// PlayRTDNServiceAccount is the push subscription's service-account email.
 	PlayRTDNServiceAccount string
 
-	// Cashfree PG (second rail behind a flag, founder decision F1 / ADR-011).
+	// Google Play user choice billing (India): Razorpay as the alternative
+	// billing system. When true, a Razorpay order from the Android app must
+	// carry the external transaction token Google Play issued after the user
+	// chose the alternative, and every paid order is reported to Google with
+	// externalTransactions.create within 24 hours.
+	PlayAltBillingEnabled bool
+	// PlayAltBillingTaxBPS is the GST rate (basis points, e.g. 1800) used to
+	// split the GST-inclusive Diamond price into the pre-tax and tax amounts
+	// Google's report requires. No default: your CA must confirm it.
+	PlayAltBillingTaxBPS int64
+	// PlayServiceFeeBPS is Google's service fee rate (e.g. 1500) used only for
+	// fee ESTIMATES in the finance console. 0 = no estimate.
+	PlayServiceFeeBPS int64
+	// RazorpayWebCheckout allows Razorpay orders WITHOUT a Play token (web
+	// checkout outside the Android app). Off by default.
+	RazorpayWebCheckout bool
+
+	// Razorpay Payments: Diamond purchases (30 Nov 2026). Secrets come from
+	// Secret Manager; test keys (rzp_test_) outside production, live keys
+	// (rzp_live_) only in production.
+	RazorpayEnabled       bool
+	RazorpayKeyID         string // public key id, sent to the checkout
+	RazorpayKeySecret     string // secret
+	RazorpayWebhookSecret string // secret (dashboard webhook secret, not the key secret)
+
+	// RazorpayX: host payouts. Used only when PAYOUTS_ENABLED. Live payouts
+	// also need the server's outbound IP on the RazorpayX allowlist.
+	RazorpayXKeyID         string
+	RazorpayXKeySecret     string // secret
+	RazorpayXAccountNumber string // business account payouts are debited from
+	RazorpayXWebhookSecret string // secret
+	PayoutMode             string // IMPS (default) | NEFT | RTGS (bank accounts; UPI ids always use UPI)
+
+	// Cashfree PG (legacy rail; production application rejected). Off by default.
 	CashfreeEnabled      bool
 	CashfreeEnv          string // sandbox | production
 	CashfreeClientID     string // secret
@@ -135,6 +170,19 @@ func Load() (Config, error) {
 		GoogleCredentialsFile:  os.Getenv("GOOGLE_APPLICATION_CREDENTIALS"),
 		PlayRTDNAudience:       os.Getenv("PLAY_RTDN_AUDIENCE"),
 		PlayRTDNServiceAccount: os.Getenv("PLAY_RTDN_SERVICE_ACCOUNT"),
+		PlayAltBillingEnabled:  getBool("PLAY_ALT_BILLING_ENABLED", false),
+		PlayAltBillingTaxBPS:   getNonNegativeInt64("PLAY_ALT_BILLING_TAX_BPS", 0),
+		RazorpayWebCheckout:    getBool("RAZORPAY_WEB_CHECKOUT_ENABLED", false),
+		PlayServiceFeeBPS:      getNonNegativeInt64("PLAY_SERVICE_FEE_BPS", 0),
+		RazorpayEnabled:        getBool("RAZORPAY_ENABLED", false),
+		RazorpayKeyID:          os.Getenv("RAZORPAY_KEY_ID"),
+		RazorpayKeySecret:      os.Getenv("RAZORPAY_KEY_SECRET"),
+		RazorpayWebhookSecret:  os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
+		RazorpayXKeyID:         os.Getenv("RAZORPAYX_KEY_ID"),
+		RazorpayXKeySecret:     os.Getenv("RAZORPAYX_KEY_SECRET"),
+		RazorpayXAccountNumber: os.Getenv("RAZORPAYX_ACCOUNT_NUMBER"),
+		RazorpayXWebhookSecret: os.Getenv("RAZORPAYX_WEBHOOK_SECRET"),
+		PayoutMode:             get("PAYOUT_MODE", "IMPS"),
 		CashfreeEnabled:        getBool("CASHFREE_ENABLED", false),
 		CashfreeEnv:            get("CASHFREE_ENV", "sandbox"),
 		CashfreeClientID:       os.Getenv("CASHFREE_CLIENT_ID"),
@@ -186,6 +234,42 @@ func (c Config) Validate() error {
 	}
 	if c.CashfreeEnv != "sandbox" && c.CashfreeEnv != "production" {
 		return fmt.Errorf("config: CASHFREE_ENV must be sandbox or production")
+	}
+	switch c.PayoutMode {
+	case "IMPS", "NEFT", "RTGS":
+	default:
+		return fmt.Errorf("config: PAYOUT_MODE must be IMPS, NEFT or RTGS")
+	}
+	// Separate credentials per environment: live keys only in production,
+	// and production only with live keys.
+	for _, k := range []struct{ name, id string }{{"RAZORPAY_KEY_ID", c.RazorpayKeyID}, {"RAZORPAYX_KEY_ID", c.RazorpayXKeyID}} {
+		if k.id == "" {
+			continue
+		}
+		live := strings.HasPrefix(k.id, "rzp_live_")
+		if !live && !strings.HasPrefix(k.id, "rzp_test_") {
+			return fmt.Errorf("config: %s must start with rzp_test_ or rzp_live_", k.name)
+		}
+		if live && c.Env != "production" {
+			return fmt.Errorf("config: %s is a live key; live keys are only allowed in production", k.name)
+		}
+		if !live && c.Env == "production" {
+			return fmt.Errorf("config: %s is a test key; production needs a live key", k.name)
+		}
+	}
+	if c.RazorpayEnabled && (c.RazorpayKeyID == "" || c.RazorpayKeySecret == "" || c.RazorpayWebhookSecret == "") {
+		return fmt.Errorf("config: RAZORPAY_ENABLED needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET")
+	}
+	if c.PayoutsEnabled && (c.RazorpayXKeyID == "" || c.RazorpayXKeySecret == "" || c.RazorpayXAccountNumber == "" || c.RazorpayXWebhookSecret == "") {
+		return fmt.Errorf("config: PAYOUTS_ENABLED needs RAZORPAYX_KEY_ID, RAZORPAYX_KEY_SECRET, RAZORPAYX_ACCOUNT_NUMBER and RAZORPAYX_WEBHOOK_SECRET")
+	}
+	if c.PlayAltBillingEnabled {
+		if c.PlayAltBillingTaxBPS <= 0 || c.PlayAltBillingTaxBPS >= 10000 {
+			return fmt.Errorf("config: PLAY_ALT_BILLING_ENABLED needs PLAY_ALT_BILLING_TAX_BPS (GST rate in basis points, confirmed by your CA)")
+		}
+		if c.GoogleCredentialsFile == "" || c.PlayPackageName == "" {
+			return fmt.Errorf("config: PLAY_ALT_BILLING_ENABLED needs GOOGLE_APPLICATION_CREDENTIALS and PLAY_PACKAGE_NAME (reporting to Google Play)")
+		}
 	}
 	if c.GiftsEnabled && !c.ChatMessageContextEnabled {
 		return fmt.Errorf("config: GIFTS_ENABLED requires CHAT_MESSAGE_CONTEXT_ENABLED (gift lines are call-session chat messages)")

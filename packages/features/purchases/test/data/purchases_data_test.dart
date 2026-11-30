@@ -4,12 +4,15 @@ import 'package:dashuri_core/dashuri_core.dart';
 import 'package:feature_purchases/feature_purchases.dart' hide PurchaseStatus;
 import 'package:feature_purchases/src/data/datasources/play_store_billing.dart';
 import 'package:feature_purchases/src/data/datasources/purchases_remote_data_source.dart';
+import 'package:feature_purchases/src/data/datasources/razorpay_checkout.dart';
 import 'package:feature_purchases/src/data/datasources/sha256.dart';
 import 'package:feature_purchases/src/data/models/purchases_json.dart';
 import 'package:feature_purchases/src/data/repositories/purchases_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../helpers/fixtures.dart';
 
@@ -17,7 +20,7 @@ class _Remote extends Mock implements PurchasesRemoteDataSource {}
 
 class _Store extends Mock implements StoreBilling {}
 
-class _Cashfree extends Mock implements CashfreeCheckout {}
+class _Checkout extends Mock implements PaymentCheckout {}
 
 class _Iap extends Mock implements InAppPurchase {}
 
@@ -30,6 +33,23 @@ const purchase = PurchaseNeedsVerification(
   purchaseToken: 'tok',
   orderId: null,
 );
+
+/// Stands in for the plugin: records options and lets the test fire events.
+class _FakeRazorpay extends Mock implements Razorpay {
+  final handlers = <String, Function>{};
+  Map<String, dynamic>? opened;
+  var cleared = false;
+
+  @override
+  void on(String event, Function handler, {bool rawMap = false}) =>
+      handlers[event] = handler;
+
+  @override
+  void open(Map<String, dynamic> options) => opened = options;
+
+  @override
+  void clear() => cleared = true;
+}
 
 void main() {
   setUpAll(() {
@@ -77,7 +97,7 @@ void main() {
           'provisional': true,
         },
       ],
-      'rails': ['google_play', 'cashfree', 'future_rail'],
+      'rails': ['google_play', 'razorpay', 'cashfree', 'future_rail'],
       'approx_paise_per_diamond_milli': 2220,
     });
     expect(c.packages.single, popular);
@@ -92,19 +112,46 @@ void main() {
     expect(old.packages.single.pricePaise, isNull);
   });
 
-  test('maps CashfreeOrder', () {
-    final o = cashfreeOrderFromJson({
+  test('gateway order', () {
+    final o = gatewayOrderFromJson({
       'order_id': 'dsh_1',
+      'provider': 'razorpay',
+      'provider_order_id': 'order_1',
+      'key_id': 'rzp_test_k',
       'product_id': 'dia_1199',
       'amount_paise': 119900,
+      'currency': 'INR',
       'diamonds': 54000,
-      'payment_session_id': 'sess_1',
-      'environment': 'sandbox',
-      'state': 'created',
-      'diamonds_credited': 0,
+      'environment': 'test',
+      'state': 'credited',
+      'refund_state': 'none',
+      'diamonds_credited': 54000,
+      'checkout_name': 'Dashuri',
+      'description': '54000 Diamonds',
     });
-    expect(o, order());
-    expect(CashfreeOrderState.fromWire('weird'), CashfreeOrderState.pending);
+    expect(o.state, GatewayOrderState.credited);
+    expect(o.keyId, 'rzp_test_k');
+    expect(o.providerOrderId, 'order_1');
+    expect(
+      GatewayOrderState.fromWire('something_new'),
+      GatewayOrderState.created,
+    );
+  });
+
+  test('purchase history item', () {
+    final h = purchaseHistoryItemFromJson({
+      'purchase_id': 'p1',
+      'product_id': 'dia_99',
+      'diamonds': 4000,
+      'price_paise': 9900,
+      'rail': 'razorpay',
+      'state': 'reversed',
+      'order_id': 'dsh_1',
+      'created_at': '2026-11-30T10:00:00Z',
+      'refund_state': 'full',
+    });
+    expect(h.state, 'reversed');
+    expect(h.createdAt.isUtc, isTrue);
   });
 
   group('PurchasesRepositoryImpl', () {
@@ -118,8 +165,8 @@ void main() {
       repo = PurchasesRepositoryImpl(
         remote,
         store,
-        _Cashfree(),
-        cashfreeEnabled: true,
+        _Checkout(),
+        userChoiceBilling: true,
       );
       when(
         () => store.complete(any()),
@@ -211,17 +258,47 @@ void main() {
       expect(c.currentBalance, 12480);
     });
 
-    test('clientRails reflects Play availability and the app flag', () async {
-      when(() => store.isAvailable()).thenAnswer((_) async => false);
-      expect(await repo.clientRails(), {PaymentRail.cashfree});
-      final off = PurchasesRepositoryImpl(
-        remote,
-        store,
-        _Cashfree(),
-        cashfreeEnabled: false,
+    test(
+      'clientRails: Play when available; Razorpay only with user choice',
+      () async {
+        when(() => store.isAvailable()).thenAnswer((_) async => false);
+        // The alternative is only reachable through Play's choice screen.
+        expect(await repo.clientRails(), isEmpty);
+        when(() => store.isAvailable()).thenAnswer((_) async => true);
+        expect(await repo.clientRails(), bothRails);
+        final off = PurchasesRepositoryImpl(
+          remote,
+          store,
+          _Checkout(),
+          userChoiceBilling: false,
+        );
+        expect(await off.clientRails(), {PaymentRail.googlePlay});
+      },
+    );
+
+    test('alternative order carries the Play token and state', () async {
+      when(
+        () => remote.createOrder(
+          any(),
+          any(),
+          externalTransactionToken: any(named: 'externalTransactionToken'),
+          billingState: any(named: 'billingState'),
+        ),
+      ).thenAnswer((_) async => Success(order()));
+      await repo.createOrder(
+        'dia_1199',
+        IdempotencyKey.generate(),
+        externalTransactionToken: 'tok',
+        billingState: 'KERALA',
       );
-      when(() => store.isAvailable()).thenAnswer((_) async => true);
-      expect(await off.clientRails(), {PaymentRail.googlePlay});
+      verify(
+        () => remote.createOrder(
+          'dia_1199',
+          any(),
+          externalTransactionToken: 'tok',
+          billingState: 'KERALA',
+        ),
+      ).called(1);
     });
   });
 
@@ -407,6 +484,142 @@ void main() {
       await billing.complete('tok-9');
       verify(() => iap.completePurchase(d)).called(1);
       await sub.cancel();
+    });
+
+    test(
+      'user choice: billing choice mode set once before Play opens',
+      () async {
+        var enabled = 0;
+        final choices =
+            StreamController<GooglePlayUserChoiceDetails>.broadcast();
+        addTearDown(choices.close);
+        final ucb = PlayStoreBilling(
+          session: session,
+          iap: iap,
+          isAndroid: () => true,
+          userChoiceBilling: true,
+          enableUserChoice: () async => enabled++,
+          userChoiceDetails: () => choices.stream,
+        );
+        when(
+          () => iap.buyConsumable(
+            purchaseParam: any(named: 'purchaseParam'),
+            autoConsume: any(named: 'autoConsume'),
+          ),
+        ).thenAnswer((_) async => true);
+        await ucb.launchPurchase('dia_1199');
+        await ucb.launchPurchase('dia_1199');
+        expect(enabled, 1);
+
+        final updates = <PurchaseUpdate>[];
+        final sub = ucb.updates().listen(updates.add);
+        choices.add(
+          const GooglePlayUserChoiceDetails(
+            originalExternalTransactionId: '',
+            externalTransactionToken: 'ext-tok',
+            products: [
+              GooglePlayUserChoiceDetailsProduct(
+                id: 'dia_1199',
+                offerToken: '',
+                productType: GooglePlayProductType.inapp,
+              ),
+            ],
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(updates, [
+          const PurchaseAlternativeBillingChosen(
+            'dia_1199',
+            externalTransactionToken: 'ext-tok',
+          ),
+        ]);
+        await sub.cancel();
+      },
+    );
+
+    test('without user choice no choice mode is set', () async {
+      var enabled = 0;
+      final plain = PlayStoreBilling(
+        session: session,
+        iap: iap,
+        isAndroid: () => true,
+        enableUserChoice: () async => enabled++,
+      );
+      when(
+        () => iap.buyConsumable(
+          purchaseParam: any(named: 'purchaseParam'),
+          autoConsume: any(named: 'autoConsume'),
+        ),
+      ).thenAnswer((_) async => true);
+      await plain.launchPurchase('dia_1199');
+      expect(enabled, 0);
+    });
+  });
+  group('razorpay checkout', () {
+    test(
+      'opens with the public key, provider order and server amount',
+      () async {
+        final fake = _FakeRazorpay();
+        final checkout = RazorpayCheckout(factory: () => fake);
+        final future = checkout.open(order());
+        await Future<void>.delayed(Duration.zero);
+        expect(fake.opened?['key'], 'rzp_test_k');
+        expect(fake.opened?['order_id'], 'order_1');
+        expect(fake.opened?['amount'], 119900);
+        expect(fake.opened?['currency'], 'INR');
+        expect(fake.opened!.keys, isNot(contains('secret')));
+        (fake.handlers[Razorpay.EVENT_PAYMENT_SUCCESS]!
+            as void Function(PaymentSuccessResponse))(
+          PaymentSuccessResponse('pay_1', 'order_1', 'sig', null),
+        );
+        expect(await future, success);
+        expect(fake.cleared, isTrue);
+      },
+    );
+
+    test('cancel maps to dismissed; errors map to codes', () async {
+      for (final (code, want) in [
+        (Razorpay.PAYMENT_CANCELLED, const CheckoutDismissed()),
+        (
+          Razorpay.NETWORK_ERROR,
+          const CheckoutFailed('network_unavailable', message: 'm'),
+        ),
+        (
+          Razorpay.UNKNOWN_ERROR,
+          const CheckoutFailed('payment_failed', message: 'm'),
+        ),
+      ]) {
+        final fake = _FakeRazorpay();
+        final future = RazorpayCheckout(factory: () => fake).open(order());
+        await Future<void>.delayed(Duration.zero);
+        (fake.handlers[Razorpay.EVENT_PAYMENT_ERROR]!
+            as void Function(PaymentFailureResponse))(
+          PaymentFailureResponse(code, 'm', null),
+        );
+        expect(await future, want);
+      }
+    });
+
+    test('an order without a key never opens the checkout', () async {
+      final fake = _FakeRazorpay();
+      const o = GatewayOrder(
+        orderId: 'dsh_1',
+        provider: 'razorpay',
+        providerOrderId: '',
+        keyId: '',
+        productId: 'dia_1199',
+        amountPaise: 119900,
+        currency: 'INR',
+        diamonds: 54000,
+        environment: 'test',
+        state: GatewayOrderState.created,
+        diamondsCredited: 0,
+      );
+      expect(
+        await RazorpayCheckout(factory: () => fake).open(o),
+        const CheckoutFailed('checkout_unavailable'),
+      );
+      expect(fake.opened, isNull);
     });
   });
 }

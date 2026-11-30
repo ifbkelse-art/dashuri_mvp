@@ -18,17 +18,23 @@ class _Verify extends Mock implements VerifyPurchase {}
 
 class _Rails extends Mock implements GetClientRails {}
 
-class _Create extends Mock implements CreateCashfreeOrder {}
+class _Create extends Mock implements CreateGatewayOrder {}
 
-class _Get extends Mock implements GetCashfreeOrder {}
+class _Get extends Mock implements GetGatewayOrder {}
 
-class _Open extends Mock implements OpenCashfreeCheckout {}
+class _Open extends Mock implements OpenPaymentCheckout {}
+
+class _VerifyGateway extends Mock implements VerifyGatewayPayment {}
 
 typedef VerifyInput = ({
   PurchaseNeedsVerification purchase,
   IdempotencyKey key,
 });
-typedef CreateInput = ({String productId, IdempotencyKey key});
+typedef GatewayVerifyInput = ({
+  String orderId,
+  CheckoutSucceeded outcome,
+  IdempotencyKey key,
+});
 
 void main() {
   late _Load load;
@@ -39,6 +45,7 @@ void main() {
   late _Create create;
   late _Get get;
   late _Open open;
+  late _VerifyGateway verifyGateway;
   late StreamController<PurchaseUpdate> store;
   late List<Duration> sleeps;
   const purchase = PurchaseNeedsVerification(
@@ -50,7 +57,17 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const NoInput());
     registerFallbackValue((purchase: purchase, key: IdempotencyKey.generate()));
-    registerFallbackValue((productId: 'x', key: IdempotencyKey.generate()));
+    registerFallbackValue((
+      productId: 'x',
+      key: IdempotencyKey.generate(),
+      externalTransactionToken: 't',
+      billingState: 'KERALA',
+    ));
+    registerFallbackValue((
+      orderId: 'x',
+      outcome: success,
+      key: IdempotencyKey.generate(),
+    ));
     registerFallbackValue(order());
   });
 
@@ -63,6 +80,7 @@ void main() {
     create = _Create();
     get = _Get();
     open = _Open();
+    verifyGateway = _VerifyGateway();
     sleeps = [];
     store = StreamController<PurchaseUpdate>.broadcast();
     when(() => watch(any())).thenAnswer((_) => store.stream);
@@ -78,9 +96,10 @@ void main() {
     watch,
     verifyUc,
     clientRails: rails,
-    createCashfreeOrder: create,
-    getCashfreeOrder: get,
-    openCashfreeCheckout: open,
+    createOrder: create,
+    getOrder: get,
+    verifyPayment: verifyGateway,
+    openCheckout: open,
     sleep: (d) async => sleeps.add(d),
   );
 
@@ -252,7 +271,7 @@ void main() {
     test('Play unavailable on this device → billing_unavailable', () async {
       when(
         () => rails(any()),
-      ).thenAnswer((_) async => const Success({PaymentRail.cashfree}));
+      ).thenAnswer((_) async => const Success({PaymentRail.razorpay}));
       final b = await loaded();
       b.add(const PurchasePackageSelected('dia_1199'));
       final s = await b.stream.firstWhere(
@@ -264,164 +283,145 @@ void main() {
     });
   });
 
-  group('Cashfree', () {
-    test('success: always confirmed with the server', () async {
-      when(() => create(any())).thenAnswer((_) async => Success(order()));
-      when(
-        () => open(any()),
-      ).thenAnswer((_) async => const Success(CashfreeCheckoutSucceeded()));
-      when(() => get('dsh_1')).thenAnswer(
-        (_) async =>
-            Success(order(state: CashfreeOrderState.credited, credited: 54000)),
-      );
+  group('Razorpay through Google Play user choice billing', () {
+    Future<PurchaseBloc> choosing() async {
       final b = await loaded();
-      final statuses = <PurchaseStatus>[];
-      final sub = b.stream.listen((s) => statuses.add(s.status));
-      b.add(const PurchaseCashfreeRequested('dia_1199'));
-      final s = await b.stream.firstWhere(
-        (s) => s.status == PurchaseStatus.completed,
+      store.add(alternative);
+      await b.stream.firstWhere(
+        (s) => s.status == PurchaseStatus.choosingBillingState,
       );
-      expect(
-        statuses,
-        containsAllInOrder([
-          PurchaseStatus.creatingOrder,
-          PurchaseStatus.inCashfree,
-          PurchaseStatus.confirming,
-        ]),
-      );
-      expect(s.result!.outcome, PaymentOutcome.success);
-      expect(s.result!.diamondsCredited, 54000);
-      expect(s.result!.rail, PaymentRail.cashfree);
-      verify(() => get('dsh_1')).called(1);
-      await sub.cancel();
-      await b.close();
-    });
+      return b;
+    }
 
-    test('SDK failure and server failed → failure with SDK reason', () async {
-      when(() => create(any())).thenAnswer((_) async => Success(order()));
-      when(() => open(any())).thenAnswer(
-        (_) async => const Success(CashfreeCheckoutFailed('payment_declined')),
-      );
-      when(() => get('dsh_1')).thenAnswer(
-        (_) async => Success(order(state: CashfreeOrderState.failed)),
-      );
-      final b = await loaded();
-      b.add(const PurchaseCashfreeRequested('dia_1199'));
-      final s = await b.stream.firstWhere(
-        (s) => s.status == PurchaseStatus.completed,
-      );
-      expect(s.result!.outcome, PaymentOutcome.failed);
-      expect(s.result!.failureCode, 'payment_declined');
-      await b.close();
-    });
+    test(
+      'Play choice → state → order with token → checkout → server verdict',
+      () async {
+        when(() => create(any())).thenAnswer((_) async => Success(order()));
+        when(() => open(any())).thenAnswer((_) async => const Success(success));
+        when(() => verifyGateway(any())).thenAnswer(
+          (_) async => Success(
+            order(state: GatewayOrderState.credited, credited: 54000),
+          ),
+        );
+        final b = await choosing();
+        expect(b.state.pendingAlternative, alternative);
+        b.add(const PurchaseBillingStateSelected('TAMIL NADU'));
+        final s = await b.stream.firstWhere(
+          (s) => s.status == PurchaseStatus.completed,
+        );
+        expect(s.result?.outcome, PaymentOutcome.success);
+        expect(s.result?.rail, PaymentRail.razorpay);
+        expect(s.result?.diamondsCredited, 54000);
+        expect(s.billingState, 'TAMIL NADU');
+        final c =
+            verify(() => create(captureAny())).captured.single
+                as CreateOrderInput;
+        expect(c.externalTransactionToken, 'ext-tok-1');
+        expect(c.billingState, 'TAMIL NADU');
+        expect(c.productId, 'dia_1199');
+        final v =
+            verify(() => verifyGateway(captureAny())).captured.single
+                as GatewayVerifyInput;
+        expect(v.outcome, success);
+        await b.close();
+      },
+    );
 
-    test('dismissed, server never saw a payment → cancelled', () async {
-      when(() => create(any())).thenAnswer((_) async => Success(order()));
-      when(
-        () => open(any()),
-      ).thenAnswer((_) async => const Success(CashfreeCheckoutDismissed()));
-      when(() => get('dsh_1')).thenAnswer((_) async => Success(order()));
-      final b = await loaded();
-      b.add(const PurchaseCashfreeRequested('dia_1199'));
-      final s = await b.stream.firstWhere(
-        (s) => s.status == PurchaseStatus.completed,
-      );
-      expect(s.result!.outcome, PaymentOutcome.failed);
-      expect(s.result!.failureCode, 'payment_cancelled');
+    test(
+      "Play's own cancel after the alternative was chosen is ignored",
+      () async {
+        final b = await choosing();
+        store.add(const PurchaseCancelled('dia_1199'));
+        await Future<void>.delayed(Duration.zero);
+        expect(b.state.status, PurchaseStatus.choosingBillingState);
+        await b.close();
+      },
+    );
+
+    test('closing the state step returns to ready; no order', () async {
+      final b = await choosing();
+      b.add(const PurchaseAlternativeAbandoned());
+      await b.stream.firstWhere((s) => s.status == PurchaseStatus.ready);
+      verifyNever(() => create(any()));
       await b.close();
     });
 
     test(
-      'dismissed then pending then credited by polling with backoff',
+      'alternative never offered by this build → refused, no order',
+      () async {
+        when(
+          () => rails(any()),
+        ).thenAnswer((_) async => const Success({PaymentRail.googlePlay}));
+        final b = await loaded();
+        store.add(alternative);
+        final s = await b.stream.firstWhere(
+          (s) => s.status == PurchaseStatus.failed,
+        );
+        expect(s.failure?.code, 'alt_billing_unavailable');
+        verifyNever(() => create(any()));
+        await b.close();
+      },
+    );
+
+    test('checkout success alone is never shown as success', () async {
+      when(() => create(any())).thenAnswer((_) async => Success(order()));
+      when(() => open(any())).thenAnswer((_) async => const Success(success));
+      when(
+        () => verifyGateway(any()),
+      ).thenAnswer((_) async => Success(order()));
+      when(() => get(any())).thenAnswer((_) async => Success(order()));
+      final b = await choosing();
+      b.add(const PurchaseBillingStateSelected('KERALA'));
+      final s = await b.stream.firstWhere(
+        (s) => s.status == PurchaseStatus.completed,
+      );
+      expect(s.result?.outcome, PaymentOutcome.pending);
+      expect(s.result?.diamondsCredited, 0);
+      await b.close();
+    });
+
+    test(
+      'dismissed Razorpay checkout on an unpaid order → cancelled',
       () async {
         when(() => create(any())).thenAnswer((_) async => Success(order()));
         when(
           () => open(any()),
-        ).thenAnswer((_) async => const Success(CashfreeCheckoutDismissed()));
-        final answers = [
-          order(state: CashfreeOrderState.pending),
-          order(state: CashfreeOrderState.pending),
-          order(state: CashfreeOrderState.credited, credited: 54000),
-        ];
-        when(
-          () => get('dsh_1'),
-        ).thenAnswer((_) async => Success(answers.removeAt(0)));
-        final b = await loaded();
-        b.add(const PurchaseCashfreeRequested('dia_1199'));
+        ).thenAnswer((_) async => const Success(CheckoutDismissed()));
+        when(() => get(any())).thenAnswer((_) async => Success(order()));
+        final b = await choosing();
+        b.add(const PurchaseBillingStateSelected('KERALA'));
         final s = await b.stream.firstWhere(
           (s) => s.status == PurchaseStatus.completed,
         );
-        expect(s.result!.outcome, PaymentOutcome.success);
-        expect(s.result!.diamondsCredited, 54000);
-        expect(sleeps, const [Duration(seconds: 2), Duration(seconds: 3)]);
+        expect(s.result?.outcome, PaymentOutcome.failed);
+        expect(s.result?.failureCode, 'payment_cancelled');
+        verifyNever(() => verifyGateway(any()));
         await b.close();
       },
     );
-
-    test('still pending after the ~60 s budget → pending result', () async {
-      when(() => create(any())).thenAnswer((_) async => Success(order()));
-      when(
-        () => open(any()),
-      ).thenAnswer((_) async => const Success(CashfreeCheckoutSucceeded()));
-      when(() => get('dsh_1')).thenAnswer(
-        (_) async => Success(order(state: CashfreeOrderState.pending)),
-      );
-      final b = await loaded();
-      b.add(const PurchaseCashfreeRequested('dia_1199'));
-      final s = await b.stream.firstWhere(
-        (s) => s.status == PurchaseStatus.completed,
-      );
-      expect(s.result!.outcome, PaymentOutcome.pending);
-      expect(s.result!.orderId, 'dsh_1');
-      final total = sleeps.fold(Duration.zero, (a, d) => a + d);
-      expect(total, greaterThanOrEqualTo(const Duration(seconds: 60)));
-      expect(total, lessThan(const Duration(seconds: 75)));
-      await b.close();
-    });
 
     test(
-      'order creation retry reuses the key; a new order gets a new key',
+      'order retry for the same Play token reuses the idempotency key',
       () async {
-        final keys = <String>[];
-        var calls = 0;
-        when(() => create(any())).thenAnswer((inv) async {
-          keys.add((inv.positionalArguments.first as CreateInput).key.value);
-          return calls++ == 0 ? const Err(NetworkFailure()) : Success(order());
-        });
         when(
-          () => open(any()),
-        ).thenAnswer((_) async => const Success(CashfreeCheckoutDismissed()));
-        when(() => get('dsh_1')).thenAnswer((_) async => Success(order()));
-        final b = await loaded();
-        b.add(const PurchaseCashfreeRequested('dia_1199'));
+          () => create(any()),
+        ).thenAnswer((_) async => const Err(NetworkFailure()));
+        final b = await choosing();
+        b.add(const PurchaseBillingStateSelected('KERALA'));
         await b.stream.firstWhere((s) => s.status == PurchaseStatus.failed);
-        b.add(const PurchaseCashfreeRequested('dia_1199'));
-        await b.stream.firstWhere((s) => s.status == PurchaseStatus.completed);
-        b.add(const PurchaseCashfreeRequested('dia_1199'));
+        store.add(alternative);
         await b.stream.firstWhere(
-          (s) => s.status == PurchaseStatus.creatingOrder,
+          (s) => s.status == PurchaseStatus.choosingBillingState,
         );
-        await b.stream.firstWhere((s) => s.status == PurchaseStatus.completed);
-        expect(keys, hasLength(3));
-        expect(keys[0], keys[1]);
-        expect(keys[2], isNot(keys[1]));
+        b.add(const PurchaseBillingStateSelected('KERALA'));
+        await b.stream.firstWhere((s) => s.status == PurchaseStatus.failed);
+        final keys = verify(
+          () => create(captureAny()),
+        ).captured.cast<CreateOrderInput>().map((c) => c.key).toSet();
+        expect(keys, hasLength(1));
         await b.close();
       },
     );
-
-    test('rail disabled: no order is created', () async {
-      when(
-        () => rails(any()),
-      ).thenAnswer((_) async => const Success({PaymentRail.googlePlay}));
-      final b = await loaded();
-      b.add(const PurchaseCashfreeRequested('dia_1199'));
-      final s = await b.stream.firstWhere(
-        (s) => s.status == PurchaseStatus.failed,
-      );
-      expect(s.failure!.code, 'rail_disabled');
-      verifyNever(() => create(any()));
-      await b.close();
-    });
   });
 
   group('PaymentResultCubit', () {
@@ -430,8 +430,8 @@ void main() {
       when(() => get('dsh_1')).thenAnswer(
         (_) async => Success(
           n++ == 0
-              ? order(state: CashfreeOrderState.pending)
-              : order(state: CashfreeOrderState.credited, credited: 54000),
+              ? order()
+              : order(state: GatewayOrderState.credited, credited: 54000),
         ),
       );
       final c = PaymentResultCubit(get, orderId: 'dsh_1');

@@ -44,11 +44,86 @@ type fakePlay struct {
 	voided   []map[string]any
 	// failConsume makes the next N consume calls answer 503.
 	failConsume int
+
+	// externalTransactions (user choice billing reporting).
+	external      map[string]map[string]any // id → stored transaction
+	externalCalls []string                  // "create:<id>", "refund:<id>", "get:<id>"
+	refundBodies  []map[string]any
+	// failExternal answers the next N create/refund calls with this status.
+	failExternal       int
+	failExternalStatus int
 }
 
 func newFakePlay(t *testing.T) *fakePlay {
-	f := &fakePlay{purchase: map[string]map[string]any{}, acks: map[string]int{}}
+	f := &fakePlay{purchase: map[string]map[string]any{}, acks: map[string]int{}, external: map[string]map[string]any{}}
 	mux := http.NewServeMux()
+	ext := "/androidpublisher/v3/applications/" + testPackage + "/externalTransactions"
+	mux.HandleFunc("POST "+ext, func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		id := r.URL.Query().Get("externalTransactionId")
+		f.externalCalls = append(f.externalCalls, "create:"+id)
+		if r.Header.Get("Authorization") != "Bearer fake-at" {
+			w.WriteHeader(401)
+			return
+		}
+		if f.failExternal > 0 {
+			f.failExternal--
+			w.WriteHeader(f.failExternalStatus)
+			_, _ = w.Write([]byte(`{"error":{"code":` + strconv.Itoa(f.failExternalStatus) + `,"message":"injected","status":"X"}}`))
+			return
+		}
+		if _, ok := f.external[id]; ok {
+			w.WriteHeader(409)
+			_, _ = w.Write([]byte(`{"error":{"code":409,"message":"already exists","status":"ALREADY_EXISTS"}}`))
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		body["transactionState"] = "TRANSACTION_REPORTED"
+		body["externalTransactionId"] = id
+		f.external[id] = body
+		_ = json.NewEncoder(w).Encode(body)
+	})
+	mux.HandleFunc("GET "+ext+"/{id}", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		id := r.PathValue("id")
+		f.externalCalls = append(f.externalCalls, "get:"+id)
+		t, ok := f.external[id]
+		if !ok {
+			w.WriteHeader(404)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(t)
+	})
+	mux.HandleFunc("POST "+ext+"/{rest}", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		id, ok := strings.CutSuffix(r.PathValue("rest"), ":refund")
+		if !ok {
+			w.WriteHeader(404)
+			return
+		}
+		f.externalCalls = append(f.externalCalls, "refund:"+id)
+		if f.failExternal > 0 {
+			f.failExternal--
+			w.WriteHeader(f.failExternalStatus)
+			return
+		}
+		t, ok := f.external[id]
+		if !ok {
+			w.WriteHeader(404)
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		f.refundBodies = append(f.refundBodies, body)
+		if _, full := body["fullRefund"]; full {
+			t["transactionState"] = "TRANSACTION_CANCELED"
+		}
+		_ = json.NewEncoder(w).Encode(t)
+	})
 	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"access_token":"fake-at","expires_in":3600}`))
 	})
@@ -175,14 +250,12 @@ func (f *fakeCashfree) client() *cashfree.Client {
 type moneyEnv struct {
 	api, admin *pgxpool.Pool
 	play       *fakePlay
-	cf         *fakeCashfree
 	pushKey    *rsa.PrivateKey
+	cf         *fakeCashfree
+	rzp        *fakeRazorpay
 	svc        *purchases.Service
 	deps       purchases.Deps
 }
-
-const rtdnAudience = "https://api.test/v1/webhooks/google-play/rtdn"
-const rtdnEmail = "rtdn@test.iam.gserviceaccount.com"
 
 func newMoneyEnv(t *testing.T, api, admin *pgxpool.Pool) *moneyEnv {
 	t.Helper()
@@ -190,18 +263,23 @@ func newMoneyEnv(t *testing.T, api, admin *pgxpool.Pool) *moneyEnv {
 	if _, err := admin.Exec(context.Background(), `alter table auth.users add column if not exists phone text`); err != nil {
 		t.Fatal(err)
 	}
-	m := &moneyEnv{api: api, admin: admin, play: newFakePlay(t), cf: newFakeCashfree(t)}
+	m := &moneyEnv{api: api, admin: admin, play: newFakePlay(t), cf: newFakeCashfree(t), rzp: newFakeRazorpay(t)}
 	m.pushKey, _ = rsa.GenerateKey(rand.Reader, 2048)
 	m.deps = purchases.Deps{
 		Rules: economy.Founder(), Repo: postgres.PurchasesRepo{Pool: api, Tx: db.TxManager{Pool: api}}, Clock: clock.System{},
 		PackageName: testPackage, Play: m.play.client(t),
 		Push: &googleplay.PushVerifier{Audience: rtdnAudience, Email: rtdnEmail,
 			Keyfunc: func(*jwt.Token) (any, error) { return &m.pushKey.PublicKey, nil }},
+		GatewayEnabled: true, Gateway: m.rzp.gateway(),
 		CashfreeEnabled: true, Cashfree: m.cf.client(),
+		AltBillingEnabled: true, AltBilling: m.play.client(t), AltTaxBPS: 1800, WebCheckout: true,
 	}
 	m.svc = purchases.NewService(m.deps)
 	return m
 }
+
+const rtdnAudience = "https://api.test/v1/webhooks/google-play/rtdn"
+const rtdnEmail = "rtdn@test.iam.gserviceaccount.com"
 
 func (m *moneyEnv) pushAuth() string {
 	s, _ := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{"iss": "https://accounts.google.com", "aud": rtdnAudience,

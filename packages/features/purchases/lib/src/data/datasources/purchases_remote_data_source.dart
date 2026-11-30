@@ -1,11 +1,14 @@
 import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_network/dashuri_network.dart';
 
-import '../../domain/entities/cashfree_order.dart';
+import '../../domain/entities/checkout_outcome.dart';
+import '../../domain/entities/gateway_order.dart';
 import '../../domain/entities/package_catalogue.dart';
+import '../../domain/entities/purchase_history_item.dart';
 import '../../domain/entities/purchase_update.dart';
 import '../../domain/entities/purchase_verification.dart';
 import '../models/purchases_json.dart';
+import 'demo_direct_razorpay_billing.dart';
 
 // Not final: repository tests mock it.
 class PurchasesRemoteDataSource {
@@ -38,18 +41,60 @@ class PurchasesRemoteDataSource {
     idempotencyKey: key,
   );
 
-  Future<Result<CashfreeOrder>> createCashfreeOrder(
+  /// The user-choice alternative: the order carries Google Play's
+  /// external transaction token and the buyer's state for Google's report.
+  Future<Result<GatewayOrder>> createOrder(
     String productId,
-    IdempotencyKey key,
-  ) => _api.post(
-    '/v1/purchases/cashfree/orders',
-    decode: objectDecoder(cashfreeOrderFromJson),
-    body: {'product_id': productId},
+    IdempotencyKey key, {
+    required String externalTransactionToken,
+    required String billingState,
+  }) => _api.post(
+    '/v1/purchases/orders',
+    decode: objectDecoder(gatewayOrderFromJson),
+    body: externalTransactionToken == DemoDirectRazorpayBilling.demoToken
+        // Development demo only: no Google token exists; the local demo
+        // server accepts the `web` channel (RAZORPAY_WEB_CHECKOUT_ENABLED).
+        ? {'product_id': productId, 'channel': 'web'}
+        : {
+            'product_id': productId,
+            'channel': 'play_user_choice',
+            'external_transaction_token': externalTransactionToken,
+            'billing_state': billingState,
+          },
     idempotencyKey: key,
   );
 
-  Future<Result<CashfreeOrder>> getCashfreeOrder(String orderId) => _api.get(
-    '/v1/purchases/cashfree/orders/${Uri.encodeComponent(orderId)}',
-    decode: objectDecoder(cashfreeOrderFromJson),
+  Future<Result<GatewayOrder>> getOrder(String orderId) => _api.get(
+    '/v1/purchases/orders/${Uri.encodeComponent(orderId)}',
+    decode: objectDecoder(gatewayOrderFromJson),
+  );
+
+  Future<Result<GatewayOrder>> verifyPayment(
+    String orderId,
+    CheckoutSucceeded outcome,
+    IdempotencyKey key,
+  ) => _api.post(
+    '/v1/purchases/orders/${Uri.encodeComponent(orderId)}/verify',
+    decode: objectDecoder(gatewayOrderFromJson),
+    body: {
+      'provider_order_id': outcome.providerOrderId,
+      'provider_payment_id': outcome.paymentId,
+      'provider_signature': outcome.signature,
+    },
+    idempotencyKey: key,
+  );
+
+  Future<Result<({List<PurchaseHistoryItem> items, String? nextCursor})>>
+  purchaseHistory({String? cursor}) => _api.get(
+    '/v1/purchases/history?limit=30${cursor == null ? '' : '&cursor=${Uri.encodeComponent(cursor)}'}',
+    decode: objectDecoder(
+      (j) => (
+        items: (j['items']! as List<Object?>)
+            .cast<JsonMap>()
+            .map(purchaseHistoryItemFromJson)
+            .toList(),
+        nextCursor: j['next_cursor'] as String?,
+      ),
+    ),
   );
 }

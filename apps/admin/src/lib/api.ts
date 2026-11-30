@@ -26,6 +26,21 @@ import type {
   VerificationQueueItem,
   VerificationStatus,
 } from './types';
+import type {
+  AdminBeneficiaryRow,
+  AdminOrderDetail,
+  AdminOrderRow,
+  AdminWithdrawalDetail,
+  AdminWithdrawalRow,
+  AltReport,
+  CreditRow,
+  FinanceAuditEvent,
+  FinancePage,
+  FinanceSummary,
+  RefundRecord,
+  ReconFinding,
+  WebhookEvent,
+} from './financeTypes';
 
 /** A problem+json error from the API, or a network failure (status 0). */
 export class ApiError extends Error {
@@ -54,6 +69,12 @@ export function describeError(e: unknown): string {
   if (e.code === 'role_required') return "Your account doesn't have permission for this.";
   if (e.code === 'self_review') return "You can't review your own account or content.";
   if (e.code === 'conflict_of_interest') return "You can't act on your own proposal or account.";
+  if (e.code === 'own_withdrawal' || e.code === 'own_order') return "You can't act on your own payout, payout method or purchase.";
+  if (e.code === 'withdrawal_state') return 'This withdrawal has already moved on. Reload to see its current state.';
+  if (e.code === 'payouts_not_enabled') return 'Payouts are switched off on the server (PAYOUTS_ENABLED).';
+  if (e.code === 'payouts_not_configured') return 'RazorpayX credentials are not configured on the server.';
+  if (e.code === 'payout_provider_unavailable' || e.code === 'gateway_unavailable')
+    return 'Razorpay could not be reached. Nothing was lost; try again or press Sync.';
   const fields = Object.entries(e.fields);
   if (fields.length) return 'Please check: ' + fields.map(([f, r]) => `${f.replace(/_/g, ' ')} (${r.replace(/_/g, ' ')})`).join(', ');
   return e.message || 'Request failed.';
@@ -157,6 +178,42 @@ export class AdminApi {
   rejectAdjustment = (id: string) =>
     this.request<unknown>('POST', `/v1/admin/ledger/adjustments/${encodeURIComponent(id)}/reject`, undefined, true);
 
+  // Payments and payouts (Razorpay / RazorpayX, 2026-11-30). Every action
+  // that moves money is idempotent, needs the finance role and is audited.
+  financeSummary = (days = 30) => this.request<FinanceSummary>('GET', `/v1/admin/finance/summary?days=${days}`);
+  payments = (opts: { state?: string; q?: string; cursor?: string; channel?: string; reporting?: string } = {}) =>
+    this.request<FinancePage<AdminOrderRow>>('GET', `/v1/admin/finance/payments?limit=50${qs(opts)}`);
+  payment = (orderId: string) => this.request<AdminOrderDetail>('GET', `/v1/admin/finance/payments/${encodeURIComponent(orderId)}`);
+  syncPayment = (orderId: string) =>
+    this.request<unknown>('POST', `/v1/admin/finance/payments/${encodeURIComponent(orderId)}/sync`, undefined, true);
+  refundPayment = (orderId: string, reason: string, amountPaise = 0) =>
+    this.request<RefundRecord>('POST', `/v1/admin/finance/payments/${encodeURIComponent(orderId)}/refunds`, { amount_paise: amountPaise, reason }, true);
+  withdrawals = (opts: { status?: string; host_id?: string; cursor?: string } = {}) =>
+    this.request<FinancePage<AdminWithdrawalRow>>('GET', `/v1/admin/finance/withdrawals?limit=50${qs(opts)}`);
+  withdrawal = (id: string) => this.request<AdminWithdrawalDetail>('GET', `/v1/admin/finance/withdrawals/${encodeURIComponent(id)}`);
+  withdrawalAction = (id: string, action: 'approve' | 'reject' | 'retry' | 'release' | 'sync', note = '') =>
+    this.request<AdminWithdrawalDetail>(
+      'POST',
+      `/v1/admin/finance/withdrawals/${encodeURIComponent(id)}/${action}`,
+      action === 'sync' ? undefined : { note },
+      true,
+    );
+  beneficiaries = (status = '') => this.request<FinancePage<AdminBeneficiaryRow>>('GET', `/v1/admin/finance/beneficiaries?limit=100${qs({ status })}`);
+  reviewBeneficiary = (hostId: string, decision: 'approve' | 'reject', note: string) =>
+    this.request<AdminBeneficiaryRow>('POST', `/v1/admin/finance/beneficiaries/${encodeURIComponent(hostId)}/review`, { decision, note }, true);
+  reconFindings = (status: 'open' | 'resolved' = 'open') =>
+    this.request<Items<ReconFinding>>('GET', `/v1/admin/finance/reconciliation?status=${status}&limit=100`);
+  resolveFinding = (id: number, resolution: string) =>
+    this.request<unknown>('POST', `/v1/admin/finance/reconciliation/${id}/resolve`, { resolution }, true);
+  webhookEvents = (opts: { provider?: string; outcome?: string } = {}) =>
+    this.request<Items<WebhookEvent>>('GET', `/v1/admin/finance/webhooks?limit=100${qs(opts)}`);
+  credits = (opts: { provider?: string; cursor?: string } = {}) =>
+    this.request<FinancePage<CreditRow>>('GET', `/v1/admin/finance/purchases?limit=50${qs(opts)}`);
+  playReports = (status = '') => this.request<Items<AltReport>>('GET', `/v1/admin/finance/play-reports?limit=100${qs({ status })}`);
+  retryPlayReport = (id: string, note: string) =>
+    this.request<unknown>('POST', `/v1/admin/finance/play-reports/${encodeURIComponent(id)}/retry`, { note }, true);
+  financeAudit = () => this.request<Items<FinanceAuditEvent>>('GET', '/v1/admin/finance/audit?limit=100');
+
   // Virtual gifts (2026-11-26). Prices change only through changeGiftPrice
   // (admin role; reason required; audited).
   gifts = () => this.request<Items<AdminGift>>('GET', '/v1/admin/gifts');
@@ -192,6 +249,13 @@ export class AdminApi {
 
   // Audit.
   audit = (limit = 30) => this.request<Items<AuditItem>>('GET', `/v1/admin/audit?limit=${limit}`);
+}
+
+function qs(opts: Record<string, string | undefined>): string {
+  return Object.entries(opts)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `&${k}=${encodeURIComponent(v as string)}`)
+    .join('');
 }
 
 function safeJson(text: string): unknown {

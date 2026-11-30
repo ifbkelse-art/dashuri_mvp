@@ -122,3 +122,24 @@ func TestGiftSendRejectsInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestPayoutTemplatesBalanceAndKeys(t *testing.T) {
+	at := time.Unix(0, 0)
+	for _, e := range []Entry{
+		WithdrawalRequested("h", "w1", 100000, at),
+		WithdrawalReleased("h", "w1", 100000, at),
+		PayoutAttemptPaid("h", "w1", "a1", 100000, at),
+		PayoutAttemptReversed("h", "w1", "a1", 100000, at),
+	} {
+		if err := e.Validate(); err != nil {
+			t.Fatalf("%s: %v", e.Type, err)
+		}
+	}
+	// A retried attempt must not collide with the first attempt's keys.
+	if PayoutAttemptPaid("h", "w1", "a1", 1, at).IdempotencyKey == PayoutAttemptPaid("h", "w1", "a2", 1, at).IdempotencyKey {
+		t.Fatal("paid keys must be per attempt")
+	}
+	if WithdrawalReleased("h", "w1", 1, at).IdempotencyKey != "withdrawal_released:w1" {
+		t.Fatal("release key must be per withdrawal")
+	}
+}

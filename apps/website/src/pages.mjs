@@ -67,7 +67,7 @@ function home(site) {
     <li>Each host shows their rate in Diamonds per minute before you call.</li>
     <li>Calls that never connect are not charged; reserved Diamonds come back automatically.</li>
     <li>Your wallet shows every purchase and every call.</li>
-    <li>Diamonds are added only after Google Play confirms the payment.</li>
+    <li>Diamonds are added as soon as your payment is confirmed.</li>
   </ul>
 </div></section>
 
@@ -180,7 +180,100 @@ function contact(site) {
     <a href="/child-safety/"><strong>Child safety</strong><span>Report a concern about a minor.</span></a>
     <a href="/delete-account/"><strong>Delete your account</strong><span>Steps with or without the app.</span></a>
   </div>
+  <h2>Business details</h2>
+  <p>${site.operatorName}<br>${site.registeredAddress}<br>Customer care: <a href="tel:${site.supportPhone.replace(/[^0-9+]/g, '')}">${site.supportPhone}</a><br>Email: <a href="mailto:${site.supportEmail}">${site.supportEmail}</a></p>
   <p class="muted spaced">In the app you can also use Settings › Help &amp; support.</p>
+</div></section>`;
+}
+
+function about(site) {
+  return `
+<section class="hero"><div class="wrap">
+  <div>
+    <p class="eyebrow">About us</p>
+    <h1 class="display">Real conversations, face to face.</h1>
+    <p class="lead">Dashuri is a video-calling app for adults in India. It connects you with hosts for one-to-one conversations, with clear prices and safety tools built into every call.</p>
+  </div>
+</div></section>
+
+<section class="section"><div class="wrap split">
+  <div><p class="eyebrow">Our story</p><h2 class="h2">Why we built Dashuri</h2></div>
+  <div>
+    <p class="lead">Good conversation is hard to find. We wanted a simple, honest place to talk to a real person, where you know the price up front and everyone is treated with respect.</p>
+    <p class="muted">Dashuri is a brand of ${site.operatorName}, ${site.registeredAddress}. Udyam registration: ${site.udyam}. Customer care: ${site.supportPhone}.</p>
+  </div>
+</div></section>
+
+<section class="section"><div class="wrap">
+  <div class="section-head"><p class="eyebrow">What we stand for</p><h2 class="h2">Our principles</h2></div>
+  <div class="grid grid-3">
+    ${card('coin', 'Clear pricing', 'You see each host’s rate per minute before you call, and you pay only for the time you talk.')}
+    ${card('shield', 'Safety first', 'Adults only, ID-checked hosts, reporting and blocking, and automatic safety checks during calls.')}
+    ${card('lock', 'Respect for privacy', 'Calls are not recorded, and you choose who can message you.')}
+  </div>
+</div></section>
+
+<section class="section"><div class="wrap">
+  <div class="band">
+    <h2 class="h2">Talk to us</h2>
+    <p>Questions, feedback or ideas? We read every message.</p>
+    <div class="actions actions-tight"><a class="btn btn-primary" href="/contact/">Contact us</a><a class="btn btn-ghost" href="/safety/">How we keep Dashuri safe</a></div>
+  </div>
+</div></section>`;
+}
+
+const packs = [
+  ['Starter', 4000, 99],
+  ['Small', 12500, 299],
+  ['Medium', 26000, 599],
+  ['Popular', 54000, 1199],
+  ['Large', 140000, 2999],
+  ['Premium', 290000, 5999],
+];
+const inr = (n) => '₹' + n.toLocaleString('en-IN');
+const num = (n) => n.toLocaleString('en-IN');
+
+function pricing(site) {
+  const rows = packs
+    .map(([name, d, r]) => `<tr><th scope="row">${name}</th><td>${num(d)} Diamonds</td><td>${inr(r)}</td></tr>`)
+    .join('');
+  return `
+<section class="doc"><div class="wrap">
+  <p class="eyebrow">Pricing</p>
+  <h1>Simple, clear pricing</h1>
+  <p class="lead">Dashuri has no subscription and no joining fee. You buy Diamonds, then pay for video calls by the minute.</p>
+  <h2>Diamond packs</h2>
+  <table><thead><tr><th scope="col">Pack</th><th scope="col">Diamonds</th><th scope="col">Price (INR, incl. taxes)</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="muted">Prices are in Indian rupees and include applicable taxes. Payment is made securely at checkout and the exact amount is shown before you pay. Diamonds are digital: they are credited to your wallet instantly and have no cash value.</p>
+  <div class="actions"><a class="btn btn-primary" href="${withApp ? '/app/buy' : '/buy/'}">Buy Diamonds</a></div>
+  <h2>What a call costs</h2>
+  <p>Each host sets a rate in Diamonds per minute, shown on their profile before you call. You pay only for the time the call is connected; calls that never connect are not charged.</p>
+  <h2>Related policies</h2>
+  <p><a href="/refunds/">Billing &amp; Refunds</a> · <a href="/cancellation/">Cancellation</a> · <a href="/shipping/">Shipping &amp; Delivery</a> · <a href="/terms/">Terms of Service</a></p>
+</div></section>`;
+}
+
+const withApp = process.env.WITH_APP === '1';
+
+function buy(site) {
+  if (!withApp) {
+    return `
+<section class="doc"><div class="wrap">
+  <p class="eyebrow">Buy Diamonds</p>
+  <h1>Web checkout coming soon</h1>
+  <p class="lead">Buying Diamonds on the website is not available yet. For now, use the Dashuri app.</p>
+  <p>Diamonds are currently bought through Google Play in the app. See the <a href="/pricing/">Pricing page</a> for the packs, and the <a href="/refunds/">Billing &amp; Refunds Policy</a> for how purchases and refunds work.</p>
+  <p class="muted">Questions? Email <a href="mailto:${site.supportEmail}">${site.supportEmail}</a> or call ${site.supportPhone}.</p>
+</div></section>`;
+  }
+  return `
+<section class="doc"><div class="wrap">
+  <p class="eyebrow">Buy Diamonds</p>
+  <h1>Buy Diamonds</h1>
+  <p class="lead">Sign in to the Dashuri web app to see the Diamond packs and the payment methods available to you.</p>
+  <div class="actions"><a class="btn btn-primary" href="/app/buy">Open Buy Diamonds</a></div>
+  <p>You can also buy Diamonds through Google Play in the Android app. See the <a href="/pricing/">Pricing page</a> for the packs, and the <a href="/refunds/">Billing &amp; Refunds Policy</a> for how purchases and refunds work.</p>
+  <p class="muted">Questions? Email <a href="mailto:${site.supportEmail}">${site.supportEmail}</a> or call ${site.supportPhone}.</p>
 </div></section>`;
 }
 
@@ -197,6 +290,9 @@ function notFound() {
 export function pages(site) {
   return [
     { path: '/', title: 'Home', description: 'One-to-one video calls with hosts, for adults in India. See the price before you call; pay only for the minutes you talk.', body: home(site) },
+    { path: '/about/', title: 'About us', description: 'About Dashuri: one-to-one video calls with hosts for adults in India, with clear pricing and safety built in.', body: about(site) },
+    { path: '/pricing/', title: 'Pricing', description: 'Dashuri Diamond packs and call pricing in Indian rupees. No subscriptions; pay only for the minutes you talk.', body: pricing(site) },
+    { path: '/buy/', title: 'Buy Diamonds', description: 'Buy Diamonds for Dashuri video calls on the web or in the Android app.', body: buy(site) },
     { path: '/hosts/', title: 'Become a host', description: 'Host video calls on Dashuri on your own schedule and earn Beans for every minute.', body: hosts(site) },
     { path: '/safety/', title: 'Safety', description: 'How Dashuri keeps calls safe: adults only, ID-checked hosts, reporting, blocking and automatic safety checks.', body: safety(site) },
     { path: '/contact/', title: 'Contact', description: 'Contact Dashuri support, raise a complaint or report a safety concern.', body: contact(site) },

@@ -138,6 +138,15 @@ type Credit struct {
 	// credited in the same transaction; an order already final in another
 	// state aborts with ErrNotCreditable.
 	CashfreeOrderID string
+	// GatewayOrderID / GatewayPaymentID do the same for commerce.gateway_orders
+	// (Razorpay): lock the order, refuse an amount-mismatched one, and mark it
+	// credited with the captured payment in the same transaction.
+	GatewayOrderID   string
+	GatewayPaymentID string
+	// AltReport, when set, queues the Google Play alternative-billing report
+	// in the SAME transaction as the credit, so a credited user-choice order
+	// can never miss its report.
+	AltReport *AltBillingReport
 }
 
 // ErrOtherAccount: the purchase token is already bound to another user.
@@ -211,5 +220,15 @@ type Repository interface {
 	WebhookSeen(ctx context.Context, deliveryHash string) (bool, error)
 	RecordWebhook(ctx context.Context, deliveryHash, orderID, eventType string, payload []byte) error
 
+	GatewayRepository
+	AltBillingRepository
+	WebhookInbox
+
+	// PurchaseHistory lists the user's purchases on every rail, newest first.
+	PurchaseHistory(ctx context.Context, userID, cursor string, limit int) ([]PurchaseHistoryItem, string, error)
+
 	Audit(ctx context.Context, actor, action, target string, details map[string]any) error
 }
+
+// ErrBadCursor: the cursor does not decode.
+var ErrBadCursor = errors.New("purchases: invalid cursor")

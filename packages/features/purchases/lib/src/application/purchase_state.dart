@@ -5,7 +5,7 @@ enum PurchaseStatus {
   loading,
   ready,
 
-  /// The Play purchase sheet is open.
+  /// The Play purchase flow (or Play's user choice screen) is open.
   inStore,
 
   /// Play reports the payment as pending (e.g. UPI awaiting approval).
@@ -14,13 +14,17 @@ enum PurchaseStatus {
   /// The Play token is with the server.
   verifying,
 
-  /// Creating the Cashfree order on the server.
+  /// The user picked the alternative in Play's choice screen; Dashuri asks
+  /// for the state Google requires in its report.
+  choosingBillingState,
+
+  /// Creating the Razorpay order on the server.
   creatingOrder,
 
-  /// The Cashfree checkout UI is open (W04 is the SDK's own UI).
-  inCashfree,
+  /// The Razorpay checkout UI is open.
+  inCheckout,
 
-  /// Asking the server for the Cashfree order's verdict (polling).
+  /// Asking the server for the Razorpay order's verdict (verify, polling).
   confirming,
 
   /// Flow finished; see [PurchaseState.result].
@@ -37,7 +41,9 @@ final class PurchaseState extends Equatable {
     this.currentBalance,
     this.selectedProductId,
     this.lastVerification,
-    this.cashfreeOrder,
+    this.order,
+    this.pendingAlternative,
+    this.billingState,
     this.result,
     this.failure,
     this.canRetryVerification = false,
@@ -54,9 +60,17 @@ final class PurchaseState extends Equatable {
   final int? currentBalance;
   final String? selectedProductId;
 
-  /// Server result. Show the credited amount from here, never a client-side sum.
+  /// Server result for Play. Show the credited amount from here, never a client-side sum.
   final PurchaseVerification? lastVerification;
-  final CashfreeOrder? cashfreeOrder;
+
+  /// The Razorpay order of the current alternative purchase.
+  final GatewayOrder? order;
+
+  /// Play's user choice selection awaiting the billing state.
+  final PurchaseAlternativeBillingChosen? pendingAlternative;
+
+  /// Last billing state the user confirmed (pre-selects the picker).
+  final String? billingState;
 
   /// Server-confirmed outcome once the flow is finished.
   final PaymentResult? result;
@@ -66,11 +80,15 @@ final class PurchaseState extends Equatable {
   /// re-sends it with the same idempotency key.
   final bool canRetryVerification;
 
+  /// Whether Google Play's choice screen may offer the alternative.
+  bool get userChoiceAvailable => rails.contains(PaymentRail.razorpay);
+
   bool get isProcessing => const {
     PurchaseStatus.inStore,
     PurchaseStatus.verifying,
+    PurchaseStatus.choosingBillingState,
     PurchaseStatus.creatingOrder,
-    PurchaseStatus.inCashfree,
+    PurchaseStatus.inCheckout,
     PurchaseStatus.confirming,
   }.contains(status);
 
@@ -89,7 +107,10 @@ final class PurchaseState extends Equatable {
     int? currentBalance,
     String? selectedProductId,
     PurchaseVerification? lastVerification,
-    CashfreeOrder? cashfreeOrder,
+    GatewayOrder? order,
+    PurchaseAlternativeBillingChosen? pendingAlternative,
+    bool clearPendingAlternative = false,
+    String? billingState,
     PaymentResult? result,
     Failure? failure,
     bool canRetryVerification = false,
@@ -101,7 +122,11 @@ final class PurchaseState extends Equatable {
     currentBalance: currentBalance ?? this.currentBalance,
     selectedProductId: selectedProductId ?? this.selectedProductId,
     lastVerification: lastVerification ?? this.lastVerification,
-    cashfreeOrder: cashfreeOrder ?? this.cashfreeOrder,
+    order: order ?? this.order,
+    pendingAlternative: clearPendingAlternative
+        ? null
+        : pendingAlternative ?? this.pendingAlternative,
+    billingState: billingState ?? this.billingState,
     result: result ?? this.result,
     failure: failure,
     canRetryVerification: canRetryVerification,
@@ -116,7 +141,9 @@ final class PurchaseState extends Equatable {
     currentBalance,
     selectedProductId,
     lastVerification,
-    cashfreeOrder,
+    order,
+    pendingAlternative,
+    billingState,
     result,
     failure,
     canRetryVerification,

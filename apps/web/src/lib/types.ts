@@ -1,0 +1,44 @@
+// Shapes of the existing Dashuri API (api/openapi/dashuri.v1.yaml). No new endpoints.
+export interface AccountStatus {
+  user_id: string; age_eligible: boolean; is_host: boolean; restriction: string | null;
+  profile_complete?: boolean; rules_accepted?: boolean; host_state?: string | null;
+}
+export const RULES_VERSION = '2026-11'; // accounts.CurrentRulesVersion on the server
+export interface City { id: string; name: string; state: string }
+export interface Profile {
+  user_id: string; display_name: string; bio: string | null; languages: string[]; photo_urls: string[];
+  is_host: boolean; level: number; gender?: string | null; city?: City | null;
+}
+export interface ProfileUpdate { display_name?: string; bio?: string; languages?: string[]; gender?: string; city_id?: string | null }
+export interface AgeStatus { eligible: boolean; method?: string | null }
+export interface Consents { analytics: boolean; marketing: boolean; updated_at?: string }
+export interface MessagingPrivacy { who_can_message: 'everyone' | 'past_call_partners' }
+export interface ChatMessage {
+  id: string; conversation_id: string; sender_id: string; body: string; sent_at: string;
+  kind?: 'text' | 'gift'; context?: 'chat' | 'call'; read_by_peer?: boolean;
+}
+export interface BlockedUser { user_id: string; display_name: string; blocked_at: string }
+export type ReportCategory = 'nudity' | 'sexual_content' | 'minor_safety' | 'harassment' | 'spam_or_scam' | 'fake_profile' | 'other';
+export interface HostDetail extends HostCard { bio: string | null; photo_urls: string[] }
+export interface HostCard {
+  user_id: string; display_name: string; photo_url: string | null; languages: string[]; level: number;
+  rate_per_minute: number; availability: string; city: string | null; age: number | null; is_verified: boolean;
+}
+export interface WalletSummary {
+  purchased_diamonds: number; promotional_diamonds: number; reserved_diamonds: number; available_diamonds: number;
+  beans_on_hold: number; beans_available: number; beans_pending_payout: number;
+}
+export interface WalletEntry { id: string; currency: string; kind: string; amount: number; created_at: string; reference: string | null }
+export interface DiamondPackageItem {
+  product_id: string; diamonds: number; price_paise: number; label: string; badge?: string | null; provisional?: boolean;
+}
+export interface PackageList { items: DiamondPackageItem[]; rails: string[] }
+export interface PayUOrder {
+  order_id: string; product_id: string; amount_paise: number; diamonds: number;
+  state: 'created' | 'pending' | 'credited' | 'failed' | 'expired'; diamonds_credited: number;
+}
+export interface PayUCheckout { order: PayUOrder; action_url: string; fields: Record<string, string> }
+export interface Conversation {
+  id: string; peer_user_id: string; peer_display_name: string; last_message_preview: string | null; unread_count: number; updated_at: string;
+}
+export interface Page<T> { items: T[]; next_cursor?: string | null }

@@ -4,14 +4,35 @@
     {
       "name": "admin",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "apps/admin", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "apps/admin",
+        "run",
+        "dev"
+      ],
       "port": 5173
     },
     {
       "name": "website",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "apps/website", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "apps/website",
+        "run",
+        "dev"
+      ],
       "port": 5174
+    },
+    {
+      "name": "web-demo",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "apps/web",
+        "run",
+        "dev:demo"
+      ],
+      "port": 5175
     }
   ]
 }

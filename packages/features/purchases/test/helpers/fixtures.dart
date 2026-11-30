@@ -16,7 +16,8 @@ const starter = DiamondPackage(
   provisional: true,
 );
 
-const bothRails = {PaymentRail.googlePlay, PaymentRail.cashfree};
+/// Google Play Billing + Razorpay as Play's user choice alternative.
+const bothRails = {PaymentRail.googlePlay, PaymentRail.razorpay};
 
 PackageCatalogue catalogue({Set<PaymentRail> rails = bothRails}) =>
     PackageCatalogue(
@@ -25,16 +26,30 @@ PackageCatalogue catalogue({Set<PaymentRail> rails = bothRails}) =>
       currentBalance: 12480,
     );
 
-CashfreeOrder order({
-  CashfreeOrderState state = CashfreeOrderState.created,
+GatewayOrder order({
+  GatewayOrderState state = GatewayOrderState.created,
   int credited = 0,
-}) => CashfreeOrder(
+}) => GatewayOrder(
   orderId: 'dsh_1',
+  provider: 'razorpay',
+  providerOrderId: 'order_1',
+  keyId: 'rzp_test_k',
   productId: 'dia_1199',
   amountPaise: 119900,
+  currency: 'INR',
   diamonds: 54000,
-  paymentSessionId: state == CashfreeOrderState.created ? 'sess_1' : null,
-  environment: 'sandbox',
+  environment: 'test',
   state: state,
   diamondsCredited: credited,
+);
+
+const success = CheckoutSucceeded(
+  paymentId: 'pay_1',
+  providerOrderId: 'order_1',
+  signature: 'sig',
+);
+
+const alternative = PurchaseAlternativeBillingChosen(
+  'dia_1199',
+  externalTransactionToken: 'ext-tok-1',
 );

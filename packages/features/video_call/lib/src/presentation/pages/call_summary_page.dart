@@ -302,7 +302,7 @@ class _Content extends StatelessWidget {
             ),
           ),
         const SizedBox(height: DashuriTokens.space6),
-        if (ranOut || s.isFreeCall) ...[
+        if ((ranOut || s.isFreeCall) && AppCapabilities.canBuy(context)) ...[
           PrimaryButton(
             label: s.isFreeCall
                 ? 'Buy Diamonds to keep talking'

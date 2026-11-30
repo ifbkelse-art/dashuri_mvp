@@ -4,14 +4,15 @@ import 'package:get_it/get_it.dart';
 
 import '../application/payment_result_cubit.dart';
 import '../application/purchase_bloc.dart';
-import '../domain/entities/payment_rail.dart';
+import '../application/purchase_history_cubit.dart';
 import '../domain/entities/payment_result.dart';
 import '../presentation/pages/buy_diamonds_page.dart';
 import '../presentation/pages/checkout_page.dart';
 import '../presentation/pages/payment_result_page.dart';
+import '../presentation/pages/purchase_history_page.dart';
 
-/// W02 packages (`?rate=&host=` for the talk-time hint), W03/W04 checkout
-/// (`?rail=google_play|cashfree` to skip the rail sheet) and W05–W07 results.
+/// W02 packages (`?rate=&host=` for the talk-time hint), W03/W04 checkout,
+/// W05–W07 results and the purchase history.
 final class PurchasesRoutes implements FeatureRoutes {
   const PurchasesRoutes();
 
@@ -36,14 +37,11 @@ final class PurchasesRoutes implements FeatureRoutes {
       path: RoutePaths.checkout,
       builder: (context, state) {
         final productId = state.pathParameters['productId']!;
-        final rail = PaymentRail.fromWire(
-          state.uri.queryParameters['rail'] ?? '',
-        );
         return BlocProvider(
           create: (_) =>
               GetIt.instance<PurchaseBloc>()
                 ..add(PurchasePackagesRequested(productId: productId)),
-          child: CheckoutPage(productId: productId, preferredRail: rail),
+          child: CheckoutPage(productId: productId),
         );
       },
     ),
@@ -61,6 +59,13 @@ final class PurchasesRoutes implements FeatureRoutes {
           child: const PaymentResultPage(),
         );
       },
+    ),
+    GoRoute(
+      path: RoutePaths.purchaseHistory,
+      builder: (context, state) => BlocProvider(
+        create: (_) => GetIt.instance<PurchaseHistoryCubit>()..refresh(),
+        child: const PurchaseHistoryPage(),
+      ),
     ),
   ];
 }

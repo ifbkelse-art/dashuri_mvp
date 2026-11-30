@@ -18,9 +18,13 @@ import (
 	"dashuri/backend/internal/platform/clock"
 )
 
-// Service implements Diamond purchases on two rails (Google Play, Cashfree
-// PG). Every credit is ledger.PurchaseCredit + commerce.purchases + XP in
-// one transaction, exactly once per purchase token / order.
+// Service implements Diamond purchases on two providers that credit the same
+// ledger: Google Play Billing, and Razorpay as the alternative billing system
+// under Google Play's user choice billing program for India (Cashfree kept as
+// a disabled legacy rail). Every credit is
+// ledger.PurchaseCredit + commerce.purchases + XP in one transaction,
+// exactly once per order, and only after the server has confirmed with the
+// provider that the exact amount was captured.
 type Service struct {
 	deps Deps
 }
@@ -32,12 +36,22 @@ func NewService(d Deps) *Service {
 	if d.CashfreeOrderTTL <= 0 {
 		d.CashfreeOrderTTL = 30 * time.Minute
 	}
+	if d.GatewayOrderTTL <= 0 {
+		d.GatewayOrderTTL = 30 * time.Minute
+	}
+	if d.MaxOrdersPerHour <= 0 {
+		d.MaxOrdersPerHour = 20
+	}
+	if d.CheckoutName == "" {
+		d.CheckoutName = "Dashuri"
+	}
 	return &Service{deps: d}
 }
 
 // Errors returned to jobs when a rail is not configured.
 var (
 	ErrPlayNotConfigured     = apperr.Unavailable("play_not_configured", "Google Play verification is not configured on the server")
+	ErrGatewayNotConfigured  = apperr.Unavailable("gateway_not_configured", "the payment gateway is not configured on the server")
 	ErrRailDisabled          = apperr.Unavailable("rail_disabled", "this payment method is not enabled")
 	ErrCashfreeNotConfigured = apperr.Unavailable("cashfree_not_configured", "Cashfree credentials are not configured on the server")
 	errDB                    = apperr.Unavailable("database_unavailable", "database not configured")
@@ -45,6 +59,7 @@ var (
 
 const (
 	railPlay     = "google_play"
+	railRazorpay = "razorpay"
 	railCashfree = "cashfree"
 )
 
@@ -82,6 +97,9 @@ func (s *Service) Rails() []string {
 	r := []string{}
 	if s.deps.Play != nil && s.deps.PackageName != "" {
 		r = append(r, railPlay)
+	}
+	if s.deps.GatewayEnabled && s.deps.Gateway != nil {
+		r = append(r, s.deps.Gateway.Name())
 	}
 	if s.deps.CashfreeEnabled {
 		r = append(r, railCashfree)
@@ -456,24 +474,7 @@ func (s *Service) reversePlay(ctx context.Context, token, orderID, reason string
 		slog.WarnContext(ctx, "play reversal matched no purchase", "order_id", orderID, "reason", reason)
 		return ReversalResult{}, nil
 	}
-	res, err := s.deps.Repo.ReversePurchase(ctx, hash, reason, at, ReversalAmount, s.deps.Rules.XPDiamondWeight)
-	if err != nil {
-		return res, apperr.Internal(err)
-	}
-	if !res.Found || res.Replayed {
-		return res, nil
-	}
-	s.audit(ctx, actor, "purchase.reversed", res.PurchaseID, map[string]any{
-		"reason": reason, "removed_diamonds": res.Removed, "unrecovered_diamonds": res.Unrecovered})
-	if res.Unrecovered > 0 {
-		// Spent Diamonds cannot be recovered; finance/fraud review follows up.
-		s.audit(ctx, actor, "purchase.reversal_shortfall", res.PurchaseID, map[string]any{
-			"user_id": res.UserID, "unrecovered_diamonds": res.Unrecovered})
-	}
-	if res.Removed > 0 {
-		s.walletUpdated(ctx, res.UserID)
-	}
-	return res, nil
+	return s.reverse(ctx, hash, reason, at, actor)
 }
 
 // PollVoidedPurchases is the `poll-voided-purchases` job: the Voided
@@ -507,6 +508,29 @@ func (s *Service) PollVoidedPurchases(ctx context.Context) (processed int, err e
 		}
 	}
 	return processed, nil
+}
+
+// reverse reverses a credited purchase (refund or lost dispute) through the
+// ledger, exactly once per purchase. Diamonds already spent cannot be taken
+// back; the shortfall is audited for finance and fraud review.
+func (s *Service) reverse(ctx context.Context, tokenHash, reason string, at time.Time, actor string) (ReversalResult, error) {
+	res, err := s.deps.Repo.ReversePurchase(ctx, tokenHash, reason, at, ReversalAmount, s.deps.Rules.XPDiamondWeight)
+	if err != nil {
+		return res, apperr.Internal(err)
+	}
+	if !res.Found || res.Replayed {
+		return res, nil
+	}
+	s.audit(ctx, actor, "purchase.reversed", res.PurchaseID, map[string]any{
+		"reason": reason, "removed_diamonds": res.Removed, "unrecovered_diamonds": res.Unrecovered})
+	if res.Unrecovered > 0 {
+		s.audit(ctx, actor, "purchase.reversal_shortfall", res.PurchaseID, map[string]any{
+			"user_id": res.UserID, "unrecovered_diamonds": res.Unrecovered})
+	}
+	if res.Removed > 0 {
+		s.walletUpdated(ctx, res.UserID)
+	}
+	return res, nil
 }
 
 // ---------------------------------------------------------------- Cashfree PG

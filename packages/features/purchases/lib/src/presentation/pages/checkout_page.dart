@@ -7,46 +7,41 @@ import '../../application/purchase_bloc.dart';
 import '../../domain/entities/diamond_package.dart';
 import '../../domain/entities/payment_rail.dart';
 import '../../domain/entities/payment_result.dart';
+import '../widgets/billing_state_sheet.dart';
 import '../widgets/purchase_copy.dart';
 
-/// W03 checkout: order summary and payment rail. W04 "processing" is the
-/// payment UI itself (Play sheet or Cashfree checkout) plus the processing
-/// view below while the server confirms.
+/// W03 checkout: order summary. Pay opens Google Play's purchase flow; with
+/// user choice billing (India) Google Play first shows ITS choice screen
+/// (Google Play or the alternative, Razorpay) — Dashuri never draws its own
+/// choice screen. If the alternative is chosen, the user confirms their state
+/// (Google requires it in Dashuri's report), then the Razorpay checkout opens.
+/// W04 "processing" is the payment UI itself plus the view below.
 class CheckoutPage extends StatelessWidget {
-  const CheckoutPage({required this.productId, super.key, this.preferredRail});
+  const CheckoutPage({required this.productId, super.key});
 
   final String productId;
-
-  /// From `?rail=` (W06 "Try again" keeps the same rail).
-  final PaymentRail? preferredRail;
 
   static String resultPath(PaymentResult r) => RoutePaths.withParams(
     RoutePaths.paymentResult,
     {'orderId': r.orderId.isEmpty ? 'pending' : r.orderId},
   );
 
-  Future<void> _pay(BuildContext context, PurchaseState state) async {
+  void _pay(BuildContext context) =>
+      context.read<PurchaseBloc>().add(PurchasePackageSelected(productId));
+
+  Future<void> _askBillingState(BuildContext context, PurchaseState s) async {
     final bloc = context.read<PurchaseBloc>();
-    PaymentRail? rail;
-    if (preferredRail != null && state.rails.contains(preferredRail)) {
-      rail = preferredRail;
-    } else if (state.rails.length == 1) {
-      rail = state.rails.first;
-    } else {
-      rail = await showModalBottomSheet<PaymentRail>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => _RailSheet(rails: state.rails),
-      );
-    }
-    switch (rail) {
-      case PaymentRail.googlePlay:
-        bloc.add(PurchasePackageSelected(productId));
-      case PaymentRail.cashfree:
-        bloc.add(PurchaseCashfreeRequested(productId));
-      case null:
-        break;
-    }
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => BillingStateSheet(initial: s.billingState),
+    );
+    bloc.add(
+      picked == null
+          ? const PurchaseAlternativeAbandoned()
+          : PurchaseBillingStateSelected(picked),
+    );
   }
 
   Future<void> _confirmLeave(BuildContext context) async {
@@ -66,6 +61,10 @@ class CheckoutPage extends StatelessWidget {
     return BlocConsumer<PurchaseBloc, PurchaseState>(
       listenWhen: (a, b) => a.result != b.result || a.status != b.status,
       listener: (context, state) {
+        if (state.status == PurchaseStatus.choosingBillingState) {
+          _askBillingState(context, state);
+          return;
+        }
         final result = state.result;
         if (result != null &&
             (state.status == PurchaseStatus.completed ||
@@ -142,17 +141,18 @@ class CheckoutPage extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: DashuriTokens.space2),
-                      for (final r in state.rails)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            r == PaymentRail.googlePlay
-                                ? Icons.shop_outlined
-                                : Icons.account_balance_wallet_outlined,
-                          ),
-                          title: Text(PurchaseCopy.rail(r)),
-                          subtitle: Text(PurchaseCopy.railDetail(r)),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.shop_outlined),
+                        title: Text(PurchaseCopy.rail(PaymentRail.googlePlay)),
+                        subtitle: Text(
+                          state.userChoiceAvailable
+                              ? 'Google Play will ask how you want to pay: '
+                                    'Google Play, or UPI, cards and net '
+                                    'banking through Razorpay.'
+                              : PurchaseCopy.railDetail(PaymentRail.googlePlay),
                         ),
+                      ),
                     ],
                     if (state.status == PurchaseStatus.failed &&
                         state.failure != null) ...[
@@ -161,15 +161,13 @@ class CheckoutPage extends StatelessWidget {
                         icon: Icons.error_outline,
                         error: true,
                         text: PurchaseCopy.failure(state.failure!),
-                        action: state.canRetryVerification
-                            ? TextButton(
-                                onPressed: () => bloc.add(
-                                  const PurchaseVerificationRetried(),
-                                ),
-                                child: const Text('Retry confirmation'),
-                              )
-                            : null,
                       ),
+                      if (state.canRetryVerification)
+                        TextButton(
+                          onPressed: () =>
+                              bloc.add(const PurchaseVerificationRetried()),
+                          child: const Text('Retry confirmation'),
+                        ),
                     ],
                   ],
                 ),
@@ -189,9 +187,7 @@ class CheckoutPage extends StatelessWidget {
             children: [
               PrimaryButton(
                 label: 'Pay ${PurchaseCopy.price(package)}',
-                onPressed: noRail || state.canRetryVerification
-                    ? null
-                    : () => _pay(context, state),
+                onPressed: noRail ? null : () => _pay(context),
               ),
               const SizedBox(height: DashuriTokens.space2),
               Row(
@@ -302,17 +298,11 @@ class _Summary extends StatelessWidget {
 }
 
 class _Banner extends StatelessWidget {
-  const _Banner({
-    required this.icon,
-    required this.text,
-    this.error = false,
-    this.action,
-  });
+  const _Banner({required this.icon, required this.text, this.error = false});
 
   final IconData icon;
   final String text;
   final bool error;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -344,47 +334,7 @@ class _Banner extends StatelessWidget {
               ),
             ],
           ),
-          ?action,
         ],
-      ),
-    );
-  }
-}
-
-class _RailSheet extends StatelessWidget {
-  const _RailSheet({required this.rails});
-
-  final Set<PaymentRail> rails;
-
-  @override
-  Widget build(BuildContext context) {
-    // Scrolls: sheets are capped at ~56% of the screen, and at large text
-    // the second payment option was cut off.
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: DashuriTokens.space4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'How would you like to pay?',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: DashuriTokens.space2),
-            for (final r in PaymentRail.values.where(rails.contains))
-              ListTile(
-                leading: Icon(
-                  r == PaymentRail.googlePlay
-                      ? Icons.shop_outlined
-                      : Icons.account_balance_wallet_outlined,
-                ),
-                title: Text(PurchaseCopy.rail(r)),
-                subtitle: Text(PurchaseCopy.railDetail(r)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.pop(context, r),
-              ),
-          ],
-        ),
       ),
     );
   }
@@ -399,6 +349,10 @@ class _Processing extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final (title, body) = switch (state.status) {
+      PurchaseStatus.creatingOrder => (
+        'Preparing secure checkout',
+        'Setting up your order…',
+      ),
       PurchaseStatus.inStore => (
         'Complete the purchase in Google Play',
         'Follow the steps in the Google Play window.',
@@ -407,17 +361,21 @@ class _Processing extends StatelessWidget {
         'Confirming your purchase',
         'Checking the purchase with Google Play…',
       ),
-      PurchaseStatus.creatingOrder => (
-        'Preparing secure checkout',
-        'Setting up your order…',
+      PurchaseStatus.choosingBillingState => (
+        'Almost there',
+        'Choose your state to continue to Razorpay.',
       ),
-      PurchaseStatus.inCashfree => (
+      PurchaseStatus.inCheckout => (
         'Complete the payment',
-        'Approve the payment in the Cashfree window or your UPI app.',
+        'Approve the payment in the Razorpay window or your UPI app.',
+      ),
+      PurchaseStatus.confirming => (
+        'Confirming your payment',
+        "Checking with Razorpay. Please don't close this screen.",
       ),
       _ => ('Waiting for confirmation', "Please don't close this screen."),
     };
-    final order = state.cashfreeOrder;
+    final order = state.order;
     return Center(
       child: SingleChildScrollView(
         padding: EdgeInsets.all(context.pageGutter),

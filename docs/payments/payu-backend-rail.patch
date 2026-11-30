@@ -1,0 +1,1116 @@
+diff --git a/backend/internal/adapters/payu/client.go b/backend/internal/adapters/payu/client.go
+new file mode 100644
+index 0000000..e8406db
+--- /dev/null
++++ b/backend/internal/adapters/payu/client.go
+@@ -0,0 +1,176 @@
++// Package payu is the PayU India hosted-checkout adapter: it signs checkout
++// requests, verifies PayU's response hashes, and confirms a payment
++// server-to-server (verify_payment). Nothing here credits anything.
++package payu
++
++import (
++	"context"
++	"crypto/sha512"
++	"crypto/subtle"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"net/http"
++	"net/url"
++	"strconv"
++	"strings"
++	"time"
++
++	"dashuri/backend/internal/modules/purchases"
++)
++
++type Client struct {
++	env  string // sandbox | production
++	key  string
++	salt string
++	http *http.Client
++}
++
++func New(env, key, salt string, h *http.Client) *Client {
++	if h == nil {
++		h = &http.Client{Timeout: 15 * time.Second}
++	}
++	return &Client{env: env, key: key, salt: salt, http: h}
++}
++
++func (c *Client) Environment() string { return c.env }
++
++func (c *Client) paymentURL() string {
++	if c.env == "production" {
++		return "https://secure.payu.in/_payment"
++	}
++	return "https://test.payu.in/_payment"
++}
++
++func (c *Client) postServiceURL() string {
++	if c.env == "production" {
++		return "https://info.payu.in/merchant/postservice?form=2"
++	}
++	return "https://test.payu.in/merchant/postservice?form=2"
++}
++
++func sha512Hex(s string) string {
++	h := sha512.Sum512([]byte(s))
++	return hex.EncodeToString(h[:])
++}
++
++// Rupees formats paise as PayU's amount string: 49900 → "499.00".
++func Rupees(paise int64) string { return fmt.Sprintf("%d.%02d", paise/100, paise%100) }
++
++func parseRupees(s string) (int64, error) {
++	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
++	if err != nil || f < 0 {
++		return 0, fmt.Errorf("payu: bad amount %q", s)
++	}
++	return int64(f*100 + 0.5), nil
++}
++
++// Checkout returns the signed fields the browser posts to PayU.
++// hash = sha512(key|txnid|amount|productinfo|firstname|email|udf1..udf5||||||salt).
++func (c *Client) Checkout(in purchases.PayUCheckoutInput) purchases.PayUCheckoutForm {
++	amount := Rupees(in.AmountPaise)
++	seq := strings.Join([]string{c.key, in.TxnID, amount, in.ProductInfo, in.FirstName, in.Email,
++		"", "", "", "", "", "", "", "", "", "", c.salt}, "|")
++	return purchases.PayUCheckoutForm{
++		ActionURL: c.paymentURL(),
++		Fields: map[string]string{
++			"key": c.key, "txnid": in.TxnID, "amount": amount, "productinfo": in.ProductInfo,
++			"firstname": in.FirstName, "email": in.Email, "phone": in.Phone,
++			"surl": in.SuccessURL, "furl": in.FailureURL, "hash": sha512Hex(seq),
++		},
++	}
++}
++
++// VerifyResponseHash checks the reverse hash PayU sends with a browser
++// redirect or webhook:
++// sha512(salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key),
++// prefixed by additionalCharges when present. Constant time.
++func (c *Client) VerifyResponseHash(f map[string]string) error {
++	seq := strings.Join([]string{c.salt, f["status"], "", "", "", "", "", f["udf5"], f["udf4"], f["udf3"], f["udf2"], f["udf1"],
++		f["email"], f["firstname"], f["productinfo"], f["amount"], f["txnid"], c.key}, "|")
++	if ac := f["additionalCharges"]; ac != "" {
++		seq = ac + "|" + seq
++	}
++	want := sha512Hex(seq)
++	got := strings.ToLower(f["hash"])
++	if got == "" || subtle.ConstantTimeCompare([]byte(want), []byte(got)) != 1 {
++		return errors.New("payu: response hash mismatch")
++	}
++	if f["key"] != "" && f["key"] != c.key {
++		return errors.New("payu: merchant key mismatch")
++	}
++	return nil
++}
++
++type verifyResponse struct {
++	Status  int                        `json:"status"`
++	Details map[string]json.RawMessage `json:"transaction_details"`
++}
++
++type txnDetail struct {
++	Status string `json:"status"`
++	Amount string `json:"amt"`
++	MihPay string `json:"mihpayid"`
++}
++
++// VerifyPayment asks PayU directly (verify_payment) for a transaction's
++// state. Status is "success", "failure" or "pending"; "" if PayU has no such
++// transaction.
++func (c *Client) VerifyPayment(ctx context.Context, txnID string) (purchases.PayUPayment, error) {
++	const cmd = "verify_payment"
++	form := url.Values{"key": {c.key}, "command": {cmd}, "var1": {txnID}, "hash": {sha512Hex(c.key + "|" + cmd + "|" + txnID + "|" + c.salt)}}
++	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.postServiceURL(), strings.NewReader(form.Encode()))
++	if err != nil {
++		return purchases.PayUPayment{}, err
++	}
++	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
++	req.Header.Set("Accept", "application/json")
++	res, err := c.http.Do(req)
++	if err != nil {
++		return purchases.PayUPayment{}, err
++	}
++	defer res.Body.Close()
++	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
++	if err != nil {
++		return purchases.PayUPayment{}, err
++	}
++	if res.StatusCode != http.StatusOK {
++		return purchases.PayUPayment{}, fmt.Errorf("payu: verify_payment HTTP %d", res.StatusCode)
++	}
++	return parseVerify(body, txnID)
++}
++
++func parseVerify(body []byte, txnID string) (purchases.PayUPayment, error) {
++	var v verifyResponse
++	if err := json.Unmarshal(body, &v); err != nil {
++		return purchases.PayUPayment{}, fmt.Errorf("payu: bad verify_payment response: %w", err)
++	}
++	raw, ok := v.Details[txnID]
++	if v.Status != 1 || !ok {
++		return purchases.PayUPayment{TxnID: txnID}, nil
++	}
++	var d txnDetail
++	if err := json.Unmarshal(raw, &d); err != nil {
++		// PayU returns a string ("No Transaction Found") for unknown ids.
++		return purchases.PayUPayment{TxnID: txnID}, nil
++	}
++	p := purchases.PayUPayment{TxnID: txnID, MihPayID: d.MihPay}
++	switch strings.ToLower(d.Status) {
++	case "success":
++		p.Status = "success"
++	case "failure", "failed", "bounced", "usercancelled", "dropped":
++		p.Status = "failure"
++	default:
++		p.Status = "pending"
++	}
++	if d.Amount != "" {
++		amt, err := parseRupees(d.Amount)
++		if err != nil {
++			return purchases.PayUPayment{}, err
++		}
++		p.AmountPaise = amt
++	}
++	return p, nil
++}
+diff --git a/backend/internal/adapters/payu/client_test.go b/backend/internal/adapters/payu/client_test.go
+new file mode 100644
+index 0000000..e9a13fe
+--- /dev/null
++++ b/backend/internal/adapters/payu/client_test.go
+@@ -0,0 +1,100 @@
++package payu
++
++import (
++	"strings"
++	"testing"
++
++	"dashuri/backend/internal/modules/purchases"
++)
++
++const testKey, testSalt = "k3y", "s4lt"
++
++func TestRupees(t *testing.T) {
++	for in, want := range map[int64]string{49900: "499.00", 5: "0.05", 100: "1.00", 123456: "1234.56"} {
++		if got := Rupees(in); got != want {
++			t.Errorf("Rupees(%d)=%s want %s", in, got, want)
++		}
++	}
++}
++
++func TestCheckoutHashFollowsPayUFormula(t *testing.T) {
++	c := New("sandbox", testKey, testSalt, nil)
++	f := c.Checkout(purchases.PayUCheckoutInput{TxnID: "dsh_1", AmountPaise: 49900, ProductInfo: "p", FirstName: "n", Email: "e@x.in", Phone: "9876543210", SuccessURL: "https://a/s", FailureURL: "https://a/f"})
++	want := sha512Hex("k3y|dsh_1|499.00|p|n|e@x.in|||||||||||s4lt")
++	if f.Fields["hash"] != want {
++		t.Fatalf("hash %s want %s", f.Fields["hash"], want)
++	}
++	if strings.Contains(strings.Join(values(f.Fields), " "), testSalt) {
++		t.Fatal("salt must never be sent to the browser")
++	}
++	if f.ActionURL != "https://test.payu.in/_payment" {
++		t.Fatalf("action %s", f.ActionURL)
++	}
++	if New("production", testKey, testSalt, nil).Checkout(purchases.PayUCheckoutInput{}).ActionURL != "https://secure.payu.in/_payment" {
++		t.Fatal("production action url")
++	}
++}
++
++func values(m map[string]string) []string {
++	var v []string
++	for _, x := range m {
++		v = append(v, x)
++	}
++	return v
++}
++
++func signed(c *Client, status string) map[string]string {
++	f := map[string]string{"key": testKey, "txnid": "dsh_1", "amount": "499.00", "productinfo": "p", "firstname": "n", "email": "e@x.in", "status": status}
++	f["hash"] = sha512Hex(strings.Join([]string{testSalt, status, "", "", "", "", "", "", "", "", "", "", "e@x.in", "n", "p", "499.00", "dsh_1", testKey}, "|"))
++	return f
++}
++
++func TestVerifyResponseHash(t *testing.T) {
++	c := New("sandbox", testKey, testSalt, nil)
++	if err := c.VerifyResponseHash(signed(c, "success")); err != nil {
++		t.Fatalf("valid hash rejected: %v", err)
++	}
++	f := signed(c, "success")
++	f["status"] = "failure" // tampered after signing
++	if c.VerifyResponseHash(f) == nil {
++		t.Fatal("tampered status accepted")
++	}
++	f = signed(c, "success")
++	f["amount"] = "1.00"
++	if c.VerifyResponseHash(f) == nil {
++		t.Fatal("tampered amount accepted")
++	}
++	f = signed(c, "success")
++	delete(f, "hash")
++	if c.VerifyResponseHash(f) == nil {
++		t.Fatal("missing hash accepted")
++	}
++	f = signed(c, "success")
++	f["key"] = "other"
++	if c.VerifyResponseHash(f) == nil {
++		t.Fatal("wrong merchant key accepted")
++	}
++}
++
++func TestParseVerify(t *testing.T) {
++	ok := `{"status":1,"transaction_details":{"dsh_1":{"status":"success","amt":"499.00","mihpayid":"77"}}}`
++	p, err := parseVerify([]byte(ok), "dsh_1")
++	if err != nil || p.Status != "success" || p.AmountPaise != 49900 || p.MihPayID != "77" {
++		t.Fatalf("%+v %v", p, err)
++	}
++	p, _ = parseVerify([]byte(`{"status":1,"transaction_details":{"dsh_1":{"status":"failure","amt":"499.00"}}}`), "dsh_1")
++	if p.Status != "failure" {
++		t.Fatalf("%+v", p)
++	}
++	p, _ = parseVerify([]byte(`{"status":1,"transaction_details":{"dsh_1":{"status":"pending","amt":"499.00"}}}`), "dsh_1")
++	if p.Status != "pending" {
++		t.Fatalf("%+v", p)
++	}
++	p, _ = parseVerify([]byte(`{"status":0,"msg":"x","transaction_details":{"dsh_1":"No Transaction Found"}}`), "dsh_1")
++	if p.Status != "" {
++		t.Fatalf("unknown txn must have empty status: %+v", p)
++	}
++	if _, err := parseVerify([]byte(`nope`), "dsh_1"); err == nil {
++		t.Fatal("bad json accepted")
++	}
++}
+diff --git a/backend/internal/adapters/postgres/purchases_repo.go b/backend/internal/adapters/postgres/purchases_repo.go
+index 3afe95e..4a8ac00 100644
+--- a/backend/internal/adapters/postgres/purchases_repo.go
++++ b/backend/internal/adapters/postgres/purchases_repo.go
+@@ -284,19 +284,19 @@ func (r PurchasesRepo) CustomerPhone(ctx context.Context, userID string) (string
+ 
+ func (r PurchasesRepo) InsertCashfreeOrder(ctx context.Context, o purchases.CashfreeOrderRecord) error {
+ 	_, err := r.Pool.Exec(ctx, `
+-		insert into commerce.cashfree_orders (order_id, user_id, product_id, amount_paise, diamonds, environment, state, created_at, expires_at)
+-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+-		o.OrderID, o.UserID, o.ProductID, o.AmountPaise, o.Diamonds, o.Environment, o.State, o.CreatedAt, o.ExpiresAt)
++		insert into commerce.cashfree_orders (order_id, user_id, product_id, amount_paise, diamonds, environment, state, created_at, expires_at, provider)
++		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
++		o.OrderID, o.UserID, o.ProductID, o.AmountPaise, o.Diamonds, o.Environment, o.State, o.CreatedAt, o.ExpiresAt, providerOrDefault(o.Provider))
+ 	return err
+ }
+ 
+ const cashfreeCols = `order_id, user_id::text, product_id, amount_paise, diamonds, coalesce(payment_session_id, ''), coalesce(cf_order_id, ''),
+-	environment, state, coalesce(purchase_id::text, ''), coalesce(failure_reason, ''), created_at, expires_at`
++	environment, state, coalesce(purchase_id::text, ''), coalesce(failure_reason, ''), created_at, expires_at, provider`
+ 
+ func scanCashfree(row pgx.Row) (purchases.CashfreeOrderRecord, error) {
+ 	var o purchases.CashfreeOrderRecord
+ 	err := row.Scan(&o.OrderID, &o.UserID, &o.ProductID, &o.AmountPaise, &o.Diamonds, &o.PaymentSessionID, &o.CFOrderID,
+-		&o.Environment, &o.State, &o.PurchaseID, &o.FailureReason, &o.CreatedAt, &o.ExpiresAt)
++		&o.Environment, &o.State, &o.PurchaseID, &o.FailureReason, &o.CreatedAt, &o.ExpiresAt, &o.Provider)
+ 	return o, err
+ }
+ 
+@@ -360,3 +360,10 @@ func (r PurchasesRepo) RecordWebhook(ctx context.Context, hash, orderID, eventTy
+ func (r PurchasesRepo) Audit(ctx context.Context, actor, action, target string, details map[string]any) error {
+ 	return InsertAudit(ctx, r.Pool, actor, action, target, details)
+ }
++
++func providerOrDefault(p string) string {
++	if p == "" {
++		return "cashfree"
++	}
++	return p
++}
+diff --git a/backend/internal/app/app.go b/backend/internal/app/app.go
+index 779d62b..8a8e3d6 100644
+--- a/backend/internal/app/app.go
++++ b/backend/internal/app/app.go
+@@ -100,5 +100,5 @@ func New(cfg config.Config, pool *pgxpool.Pool) http.Handler {
+ 		w.WriteHeader(http.StatusOK)
+ 	})
+ 
+-	return httpx.Chain(mux, httpx.Recover, httpx.CORS(cfg.AdminOrigins), httpx.WithRequestID, httpx.AccessLog)
++	return httpx.Chain(mux, httpx.Recover, httpx.CORS(append(append([]string{}, cfg.AdminOrigins...), cfg.WebOrigins...)), httpx.WithRequestID, httpx.AccessLog)
+ }
+diff --git a/backend/internal/app/wire_purchases.go b/backend/internal/app/wire_purchases.go
+index 997bea7..eaf9789 100644
+--- a/backend/internal/app/wire_purchases.go
++++ b/backend/internal/app/wire_purchases.go
+@@ -5,6 +5,7 @@ import (
+ 
+ 	"dashuri/backend/internal/adapters/cashfree"
+ 	"dashuri/backend/internal/adapters/googleplay"
++	"dashuri/backend/internal/adapters/payu"
+ 	"dashuri/backend/internal/adapters/postgres"
+ 	"dashuri/backend/internal/modules/purchases"
+ 	"dashuri/backend/internal/wiring"
+@@ -21,6 +22,8 @@ func NewPurchasesService(env wiring.Env) *purchases.Service {
+ 	d := purchases.Deps{
+ 		Rules: env.Rules, Clock: env.Clock, PackageName: cfg.PlayPackageName,
+ 		CashfreeEnabled: cfg.CashfreeEnabled, CashfreeReturnURL: cfg.CashfreeReturnURL,
++		PayUEnabled: cfg.PayUEnabled, PayUCallbackURL: cfg.PayUCallbackURL, PayUReturnURL: cfg.PayUReturnURL,
++		PayUEmailDomain: cfg.PayUEmailDomain,
+ 	}
+ 	if env.Pool != nil {
+ 		d.Repo = postgres.PurchasesRepo{Pool: env.Pool, Tx: env.Tx, Rules: env.Rules}
+@@ -42,5 +45,8 @@ func NewPurchasesService(env wiring.Env) *purchases.Service {
+ 	if cfg.CashfreeClientID != "" && cfg.CashfreeClientSecret != "" {
+ 		d.Cashfree = cashfree.New(cfg.CashfreeEnv, cfg.CashfreeClientID, cfg.CashfreeClientSecret, cfg.CashfreeAPIVersion, env.HTTP)
+ 	}
++	if cfg.PayUKey != "" && cfg.PayUSalt != "" {
++		d.PayU = payu.New(cfg.PayUEnv, cfg.PayUKey, cfg.PayUSalt, env.HTTP)
++	}
+ 	return purchases.NewService(d)
+ }
+diff --git a/backend/internal/modules/purchases/http.go b/backend/internal/modules/purchases/http.go
+index 06e1864..25f791b 100644
+--- a/backend/internal/modules/purchases/http.go
++++ b/backend/internal/modules/purchases/http.go
+@@ -18,6 +18,10 @@ func Routes(mux *http.ServeMux, s *Service, mw routing.Stack) {
+ 	mux.Handle("POST /v1/purchases/cashfree/orders", mw.User(idempotency.Require(mw.Idempotency, s.handleCreateCashfreeOrder)))
+ 	mux.Handle("GET /v1/purchases/cashfree/orders/{orderId}", mw.User(s.handleGetCashfreeOrder))
+ 	mux.Handle("POST /v1/webhooks/cashfree", mw.Webhook(s.handleCashfreeWebhook))
++	mux.Handle("POST /v1/purchases/payu/orders", mw.User(idempotency.Require(mw.Idempotency, s.handleCreatePayUOrder)))
++	mux.Handle("GET /v1/purchases/payu/orders/{orderId}", mw.User(s.handleGetPayUOrder))
++	mux.Handle("POST /v1/webhooks/payu/return", mw.Webhook(s.handlePayUReturn))
++	mux.Handle("POST /v1/webhooks/payu", mw.Webhook(s.handlePayUWebhook))
+ }
+ 
+ func (s *Service) handleListDiamondPackages(w http.ResponseWriter, r *http.Request) {
+@@ -103,3 +107,67 @@ func (s *Service) handleCashfreeWebhook(w http.ResponseWriter, r *http.Request)
+ 	}
+ 	w.WriteHeader(http.StatusNoContent)
+ }
++
++func (s *Service) handleCreatePayUOrder(w http.ResponseWriter, r *http.Request) {
++	p, _ := auth.FromContext(r.Context())
++	var in CreateCashfreeOrderRequest
++	if err := httpx.DecodeJSON(r, &in); err != nil {
++		httpx.WriteError(w, r, err)
++		return
++	}
++	if errs := in.validate(); len(errs) > 0 {
++		httpx.WriteError(w, r, validationError(errs))
++		return
++	}
++	out, err := s.CreatePayUOrder(r.Context(), p, in)
++	if err != nil {
++		httpx.WriteError(w, r, err)
++		return
++	}
++	httpx.WriteJSON(w, 201, out)
++}
++
++func (s *Service) handleGetPayUOrder(w http.ResponseWriter, r *http.Request) {
++	p, _ := auth.FromContext(r.Context())
++	out, err := s.GetPayUOrder(r.Context(), p, r.PathValue("orderId"))
++	if err != nil {
++		httpx.WriteError(w, r, err)
++		return
++	}
++	httpx.WriteJSON(w, 200, out)
++}
++
++// handlePayUReturn is PayU's surl/furl: a browser POST. The result is decided
++// by the server-to-server check, never by this request; the customer is sent
++// to the web app, which shows the order's real state.
++func (s *Service) handlePayUReturn(w http.ResponseWriter, r *http.Request) {
++	raw, err := httpx.ReadRaw(r)
++	if err != nil {
++		httpx.WriteError(w, r, err)
++		return
++	}
++	orderID, err := s.PayUNotification(r.Context(), raw)
++	if err != nil && orderID == "" {
++		httpx.WriteError(w, r, err)
++		return
++	}
++	dest := s.deps.PayUReturnURL
++	if orderID != "" {
++		dest += "?order=" + orderID
++	}
++	http.Redirect(w, r, dest, http.StatusSeeOther)
++}
++
++// handlePayUWebhook is PayU's server-to-server notification.
++func (s *Service) handlePayUWebhook(w http.ResponseWriter, r *http.Request) {
++	raw, err := httpx.ReadRaw(r)
++	if err != nil {
++		httpx.WriteError(w, r, err)
++		return
++	}
++	if _, err := s.PayUNotification(r.Context(), raw); err != nil {
++		httpx.WriteError(w, r, err)
++		return
++	}
++	w.WriteHeader(http.StatusNoContent)
++}
+diff --git a/backend/internal/modules/purchases/module.go b/backend/internal/modules/purchases/module.go
+index c43b60b..bc11546 100644
+--- a/backend/internal/modules/purchases/module.go
++++ b/backend/internal/modules/purchases/module.go
+@@ -27,6 +27,17 @@ type Deps struct {
+ 	CashfreeReturnURL string
+ 	// CashfreeOrderTTL is the order expiry (default 30 minutes).
+ 	CashfreeOrderTTL time.Duration
++
++	// PayU hosted checkout (web). PayUEnabled false → 503 rail_disabled;
++	// PayU nil (no key/salt) → 503 payu_not_configured. PayUCallbackURL is the
++	// public API URL PayU posts back to; PayUReturnURL is the web page the
++	// customer lands on afterwards; PayUEmailDomain builds the customer
++	// email PayU requires (accounts are phone-only).
++	PayUEnabled     bool
++	PayU            PayUAPI
++	PayUCallbackURL string
++	PayUReturnURL   string
++	PayUEmailDomain string
+ }
+ 
+ func validationError(errs map[string]string) error { return apperr.Validation(errs) }
+diff --git a/backend/internal/modules/purchases/payu.go b/backend/internal/modules/purchases/payu.go
+new file mode 100644
+index 0000000..b086493
+--- /dev/null
++++ b/backend/internal/modules/purchases/payu.go
+@@ -0,0 +1,153 @@
++package purchases
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"log/slog"
++	"net/url"
++	"strings"
++
++	"dashuri/backend/internal/platform/apperr"
++	"dashuri/backend/internal/platform/auth"
++)
++
++// ErrPayUNotConfigured: PayU key/salt are missing on the server.
++var ErrPayUNotConfigured = apperr.Unavailable("payu_not_configured", "PayU credentials are not configured on the server")
++
++func (s *Service) payuReady() error {
++	if !s.deps.PayUEnabled {
++		return ErrRailDisabled
++	}
++	if s.deps.PayU == nil {
++		return ErrPayUNotConfigured
++	}
++	if s.deps.Repo == nil {
++		return errDB
++	}
++	return nil
++}
++
++// PayUCheckout is what the browser needs to start a PayU hosted checkout:
++// POST Fields to ActionURL. The salt never leaves the server; only the
++// computed hash does.
++type PayUCheckout struct {
++	Order     CashfreeOrder     `json:"order"`
++	ActionURL string            `json:"action_url"`
++	Fields    map[string]string `json:"fields"`
++}
++
++// CreatePayUOrder: POST /v1/purchases/payu/orders. The amount comes from the
++// package table, never from the client.
++func (s *Service) CreatePayUOrder(ctx context.Context, p auth.Principal, in CreateCashfreeOrderRequest) (PayUCheckout, error) {
++	if err := purchaseAllowed(p); err != nil {
++		return PayUCheckout{}, err
++	}
++	if err := s.payuReady(); err != nil {
++		return PayUCheckout{}, err
++	}
++	pkg, err := s.pkg(ctx, in.ProductId)
++	if err != nil {
++		return PayUCheckout{}, err
++	}
++	if pkg.PricePaise <= 0 {
++		return PayUCheckout{}, apperr.BusinessRule("product_unknown", "product has no price")
++	}
++	phone, err := s.deps.Repo.CustomerPhone(ctx, p.UserID)
++	if err != nil {
++		return PayUCheckout{}, apperr.Internal(err)
++	}
++	phone = CashfreePhone(phone)
++	if len(phone) < 10 {
++		return PayUCheckout{}, apperr.BusinessRule("phone_required", "a verified phone number is required for this payment method")
++	}
++	now := s.deps.Clock.Now()
++	rec := CashfreeOrderRecord{
++		OrderID: newOrderID(), UserID: p.UserID, ProductID: pkg.ProductID, AmountPaise: pkg.PricePaise, Diamonds: pkg.Diamonds,
++		Environment: s.deps.PayU.Environment(), Provider: providerPayU, State: "created", CreatedAt: now, ExpiresAt: now.Add(s.deps.CashfreeOrderTTL),
++	}
++	if err := s.deps.Repo.InsertCashfreeOrder(ctx, rec); err != nil {
++		return PayUCheckout{}, apperr.Internal(err)
++	}
++	cb := s.deps.PayUCallbackURL + "/v1/webhooks/payu/return"
++	form := s.deps.PayU.Checkout(PayUCheckoutInput{
++		TxnID: rec.OrderID, AmountPaise: rec.AmountPaise, ProductInfo: fmt.Sprintf("%d Dashuri Diamonds", pkg.Diamonds),
++		FirstName: "Dashuri", Email: strings.ReplaceAll(p.UserID, "-", "") + "@" + s.deps.PayUEmailDomain, Phone: phone,
++		SuccessURL: cb, FailureURL: cb,
++	})
++	return PayUCheckout{Order: toWire(rec, 0), ActionURL: form.ActionURL, Fields: form.Fields}, nil
++}
++
++// GetPayUOrder: GET /v1/purchases/payu/orders/{orderId} (owner only).
++func (s *Service) GetPayUOrder(ctx context.Context, p auth.Principal, orderID string) (CashfreeOrder, error) {
++	return s.getOrder(ctx, p, orderID, providerPayU)
++}
++
++// syncPayU asks PayU directly about the transaction and applies it:
++// success with the exact amount → credit; success with another amount →
++// failed + audit; failure → failed. Browser redirects and webhooks only
++// trigger this check; their own fields are never trusted for crediting.
++func (s *Service) syncPayU(ctx context.Context, rec CashfreeOrderRecord) error {
++	pay, err := s.deps.PayU.VerifyPayment(ctx, rec.OrderID)
++	if err != nil {
++		return err
++	}
++	switch pay.Status {
++	case "success":
++		if pay.TxnID != rec.OrderID || pay.AmountPaise != rec.AmountPaise {
++			if err := s.deps.Repo.SetCashfreeOrderState(ctx, rec.OrderID, "failed", "amount_mismatch"); err != nil {
++				return err
++			}
++			s.audit(ctx, "provider:payu", "payu.amount_mismatch", rec.OrderID, map[string]any{
++				"expected_paise": rec.AmountPaise, "reported_paise": pay.AmountPaise})
++			return nil
++		}
++		return s.creditOrder(ctx, rec)
++	case "failure":
++		return s.deps.Repo.SetCashfreeOrderState(ctx, rec.OrderID, "failed", "payment_failed")
++	}
++	return nil
++}
++
++// PayUNotification handles PayU's browser return (surl/furl) and its server
++// webhook. Both carry the same form fields and the same reverse hash. The
++// hash is verified, then the order is re-checked with PayU before anything is
++// credited. It returns the order id (for the redirect) when one is known.
++func (s *Service) PayUNotification(ctx context.Context, raw []byte) (string, error) {
++	if err := s.payuReady(); err != nil {
++		return "", err
++	}
++	q, err := url.ParseQuery(string(raw))
++	if err != nil {
++		return "", apperr.Validation(map[string]string{"body": "invalid_form"})
++	}
++	f := map[string]string{}
++	for k := range q {
++		f[k] = q.Get(k)
++	}
++	if err := s.deps.PayU.VerifyResponseHash(f); err != nil {
++		return "", apperr.Unauthenticated("invalid payu hash")
++	}
++	orderID := f["txnid"]
++	rec, ok, err := s.deps.Repo.CashfreeOrder(ctx, orderID)
++	if err != nil {
++		return "", apperr.Internal(err)
++	}
++	if !ok || rec.Provider != providerPayU {
++		return "", nil
++	}
++	if rec.State == "created" || rec.State == "pending" {
++		if err := s.syncPayU(ctx, rec); err != nil {
++			slog.ErrorContext(ctx, "payu re-check failed", "order_id", orderID, "err", err)
++			if errors.Is(err, context.Canceled) {
++				return orderID, err
++			}
++			return orderID, apperr.Unavailable("payu_unavailable", "order re-check failed; retry")
++		}
++	}
++	hash := SHA256Hex(string(raw))
++	if seen, _ := s.deps.Repo.WebhookSeen(ctx, hash); !seen {
++		_ = s.deps.Repo.RecordWebhook(ctx, hash, orderID, "payu."+f["status"], []byte(`{}`))
++	}
++	return orderID, nil
++}
+diff --git a/backend/internal/modules/purchases/payu_test.go b/backend/internal/modules/purchases/payu_test.go
+new file mode 100644
+index 0000000..4533a65
+--- /dev/null
++++ b/backend/internal/modules/purchases/payu_test.go
+@@ -0,0 +1,141 @@
++package purchases
++
++import (
++	"context"
++	"errors"
++	"net/url"
++	"testing"
++
++	"dashuri/backend/internal/platform/auth"
++)
++
++type fakePayU struct {
++	pay     PayUPayment
++	hashErr error
++}
++
++func (f *fakePayU) Checkout(in PayUCheckoutInput) PayUCheckoutForm {
++	return PayUCheckoutForm{ActionURL: "https://pay.example/_payment", Fields: map[string]string{"txnid": in.TxnID, "amount": "x"}}
++}
++func (f *fakePayU) VerifyResponseHash(map[string]string) error                 { return f.hashErr }
++func (f *fakePayU) VerifyPayment(context.Context, string) (PayUPayment, error) { return f.pay, nil }
++func (f *fakePayU) Environment() string                                        { return "sandbox" }
++
++// fakeRepo embeds the Repository interface; only what the PayU paths touch is implemented.
++type fakeRepo struct {
++	Repository
++	order   CashfreeOrderRecord
++	credits int
++	states  []string
++}
++
++func (r *fakeRepo) Package(context.Context, string) (Package, bool, error) {
++	return Package{ProductID: "d100", Diamonds: 100, PricePaise: 49900}, true, nil
++}
++func (r *fakeRepo) CustomerPhone(context.Context, string) (string, error) { return "919876543210", nil }
++func (r *fakeRepo) InsertCashfreeOrder(_ context.Context, o CashfreeOrderRecord) error {
++	r.order = o
++	return nil
++}
++func (r *fakeRepo) CashfreeOrder(context.Context, string) (CashfreeOrderRecord, bool, error) {
++	return r.order, r.order.OrderID != "", nil
++}
++func (r *fakeRepo) SetCashfreeOrderState(_ context.Context, _, state, _ string) error {
++	r.states = append(r.states, state)
++	r.order.State = state
++	return nil
++}
++func (r *fakeRepo) CreditPurchase(_ context.Context, c Credit) (PurchaseRecord, bool, error) {
++	if c.Rail != "payu" || c.TokenHash != PayUTokenHash(r.order.OrderID) {
++		return PurchaseRecord{}, false, errors.New("wrong rail/token")
++	}
++	r.credits++
++	r.order.State = "credited"
++	return PurchaseRecord{State: "credited"}, false, nil
++}
++func (r *fakeRepo) WebhookSeen(context.Context, string) (bool, error)                   { return false, nil }
++func (r *fakeRepo) RecordWebhook(context.Context, string, string, string, []byte) error { return nil }
++func (r *fakeRepo) Audit(context.Context, string, string, string, map[string]any) error { return nil }
++
++func newPayUService(pu *fakePayU) (*Service, *fakeRepo, auth.Principal) {
++	repo := &fakeRepo{}
++	svc := NewService(Deps{Repo: repo, PayUEnabled: true, PayU: pu, PayUCallbackURL: "https://api.example", PayUReturnURL: "https://app.example/buy/result", PayUEmailDomain: "customers.example"})
++	return svc, repo, auth.Principal{UserID: "11111111-2222-3333-4444-555555555555", AgeEligible: true}
++}
++
++func form(orderID string) []byte {
++	return []byte(url.Values{"txnid": {orderID}, "status": {"success"}}.Encode())
++}
++
++func TestPayUCreateUsesServerPriceAndNeverCredits(t *testing.T) {
++	svc, repo, p := newPayUService(&fakePayU{})
++	out, err := svc.CreatePayUOrder(context.Background(), p, CreateCashfreeOrderRequest{ProductId: "d100"})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if out.Order.AmountPaise != 49900 || out.Order.State != "created" || repo.credits != 0 || repo.order.Provider != "payu" {
++		t.Fatalf("%+v %+v", out, repo.order)
++	}
++}
++
++func TestPayUCreditsOnlyAfterServerSideConfirmationWithExactAmount(t *testing.T) {
++	pu := &fakePayU{}
++	svc, repo, p := newPayUService(pu)
++	out, _ := svc.CreatePayUOrder(context.Background(), p, CreateCashfreeOrderRequest{ProductId: "d100"})
++	id := out.Order.OrderId
++
++	pu.pay = PayUPayment{TxnID: id, Status: "pending", AmountPaise: 49900}
++	if _, err := svc.PayUNotification(context.Background(), form(id)); err != nil || repo.credits != 0 {
++		t.Fatalf("pending credited: %v %d", err, repo.credits)
++	}
++	// A "success" redirect for a different amount must never credit.
++	pu.pay = PayUPayment{TxnID: id, Status: "success", AmountPaise: 100}
++	if _, err := svc.PayUNotification(context.Background(), form(id)); err != nil || repo.credits != 0 || repo.order.State != "failed" {
++		t.Fatalf("mismatch credited: %v %d %s", err, repo.credits, repo.order.State)
++	}
++}
++
++func TestPayUSuccessCreditsOnceViaGetOrder(t *testing.T) {
++	pu := &fakePayU{}
++	svc, repo, p := newPayUService(pu)
++	out, _ := svc.CreatePayUOrder(context.Background(), p, CreateCashfreeOrderRequest{ProductId: "d100"})
++	id := out.Order.OrderId
++	pu.pay = PayUPayment{TxnID: id, Status: "success", AmountPaise: 49900}
++	if _, err := svc.PayUNotification(context.Background(), form(id)); err != nil || repo.credits != 1 {
++		t.Fatalf("%v %d", err, repo.credits)
++	}
++	got, err := svc.GetPayUOrder(context.Background(), p, id)
++	if err != nil || got.State != "credited" || got.DiamondsCredited != 100 || repo.credits != 1 {
++		t.Fatalf("%+v %v credits=%d", got, err, repo.credits)
++	}
++}
++
++func TestPayUForgedHashRejectedAndNoCredit(t *testing.T) {
++	pu := &fakePayU{hashErr: errors.New("bad")}
++	svc, repo, p := newPayUService(pu)
++	out, _ := svc.CreatePayUOrder(context.Background(), p, CreateCashfreeOrderRequest{ProductId: "d100"})
++	pu.pay = PayUPayment{TxnID: out.Order.OrderId, Status: "success", AmountPaise: 49900}
++	if _, err := svc.PayUNotification(context.Background(), form(out.Order.OrderId)); err == nil || repo.credits != 0 {
++		t.Fatalf("forged hash accepted: %v %d", err, repo.credits)
++	}
++}
++
++func TestPayUOrderNotReadableByAnotherUserOrProvider(t *testing.T) {
++	svc, repo, p := newPayUService(&fakePayU{})
++	out, _ := svc.CreatePayUOrder(context.Background(), p, CreateCashfreeOrderRequest{ProductId: "d100"})
++	other := auth.Principal{UserID: "99999999-2222-3333-4444-555555555555", AgeEligible: true}
++	if _, err := svc.GetPayUOrder(context.Background(), other, out.Order.OrderId); err == nil {
++		t.Fatal("another user read the order")
++	}
++	repo.order.Provider = "cashfree"
++	if _, err := svc.GetPayUOrder(context.Background(), p, out.Order.OrderId); err == nil {
++		t.Fatal("cashfree order readable through payu")
++	}
++}
++
++func TestPayUDisabledRail(t *testing.T) {
++	svc := NewService(Deps{Repo: &fakeRepo{}})
++	if _, err := svc.CreatePayUOrder(context.Background(), auth.Principal{UserID: "u", AgeEligible: true}, CreateCashfreeOrderRequest{ProductId: "d100"}); err == nil {
++		t.Fatal("disabled rail served")
++	}
++}
+diff --git a/backend/internal/modules/purchases/ports.go b/backend/internal/modules/purchases/ports.go
+index 429face..91c0ccf 100644
+--- a/backend/internal/modules/purchases/ports.go
++++ b/backend/internal/modules/purchases/ports.go
+@@ -90,6 +90,43 @@ type CashfreeRemoteOrder struct {
+ 	PaymentSessionID string
+ }
+ 
++// PayUAPI is the boundary to PayU India hosted checkout (adapter
++// internal/adapters/payu). It signs and verifies; it never credits.
++type PayUAPI interface {
++	// Checkout returns the signed fields the browser posts to PayU.
++	Checkout(in PayUCheckoutInput) PayUCheckoutForm
++	// VerifyResponseHash checks the reverse hash on a redirect or webhook.
++	VerifyResponseHash(fields map[string]string) error
++	// VerifyPayment asks PayU server-to-server for a transaction's state.
++	VerifyPayment(ctx context.Context, txnID string) (PayUPayment, error)
++	Environment() string
++}
++
++type PayUCheckoutInput struct {
++	TxnID       string
++	AmountPaise int64
++	ProductInfo string
++	FirstName   string
++	Email       string
++	Phone       string
++	SuccessURL  string
++	FailureURL  string
++}
++
++type PayUCheckoutForm struct {
++	ActionURL string
++	Fields    map[string]string
++}
++
++// PayUPayment is PayU's own record of a transaction. Status is success,
++// failure or pending; empty when PayU has no such transaction.
++type PayUPayment struct {
++	TxnID       string
++	Status      string
++	AmountPaise int64
++	MihPayID    string
++}
++
+ // Publisher pushes wallet.updated to the user's Realtime channel.
+ type Publisher interface {
+ 	Publish(ctx context.Context, channel, event string, payload any) error
+@@ -170,6 +207,7 @@ type CashfreeOrderRecord struct {
+ 	PaymentSessionID string
+ 	CFOrderID        string
+ 	Environment      string
++	Provider         string // cashfree | payu
+ 	State            string // created | pending | credited | failed | expired
+ 	PurchaseID       string
+ 	FailureReason    string
+diff --git a/backend/internal/modules/purchases/service.go b/backend/internal/modules/purchases/service.go
+index c20038a..c89ab8e 100644
+--- a/backend/internal/modules/purchases/service.go
++++ b/backend/internal/modules/purchases/service.go
+@@ -46,6 +46,10 @@ var (
+ const (
+ 	railPlay     = "google_play"
+ 	railCashfree = "cashfree"
++	railPayU     = "payu"
++
++	providerCashfree = "cashfree"
++	providerPayU     = "payu"
+ )
+ 
+ // SHA256Hex is the hash used for purchase tokens and obfuscated account ids.
+@@ -57,6 +61,9 @@ func SHA256Hex(s string) string {
+ // CashfreeTokenHash is commerce.purchases.purchase_token_hash for an order.
+ func CashfreeTokenHash(orderID string) string { return SHA256Hex("cashfree:" + orderID) }
+ 
++// PayUTokenHash is commerce.purchases.purchase_token_hash for a PayU order.
++func PayUTokenHash(orderID string) string { return SHA256Hex("payu:" + orderID) }
++
+ // ---------------------------------------------------------------- packages
+ 
+ // ListDiamondPackages: GET /v1/purchases/packages.
+@@ -86,6 +93,9 @@ func (s *Service) Rails() []string {
+ 	if s.deps.CashfreeEnabled {
+ 		r = append(r, railCashfree)
+ 	}
++	if s.deps.PayUEnabled && s.deps.PayU != nil {
++		r = append(r, railPayU)
++	}
+ 	return r
+ }
+ 
+@@ -524,6 +534,22 @@ func (s *Service) cashfreeReady() error {
+ 	return nil
+ }
+ 
++// railReady reports whether a gateway rail can serve requests.
++func (s *Service) railReady(provider string) error {
++	if provider == providerPayU {
++		return s.payuReady()
++	}
++	return s.cashfreeReady()
++}
++
++// syncOrder re-checks an open order with its own provider.
++func (s *Service) syncOrder(ctx context.Context, rec CashfreeOrderRecord) error {
++	if rec.Provider == providerPayU {
++		return s.syncPayU(ctx, rec)
++	}
++	return s.syncCashfree(ctx, rec)
++}
++
+ func newOrderID() string {
+ 	b := make([]byte, 12)
+ 	_, _ = rand.Read(b)
+@@ -589,7 +615,7 @@ func (s *Service) CreateCashfreeOrder(ctx context.Context, p auth.Principal, in
+ 	now := s.deps.Clock.Now()
+ 	rec := CashfreeOrderRecord{
+ 		OrderID: newOrderID(), UserID: p.UserID, ProductID: pkg.ProductID, AmountPaise: pkg.PricePaise, Diamonds: pkg.Diamonds,
+-		Environment: s.deps.Cashfree.Environment(), State: "created", CreatedAt: now, ExpiresAt: now.Add(s.deps.CashfreeOrderTTL),
++		Environment: s.deps.Cashfree.Environment(), Provider: providerCashfree, State: "created", CreatedAt: now, ExpiresAt: now.Add(s.deps.CashfreeOrderTTL),
+ 	}
+ 	if err := s.deps.Repo.InsertCashfreeOrder(ctx, rec); err != nil {
+ 		return CashfreeOrder{}, apperr.Internal(err)
+@@ -619,19 +645,25 @@ func (s *Service) CreateCashfreeOrder(ctx context.Context, p auth.Principal, in
+ // A non-final order is re-checked with Cashfree server-to-server, so a lost
+ // webhook still credits.
+ func (s *Service) GetCashfreeOrder(ctx context.Context, p auth.Principal, orderID string) (CashfreeOrder, error) {
+-	if err := s.cashfreeReady(); err != nil {
++	return s.getOrder(ctx, p, orderID, providerCashfree)
++}
++
++// getOrder reads an order of one provider (owner only), re-checking open
++// orders with that provider.
++func (s *Service) getOrder(ctx context.Context, p auth.Principal, orderID, provider string) (CashfreeOrder, error) {
++	if err := s.railReady(provider); err != nil {
+ 		return CashfreeOrder{}, err
+ 	}
+ 	rec, ok, err := s.deps.Repo.CashfreeOrder(ctx, orderID)
+ 	if err != nil {
+ 		return CashfreeOrder{}, apperr.Internal(err)
+ 	}
+-	if !ok || rec.UserID != p.UserID {
++	if !ok || rec.UserID != p.UserID || rec.Provider != provider {
+ 		return CashfreeOrder{}, apperr.NotFound("order")
+ 	}
+ 	if rec.State == "created" || rec.State == "pending" {
+-		if err := s.syncCashfree(ctx, rec); err != nil {
+-			slog.WarnContext(ctx, "cashfree re-check failed", "order_id", orderID, "err", err)
++		if err := s.syncOrder(ctx, rec); err != nil {
++			slog.WarnContext(ctx, "order re-check failed", "order_id", orderID, "provider", provider, "err", err)
+ 		}
+ 		if rec, _, err = s.deps.Repo.CashfreeOrder(ctx, orderID); err != nil {
+ 			return CashfreeOrder{}, apperr.Internal(err)
+@@ -658,7 +690,7 @@ func (s *Service) syncCashfree(ctx context.Context, rec CashfreeOrderRecord) err
+ 				"expected_paise": rec.AmountPaise, "reported_paise": remote.AmountPaise, "currency": remote.Currency})
+ 			return nil
+ 		}
+-		return s.creditCashfree(ctx, rec)
++		return s.creditOrder(ctx, rec)
+ 	case "EXPIRED":
+ 		return s.deps.Repo.SetCashfreeOrderState(ctx, rec.OrderID, "expired", "")
+ 	case "TERMINATED":
+@@ -667,19 +699,26 @@ func (s *Service) syncCashfree(ctx context.Context, rec CashfreeOrderRecord) err
+ 	return nil
+ }
+ 
+-func (s *Service) creditCashfree(ctx context.Context, rec CashfreeOrderRecord) error {
++// creditOrder credits a verified gateway order through the one credit
++// transaction. Only callers that have confirmed the payment server-to-server
++// with the right amount may call it.
++func (s *Service) creditOrder(ctx context.Context, rec CashfreeOrderRecord) error {
+ 	now := s.deps.Clock.Now()
++	rail, tokenHash := railCashfree, CashfreeTokenHash(rec.OrderID)
++	if rec.Provider == providerPayU {
++		rail, tokenHash = railPayU, PayUTokenHash(rec.OrderID)
++	}
+ 	_, replayed, err := s.deps.Repo.CreditPurchase(ctx, Credit{
+-		UserID: rec.UserID, ProductID: rec.ProductID, TokenHash: CashfreeTokenHash(rec.OrderID), OrderID: rec.OrderID,
+-		Diamonds: rec.Diamonds, Rail: railCashfree, XP: s.deps.Rules.XP(rec.Diamonds, 0), CashfreeOrderID: rec.OrderID,
++		UserID: rec.UserID, ProductID: rec.ProductID, TokenHash: tokenHash, OrderID: rec.OrderID,
++		Diamonds: rec.Diamonds, Rail: rail, XP: s.deps.Rules.XP(rec.Diamonds, 0), CashfreeOrderID: rec.OrderID,
+ 		PricePaise: rec.AmountPaise, PriceSource: "gateway_order",
+ 		Entry: func(purchaseID string) ledger.Entry {
+ 			// Ledger key purchase_credit:cashfree:<order_id> (MVP contract §2.4).
+-			return ledger.PurchaseCredit(rec.UserID, purchaseID, "cashfree:"+rec.OrderID, rec.Diamonds, s.deps.Rules.Version, now)
++			return ledger.PurchaseCredit(rec.UserID, purchaseID, rail+":"+rec.OrderID, rec.Diamonds, s.deps.Rules.Version, now)
+ 		},
+ 	})
+ 	if errors.Is(err, ErrNotCreditable) {
+-		s.audit(ctx, "provider:cashfree", "cashfree.paid_after_final", rec.OrderID, map[string]any{"state": rec.State})
++		s.audit(ctx, "provider:"+rec.Provider, rec.Provider+".paid_after_final", rec.OrderID, map[string]any{"state": rec.State})
+ 		return nil
+ 	}
+ 	if err != nil {
+@@ -727,6 +766,7 @@ func (s *Service) CashfreeWebhook(ctx context.Context, raw []byte, headers map[s
+ 	if err != nil {
+ 		return apperr.Internal(err)
+ 	}
++	ok = ok && rec.Provider == providerCashfree
+ 	if ok {
+ 		switch wh.Type {
+ 		case "PAYMENT_SUCCESS_WEBHOOK":
+@@ -750,8 +790,9 @@ func (s *Service) CashfreeWebhook(ctx context.Context, raw []byte, headers map[s
+ // PollCashfreeOrders is the `poll-cashfree-orders` job: re-check open orders
+ // younger than 24 h; older ones get a final check and are then expired.
+ func (s *Service) PollCashfreeOrders(ctx context.Context) (checked, expired int, err error) {
+-	if err := s.cashfreeReady(); err != nil {
+-		return 0, 0, err
++	cfErr, puErr := s.railReady(providerCashfree), s.railReady(providerPayU)
++	if cfErr != nil && puErr != nil {
++		return 0, 0, cfErr
+ 	}
+ 	orders, err := s.deps.Repo.OpenCashfreeOrders(ctx, 500)
+ 	if err != nil {
+@@ -759,9 +800,12 @@ func (s *Service) PollCashfreeOrders(ctx context.Context) (checked, expired int,
+ 	}
+ 	cutoff := s.deps.Clock.Now().Add(-24 * time.Hour)
+ 	for _, o := range orders {
++		if s.railReady(o.Provider) != nil {
++			continue
++		}
+ 		checked++
+-		if err := s.syncCashfree(ctx, o); err != nil {
+-			slog.WarnContext(ctx, "cashfree poll re-check failed", "order_id", o.OrderID, "err", err)
++		if err := s.syncOrder(ctx, o); err != nil {
++			slog.WarnContext(ctx, "order poll re-check failed", "order_id", o.OrderID, "provider", o.Provider, "err", err)
+ 		}
+ 		if o.CreatedAt.Before(cutoff) {
+ 			if err := s.deps.Repo.SetCashfreeOrderState(ctx, o.OrderID, "expired", "poll_timeout"); err != nil {
+diff --git a/backend/internal/platform/config/config.go b/backend/internal/platform/config/config.go
+index 45532a9..08461ba 100644
+--- a/backend/internal/platform/config/config.go
++++ b/backend/internal/platform/config/config.go
+@@ -44,6 +44,15 @@ type Config struct {
+ 	CashfreeAPIVersion   string
+ 	CashfreeReturnURL    string // https deep link the PG redirects to after payment (optional)
+ 
++	// PayU India hosted checkout (web rail, flagged).
++	PayUEnabled     bool
++	PayUEnv         string // sandbox | production
++	PayUKey         string // secret-ish merchant key
++	PayUSalt        string // secret
++	PayUCallbackURL string // public API URL PayU posts back to (https)
++	PayUReturnURL   string // web page the customer returns to (https)
++	PayUEmailDomain string // domain for the synthetic customer email PayU requires
++
+ 	// Stream Video (ADR-005, founder decision F2).
+ 	StreamAPIKey    string // public key (also given to clients with call tokens)
+ 	StreamAPISecret string // secret: signs user tokens and verifies webhooks
+@@ -114,6 +123,9 @@ type Config struct {
+ 	// AdminOrigins are the browser origins of the admin web console allowed
+ 	// by CORS (ADMIN_ORIGINS, comma-separated). Empty: CORS off.
+ 	AdminOrigins []string
++	// WebOrigins are the browser origins of the customer web app allowed by
++	// CORS (WEB_ORIGINS, comma-separated). Merged with AdminOrigins.
++	WebOrigins []string
+ }
+ 
+ // Load reads and validates configuration. In production every required
+@@ -141,6 +153,13 @@ func Load() (Config, error) {
+ 		CashfreeClientSecret:   os.Getenv("CASHFREE_CLIENT_SECRET"),
+ 		CashfreeAPIVersion:     get("CASHFREE_API_VERSION", "2025-01-01"),
+ 		CashfreeReturnURL:      os.Getenv("CASHFREE_RETURN_URL"),
++		PayUEnabled:            getBool("PAYU_ENABLED", false),
++		PayUEnv:                get("PAYU_ENV", "sandbox"),
++		PayUKey:                os.Getenv("PAYU_KEY"),
++		PayUSalt:               os.Getenv("PAYU_SALT"),
++		PayUCallbackURL:        strings.TrimRight(os.Getenv("PAYU_CALLBACK_URL"), "/"),
++		PayUReturnURL:          os.Getenv("PAYU_RETURN_URL"),
++		PayUEmailDomain:        os.Getenv("PAYU_EMAIL_DOMAIN"),
+ 		StreamAPIKey:           os.Getenv("STREAM_API_KEY"),
+ 		StreamAPISecret:        os.Getenv("STREAM_API_SECRET"),
+ 		RealtimeAPIKey:         os.Getenv("SUPABASE_REALTIME_SERVICE_KEY"),
+@@ -173,6 +192,7 @@ func Load() (Config, error) {
+ 		ArrivalPhotoAutoApproveUnscanned: getBool("ARRIVAL_PHOTO_AUTO_APPROVE_UNSCANNED", false),
+ 
+ 		AdminOrigins: getList("ADMIN_ORIGINS"),
++		WebOrigins:   getList("WEB_ORIGINS"),
+ 
+ 		DiscoveryVerifiedBoostXP: getNonNegativeInt64("DISCOVERY_VERIFIED_BOOST_XP", DefaultDiscoveryVerifiedBoostXP),
+ 	}
+@@ -184,6 +204,9 @@ func (c Config) Validate() error {
+ 	if c.Env != "development" && c.Env != "staging" && c.Env != "production" {
+ 		return fmt.Errorf("config: DASHURI_ENV must be development, staging or production, got %q", c.Env)
+ 	}
++	if c.PayUEnabled && c.PayUEnv != "sandbox" && c.PayUEnv != "production" {
++		return fmt.Errorf("config: PAYU_ENV must be sandbox or production")
++	}
+ 	if c.CashfreeEnv != "sandbox" && c.CashfreeEnv != "production" {
+ 		return fmt.Errorf("config: CASHFREE_ENV must be sandbox or production")
+ 	}
+@@ -209,6 +232,13 @@ func (c Config) Validate() error {
+ 		"STREAM_API_KEY": c.StreamAPIKey, "STREAM_API_SECRET": c.StreamAPISecret,
+ 		"SUPABASE_REALTIME_SERVICE_KEY": c.RealtimeAPIKey,
+ 	}
++	if c.PayUEnabled {
++		required["PAYU_KEY"] = c.PayUKey
++		required["PAYU_SALT"] = c.PayUSalt
++		required["PAYU_CALLBACK_URL"] = c.PayUCallbackURL
++		required["PAYU_RETURN_URL"] = c.PayUReturnURL
++		required["PAYU_EMAIL_DOMAIN"] = c.PayUEmailDomain
++	}
+ 	if c.CashfreeEnabled {
+ 		required["CASHFREE_CLIENT_ID"] = c.CashfreeClientID
+ 		required["CASHFREE_CLIENT_SECRET"] = c.CashfreeClientSecret
+@@ -222,6 +252,9 @@ func (c Config) Validate() error {
+ 			return fmt.Errorf("config: %s is required in %s", name, c.Env)
+ 		}
+ 	}
++	if c.Env == "production" && c.PayUEnabled && c.PayUEnv != "production" {
++		return fmt.Errorf("config: PAYU_ENV must be production in production")
++	}
+ 	if c.Env == "production" && c.CashfreeEnabled && c.CashfreeEnv != "production" {
+ 		return fmt.Errorf("config: CASHFREE_ENV must be production in production")
+ 	}
+diff --git a/supabase/migrations/20261129000100_payu_rail.sql b/supabase/migrations/20261129000100_payu_rail.sql
+new file mode 100644
+index 0000000..04a0385
+--- /dev/null
++++ b/supabase/migrations/20261129000100_payu_rail.sql
+@@ -0,0 +1,15 @@
++-- PayU hosted checkout as a third purchase rail (web). It reuses the gateway
++-- order table, webhook dedupe table and the single credit transaction that the
++-- Cashfree rail already uses, so there is one place where Diamonds are credited.
++-- The table keeps its historical name; `provider` says which gateway owns a row.
++
++alter table commerce.cashfree_orders
++  add column if not exists provider text not null default 'cashfree'
++    check (provider in ('cashfree','payu'));
++
++alter table commerce.purchases drop constraint if exists purchases_rail_check;
++alter table commerce.purchases
++  add constraint purchases_rail_check check (rail in ('google_play','cashfree','payu'));
++
++comment on table commerce.cashfree_orders is
++  'Gateway orders for web/UPI rails (Cashfree and PayU; see provider). Amount always comes from economy.diamond_packages.';

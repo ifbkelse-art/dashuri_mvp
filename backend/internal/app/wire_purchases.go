@@ -6,6 +6,7 @@ import (
 	"dashuri/backend/internal/adapters/cashfree"
 	"dashuri/backend/internal/adapters/googleplay"
 	"dashuri/backend/internal/adapters/postgres"
+	"dashuri/backend/internal/adapters/razorpay"
 	"dashuri/backend/internal/modules/purchases"
 	"dashuri/backend/internal/wiring"
 )
@@ -14,12 +15,15 @@ import (
 func wirePurchases(env wiring.Env) *purchases.Service { return NewPurchasesService(env) }
 
 // NewPurchasesService is also used by the money jobs (internal/jobs/money.go).
-// Missing credentials leave the rail's port nil, and the service answers
-// 503 play_not_configured / cashfree_not_configured.
+// Missing credentials leave the gateway nil and the service answers 503
+// gateway_not_configured; RAZORPAY_ENABLED=false answers 503 rail_disabled.
 func NewPurchasesService(env wiring.Env) *purchases.Service {
 	cfg := env.Config
 	d := purchases.Deps{
 		Rules: env.Rules, Clock: env.Clock, PackageName: cfg.PlayPackageName,
+		GatewayEnabled:    cfg.RazorpayEnabled,
+		AltBillingEnabled: cfg.PlayAltBillingEnabled, AltTaxBPS: cfg.PlayAltBillingTaxBPS,
+		WebCheckout:     cfg.RazorpayWebCheckout,
 		CashfreeEnabled: cfg.CashfreeEnabled, CashfreeReturnURL: cfg.CashfreeReturnURL,
 	}
 	if env.Pool != nil {
@@ -34,10 +38,14 @@ func NewPurchasesService(env wiring.Env) *purchases.Service {
 			slog.Error("google play not configured", "err", err)
 		} else {
 			d.Play = c
+			d.AltBilling = c // same service account reports user choice billing transactions
 		}
 	}
 	if cfg.PlayRTDNAudience != "" && cfg.PlayRTDNServiceAccount != "" {
 		d.Push = &googleplay.PushVerifier{Audience: cfg.PlayRTDNAudience, Email: cfg.PlayRTDNServiceAccount}
+	}
+	if cfg.RazorpayKeyID != "" && cfg.RazorpayKeySecret != "" {
+		d.Gateway = razorpay.NewGateway(cfg.RazorpayKeyID, cfg.RazorpayKeySecret, cfg.RazorpayWebhookSecret, env.HTTP)
 	}
 	if cfg.CashfreeClientID != "" && cfg.CashfreeClientSecret != "" {
 		d.Cashfree = cashfree.New(cfg.CashfreeEnv, cfg.CashfreeClientID, cfg.CashfreeClientSecret, cfg.CashfreeAPIVersion, env.HTTP)

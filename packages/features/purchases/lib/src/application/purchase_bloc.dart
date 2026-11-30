@@ -4,14 +4,14 @@ import 'package:bloc/bloc.dart';
 import 'package:dashuri_core/dashuri_core.dart';
 import 'package:equatable/equatable.dart';
 
-import '../domain/entities/cashfree_checkout_outcome.dart';
-import '../domain/entities/cashfree_order.dart';
+import '../domain/entities/checkout_outcome.dart';
 import '../domain/entities/diamond_package.dart';
+import '../domain/entities/gateway_order.dart';
 import '../domain/entities/payment_rail.dart';
 import '../domain/entities/payment_result.dart';
 import '../domain/entities/purchase_update.dart';
 import '../domain/entities/purchase_verification.dart';
-import '../domain/usecases/cashfree_orders.dart';
+import '../domain/usecases/gateway_orders.dart';
 import '../domain/usecases/get_client_rails.dart';
 import '../domain/usecases/load_diamond_packages.dart';
 import '../domain/usecases/start_purchase.dart';
@@ -21,7 +21,7 @@ import '../domain/usecases/watch_purchase_updates.dart';
 part 'purchase_event.dart';
 part 'purchase_state.dart';
 
-/// Polling plan for confirming a Cashfree order with the server.
+/// Polling plan for confirming an alternative-billing order with the server.
 final class ConfirmSchedule {
   const ConfirmSchedule({
     this.delays = const [
@@ -46,14 +46,18 @@ final class ConfirmSchedule {
 
 typedef Sleep = Future<void> Function(Duration);
 
-/// Buy-Diamonds flow on two rails (founder decision F1).
+/// Buy-Diamonds flow, Approach B (Google Play Billing + Razorpay through
+/// Google Play's user choice billing for India).
 ///
-/// Google Play: launch Play sheet → Play update → server verification →
-/// server result. One idempotency key per purchase token, reused on retry.
-///
-/// Cashfree: server creates the order (one key per Pay intent, reused on
-/// retry) → SDK checkout → ALWAYS confirm with the server, polling with
-/// backoff while pending. Diamonds shown come from the server only.
+/// Pay always opens Google Play's purchase flow. With user choice billing
+/// enabled, Google Play first shows ITS choice screen:
+/// - Google Play chosen → Play sheet → Play update → server verification →
+///   server result. One idempotency key per purchase token.
+/// - Alternative chosen → Play hands over an external transaction token →
+///   the user confirms their state (Google requires it for the report) →
+///   the server creates the Razorpay order with the token → Razorpay checkout
+///   → server verifies signature AND capture → server reports to Google.
+///   The verdict always comes from the server.
 // Not final: page tests mock the bloc.
 class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
   PurchaseBloc(
@@ -62,15 +66,17 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     this._watch,
     this._verify, {
     required GetClientRails clientRails,
-    required CreateCashfreeOrder createCashfreeOrder,
-    required GetCashfreeOrder getCashfreeOrder,
-    required OpenCashfreeCheckout openCashfreeCheckout,
+    required CreateGatewayOrder createOrder,
+    required GetGatewayOrder getOrder,
+    required VerifyGatewayPayment verifyPayment,
+    required OpenPaymentCheckout openCheckout,
     ConfirmSchedule schedule = const ConfirmSchedule(),
     Sleep? sleep,
   }) : _clientRails = clientRails,
-       _createOrder = createCashfreeOrder,
-       _getOrder = getCashfreeOrder,
-       _openCheckout = openCashfreeCheckout,
+       _createOrder = createOrder,
+       _getOrder = getOrder,
+       _verifyGateway = verifyPayment,
+       _openCheckout = openCheckout,
        _schedule = schedule,
        _sleep = sleep ?? Future<void>.delayed,
        super(const PurchaseState()) {
@@ -79,9 +85,12 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
       (e, emit) => emit(state.copyWith(selectedProductId: e.productId)),
     );
     on<PurchasePackageSelected>(_onPackageSelected);
-    on<PurchaseCashfreeRequested>(_onCashfreeRequested);
     on<PurchaseStoreUpdated>(_onStoreUpdated);
     on<PurchaseVerificationRetried>(_onVerificationRetried);
+    on<PurchaseBillingStateSelected>(_onBillingStateSelected);
+    on<PurchaseAlternativeAbandoned>(
+      (e, emit) => emit(state.copyWith(status: PurchaseStatus.ready)),
+    );
     _subscription = _watch(
       const NoInput(),
     ).listen((u) => add(PurchaseStoreUpdated(u)));
@@ -92,17 +101,15 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
   final WatchPurchaseUpdates _watch;
   final VerifyPurchase _verify;
   final GetClientRails _clientRails;
-  final CreateCashfreeOrder _createOrder;
-  final GetCashfreeOrder _getOrder;
-  final OpenCashfreeCheckout _openCheckout;
+  final CreateGatewayOrder _createOrder;
+  final GetGatewayOrder _getOrder;
+  final VerifyGatewayPayment _verifyGateway;
+  final OpenPaymentCheckout _openCheckout;
   final ConfirmSchedule _schedule;
   final Sleep _sleep;
   late final StreamSubscription<PurchaseUpdate> _subscription;
 
   final Map<String, IdempotencyKey> _keysByToken = {};
-
-  /// One key per Cashfree "Pay" intent, kept until the order exists.
-  final Map<String, IdempotencyKey> _cashfreeKeys = {};
   PurchaseNeedsVerification? _lastPlayPurchase;
 
   Future<void> _onPackagesRequested(
@@ -172,11 +179,37 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     }
   }
 
+  bool get _inAlternativeFlow => const {
+    PurchaseStatus.choosingBillingState,
+    PurchaseStatus.creatingOrder,
+    PurchaseStatus.inCheckout,
+    PurchaseStatus.confirming,
+  }.contains(state.status);
+
   Future<void> _onStoreUpdated(
     PurchaseStoreUpdated e,
     Emitter<PurchaseState> emit,
   ) async {
     switch (e.update) {
+      case final PurchaseAlternativeBillingChosen a:
+        if (!state.rails.contains(PaymentRail.razorpay)) {
+          // Defensive: only possible if Play shows a choice this build does
+          // not support; Diamonds are never sold outside the program.
+          emit(
+            state.copyWith(
+              status: PurchaseStatus.failed,
+              failure: const PlatformFailure(code: 'alt_billing_unavailable'),
+            ),
+          );
+          return;
+        }
+        emit(
+          state.copyWith(
+            status: PurchaseStatus.choosingBillingState,
+            selectedProductId: a.productId,
+            pendingAlternative: a,
+          ),
+        );
       case PurchasePending(:final productId):
         emit(
           state.copyWith(
@@ -192,8 +225,12 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
           ),
         );
       case PurchaseCancelled():
+        // Choosing the alternative ends Play's own flow; that is not a
+        // cancellation of the alternative purchase.
+        if (_inAlternativeFlow) return;
         emit(state.copyWith(status: PurchaseStatus.ready));
       case PurchaseStoreError(:final code):
+        if (_inAlternativeFlow) return;
         emit(
           state.copyWith(
             status: PurchaseStatus.failed,
@@ -259,63 +296,92 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     }
   }
 
-  Future<void> _onCashfreeRequested(
-    PurchaseCashfreeRequested e,
+  Future<void> _onBillingStateSelected(
+    PurchaseBillingStateSelected e,
     Emitter<PurchaseState> emit,
   ) async {
-    if (!state.rails.contains(PaymentRail.cashfree)) {
-      emit(
-        state.copyWith(
-          status: PurchaseStatus.failed,
-          failure: const ServerFailure(code: 'rail_disabled'),
-        ),
-      );
-      return;
-    }
-    final key = _cashfreeKeys.putIfAbsent(e.productId, IdempotencyKey.generate);
+    final alt = state.pendingAlternative;
+    if (alt == null) return;
+    // One key per Google token: a retried order request replays the same order.
+    final key = _keysByToken.putIfAbsent(
+      alt.externalTransactionToken,
+      IdempotencyKey.generate,
+    );
     emit(
       state.copyWith(
         status: PurchaseStatus.creatingOrder,
-        selectedProductId: e.productId,
+        billingState: e.billingState,
       ),
     );
-    final created = await _createOrder((productId: e.productId, key: key));
-    final CashfreeOrder order;
+    final created = await _createOrder((
+      productId: alt.productId,
+      key: key,
+      externalTransactionToken: alt.externalTransactionToken,
+      billingState: e.billingState,
+    ));
+    final GatewayOrder order;
     switch (created) {
       case Err(:final failure):
-        // Keep the key: tapping Pay again replays the same order request.
         emit(state.copyWith(status: PurchaseStatus.failed, failure: failure));
         return;
       case Success(:final value):
         order = value;
-        _cashfreeKeys.remove(e.productId);
     }
-    emit(
-      state.copyWith(status: PurchaseStatus.inCashfree, cashfreeOrder: order),
-    );
+    emit(state.copyWith(status: PurchaseStatus.inCheckout, order: order));
     final opened = await _openCheckout(order);
-    final outcome = opened.fold<CashfreeCheckoutOutcome>(
+    final outcome = opened.fold<CheckoutOutcome>(
       onSuccess: (o) => o,
-      onFailure: (f) => CashfreeCheckoutFailed(f.code),
+      onFailure: (f) => CheckoutFailed(f.code),
     );
     if (isClosed) return;
     emit(state.copyWith(status: PurchaseStatus.confirming));
     final result = await _confirm(order, outcome);
     if (result == null) return; // bloc closed while polling
-    emit(state.copyWith(status: PurchaseStatus.completed, result: result));
+    emit(
+      state.copyWith(
+        status: PurchaseStatus.completed,
+        result: result,
+        clearPendingAlternative: true,
+      ),
+    );
   }
 
-  /// Asks the server for the verdict, polling with backoff while pending.
+  /// Asks the server for the verdict: first with the checkout's success
+  /// values (if any), then polling with backoff while the order is open.
   Future<PaymentResult?> _confirm(
-    CashfreeOrder order,
-    CashfreeCheckoutOutcome outcome,
+    GatewayOrder order,
+    CheckoutOutcome outcome,
   ) async {
-    final sdkCode = switch (outcome) {
-      CashfreeCheckoutSucceeded() => null,
-      CashfreeCheckoutDismissed() => 'payment_cancelled',
-      CashfreeCheckoutFailed(:final code) => code,
+    final checkoutCode = switch (outcome) {
+      CheckoutSucceeded() => null,
+      CheckoutDismissed() => 'payment_cancelled',
+      CheckoutFailed(:final code) => code,
     };
     var latest = order;
+    if (outcome is CheckoutSucceeded) {
+      final key = IdempotencyKey.generate();
+      for (var attempt = 0; attempt < 3; attempt++) {
+        if (isClosed) return null;
+        final r = await _verifyGateway((
+          orderId: order.orderId,
+          outcome: outcome,
+          key: key,
+        ));
+        if (r case Success(:final value)) {
+          latest = value;
+          if (value.state.isFinal) {
+            return PaymentResult.fromGatewayOrder(value);
+          }
+          break;
+        }
+        if (r case Err(:final failure)
+            when failure.code == 'signature_invalid' ||
+                failure.code == 'order_mismatch') {
+          break;
+        }
+        await _sleep(_schedule.delayFor(attempt));
+      }
+    }
     var elapsed = Duration.zero;
     for (var attempt = 0; ; attempt++) {
       if (isClosed) return null;
@@ -323,16 +389,15 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
       if (r case Success(:final value)) {
         latest = value;
         if (value.state.isFinal) {
-          return PaymentResult.fromCashfreeOrder(
+          return PaymentResult.fromGatewayOrder(
             value,
-            fallbackFailureCode: sdkCode,
+            fallbackFailureCode: checkoutCode,
           );
         }
-        // Never paid and the checkout ended without success: nothing to wait for.
-        if (value.state == CashfreeOrderState.created && sdkCode != null) {
-          return PaymentResult.fromCashfreeOrder(
+        if (checkoutCode != null && checkoutCode != 'external_wallet') {
+          return PaymentResult.fromGatewayOrder(
             value,
-          ).copyWith(outcome: PaymentOutcome.failed, failureCode: sdkCode);
+          ).copyWith(outcome: PaymentOutcome.failed, failureCode: checkoutCode);
         }
       }
       if (elapsed >= _schedule.budget) break;
@@ -340,7 +405,7 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
       await _sleep(delay);
       elapsed += delay;
     }
-    return PaymentResult.fromCashfreeOrder(
+    return PaymentResult.fromGatewayOrder(
       latest,
     ).copyWith(outcome: PaymentOutcome.pending);
   }

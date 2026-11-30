@@ -5,7 +5,8 @@ package purchases
 
 type DiamondPackageList struct {
 	Items []DiamondPackageItem `json:"items"`
-	// Rails enabled on the server: "google_play" (Play configured), "cashfree" (CASHFREE_ENABLED).
+	// Rails enabled on the server: "google_play" (Play configured), "razorpay"
+	// (RAZORPAY_ENABLED and keys set), "cashfree" (legacy, CASHFREE_ENABLED).
 	Rails []string `json:"rails"`
 	// ApproxPaisePerDiamondMilli is the ₹ estimate basis × 1000 (D-07).
 	ApproxPaisePerDiamondMilli int64 `json:"approx_paise_per_diamond_milli"`
@@ -70,4 +71,115 @@ type CashfreeOrder struct {
 	Environment      string `json:"environment"`
 	State            string `json:"state"`
 	DiamondsCredited int64  `json:"diamonds_credited"`
+}
+
+// ---------------------------------------------------------------- gateway (Razorpay)
+
+type CreateGatewayOrderRequest struct {
+	ProductId string `json:"product_id"`
+	// Channel: "play_user_choice" from the Android app (requires the token and
+	// billing state), or "web" (default; only when web checkout is enabled).
+	Channel                  string `json:"channel,omitempty"`
+	ExternalTransactionToken string `json:"external_transaction_token,omitempty"`
+	// BillingState is one of IndiaAdministrativeAreas, e.g. "TAMIL NADU".
+	BillingState string `json:"billing_state,omitempty"`
+}
+
+func (r CreateGatewayOrderRequest) validate() map[string]string {
+	errs := map[string]string{}
+	if r.ProductId == "" {
+		errs["product_id"] = "required"
+	}
+	if len(r.ProductId) > 100 {
+		errs["product_id"] = "too_long"
+	}
+	switch r.Channel {
+	case "", "web":
+		if r.ExternalTransactionToken != "" {
+			errs["external_transaction_token"] = "only_for_play_user_choice"
+		}
+	case "play_user_choice":
+		if r.ExternalTransactionToken == "" {
+			errs["external_transaction_token"] = "required"
+		}
+		if len(r.ExternalTransactionToken) > 4096 {
+			errs["external_transaction_token"] = "too_long"
+		}
+		if !validAdministrativeArea(r.BillingState) {
+			errs["billing_state"] = "must_be_an_indian_state_or_union_territory"
+		}
+	default:
+		errs["channel"] = "must_be_play_user_choice_or_web"
+	}
+	return errs
+}
+
+// GatewayOrder is what the app needs to open the provider checkout. It never
+// contains a secret: key_id is the public key id.
+type GatewayOrder struct {
+	OrderId          string `json:"order_id"`
+	Provider         string `json:"provider"`
+	ProviderOrderId  string `json:"provider_order_id"`
+	KeyId            string `json:"key_id"`
+	ProductId        string `json:"product_id"`
+	AmountPaise      int64  `json:"amount_paise"`
+	Currency         string `json:"currency"`
+	Diamonds         int64  `json:"diamonds"`
+	Environment      string `json:"environment"`
+	State            string `json:"state"` // created | credited | failed | expired
+	RefundState      string `json:"refund_state"`
+	Channel          string `json:"channel"`
+	DiamondsCredited int64  `json:"diamonds_credited"`
+	CheckoutName     string `json:"checkout_name"`
+	Description      string `json:"description"`
+}
+
+// VerifyGatewayPaymentRequest carries the checkout success response
+// (razorpay_order_id, razorpay_payment_id, razorpay_signature).
+type VerifyGatewayPaymentRequest struct {
+	ProviderOrderId   string `json:"provider_order_id"`
+	ProviderPaymentId string `json:"provider_payment_id"`
+	ProviderSignature string `json:"provider_signature"`
+}
+
+func (r VerifyGatewayPaymentRequest) validate() map[string]string {
+	errs := map[string]string{}
+	check := func(field, v string, max int) {
+		switch {
+		case v == "":
+			errs[field] = "required"
+		case len(v) > max:
+			errs[field] = "too_long"
+		}
+	}
+	check("provider_order_id", r.ProviderOrderId, 64)
+	check("provider_payment_id", r.ProviderPaymentId, 64)
+	check("provider_signature", r.ProviderSignature, 256)
+	return errs
+}
+
+// RefundRequest: amount_paise 0 refunds the whole remaining amount.
+type RefundRequest struct {
+	AmountPaise int64  `json:"amount_paise"`
+	Reason      string `json:"reason"`
+}
+
+func (r RefundRequest) validate() map[string]string {
+	errs := map[string]string{}
+	if r.AmountPaise < 0 {
+		errs["amount_paise"] = "must_not_be_negative"
+	}
+	if len(r.Reason) < 5 {
+		errs["reason"] = "required"
+	}
+	if len(r.Reason) > 500 {
+		errs["reason"] = "too_long"
+	}
+	return errs
+}
+
+// Page is the list envelope {items, next_cursor}.
+type Page[T any] struct {
+	Items      []T     `json:"items"`
+	NextCursor *string `json:"next_cursor,omitempty"`
 }

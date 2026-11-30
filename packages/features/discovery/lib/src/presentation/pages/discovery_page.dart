@@ -128,7 +128,9 @@ class _Header extends StatelessWidget {
             ),
             BalancePill(
               diamonds: h.home.availableDiamonds,
-              onTap: () => context.push(RoutePaths.buyDiamonds),
+              onTap: AppCapabilities.canBuy(context)
+                  ? () => context.push(RoutePaths.buyDiamonds)
+                  : () => context.push(RoutePaths.wallet),
             ),
             const SizedBox(width: DashuriTokens.space2),
             IconButton.outlined(

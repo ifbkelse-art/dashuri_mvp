@@ -35,6 +35,7 @@ for (const f of html) {
   if (/(sk_live|sk_test|service_role|sb_secret|AIza[0-9A-Za-z_-]{20,}|-----BEGIN)/.test(s)) problems.push(`${rel}: looks like a secret`);
   // Internal links must resolve to a built page.
   for (const [, href] of s.matchAll(/href="(\/[^"#?]*)/g)) {
+    if (href.startsWith('/app/')) continue; // the web app is added by build-with-app.mjs
     const target = href.endsWith('/') ? join(dist, href, 'index.html') : join(dist, href);
     if (!existsSync(target)) problems.push(`${rel}: broken link ${href}`);
   }

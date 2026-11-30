@@ -28,20 +28,10 @@ final class PurchasePackageHighlighted extends PurchaseEvent {
   List<Object?> get props => [productId];
 }
 
-/// Pay with Google Play: opens the Play purchase sheet.
+/// Pay: opens Google Play's purchase flow (with user choice billing on,
+/// Google Play's choice screen comes first).
 final class PurchasePackageSelected extends PurchaseEvent {
   const PurchasePackageSelected(this.productId);
-
-  final String productId;
-
-  @override
-  List<Object?> get props => [productId];
-}
-
-/// Pay with Cashfree: create the order on the server, open the checkout,
-/// then confirm with the server.
-final class PurchaseCashfreeRequested extends PurchaseEvent {
-  const PurchaseCashfreeRequested(this.productId);
 
   final String productId;
 
@@ -61,4 +51,21 @@ final class PurchaseStoreUpdated extends PurchaseEvent {
 /// Retry sending the last Play purchase token (same idempotency key).
 final class PurchaseVerificationRetried extends PurchaseEvent {
   const PurchaseVerificationRetried();
+}
+
+/// The user confirmed their state after choosing the alternative billing
+/// system; continue with Razorpay.
+final class PurchaseBillingStateSelected extends PurchaseEvent {
+  const PurchaseBillingStateSelected(this.billingState);
+
+  /// One of IndianBillingStates.values.
+  final String billingState;
+
+  @override
+  List<Object?> get props => [billingState];
+}
+
+/// The user closed the state step without paying.
+final class PurchaseAlternativeAbandoned extends PurchaseEvent {
+  const PurchaseAlternativeAbandoned();
 }

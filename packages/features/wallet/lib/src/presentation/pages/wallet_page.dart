@@ -59,7 +59,9 @@ class _Loaded extends StatelessWidget {
       children: [
         WalletHero(
           availableDiamonds: state.summary.availableDiamonds,
-          onBuy: () => context.push(RoutePaths.buyDiamonds),
+          onBuy: AppCapabilities.canBuy(context)
+              ? () => context.push(RoutePaths.buyDiamonds)
+              : null,
           onHistory: () => context.push(RoutePaths.transactions),
         ),
         const SizedBox(height: DashuriTokens.space4),

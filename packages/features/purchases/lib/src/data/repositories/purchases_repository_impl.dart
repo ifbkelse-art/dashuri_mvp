@@ -1,12 +1,13 @@
 import 'package:dashuri_core/dashuri_core.dart';
 
-import '../../domain/entities/cashfree_checkout_outcome.dart';
-import '../../domain/entities/cashfree_order.dart';
+import '../../domain/entities/checkout_outcome.dart';
+import '../../domain/entities/gateway_order.dart';
 import '../../domain/entities/package_catalogue.dart';
 import '../../domain/entities/payment_rail.dart';
+import '../../domain/entities/purchase_history_item.dart';
 import '../../domain/entities/purchase_update.dart';
 import '../../domain/entities/purchase_verification.dart';
-import '../../domain/ports/cashfree_checkout.dart';
+import '../../domain/ports/payment_checkout.dart';
 import '../../domain/repositories/purchases_repository.dart';
 import '../datasources/purchases_remote_data_source.dart';
 import '../datasources/store_billing.dart';
@@ -15,16 +16,23 @@ final class PurchasesRepositoryImpl implements PurchasesRepository {
   const PurchasesRepositoryImpl(
     this._remote,
     this._store,
-    this._cashfree, {
-    required this.cashfreeEnabled,
+    this._checkout, {
+    required this.userChoiceBilling,
+    this.razorpayDirectDemo = false,
   });
+
+  /// DEVELOPMENT DEMO ONLY: the demo billing stands in for Google Play, so
+  /// the Play rail is treated as present even though the local server does
+  /// not offer it. See DemoDirectRazorpayBilling.
+  final bool razorpayDirectDemo;
 
   final PurchasesRemoteDataSource _remote;
   final StoreBilling _store;
-  final CashfreeCheckout _cashfree;
+  final PaymentCheckout _checkout;
 
-  /// App flag `DASHURI_CASHFREE_ENABLED` (founder decision F1).
-  final bool cashfreeEnabled;
+  /// Build flag `DASHURI_USER_CHOICE_BILLING`: Razorpay is offered as Google
+  /// Play's user choice alternative. Off until Play Console enrollment.
+  final bool userChoiceBilling;
 
   @override
   Future<Result<PackageCatalogue>> loadPackages() async {
@@ -49,7 +57,9 @@ final class PurchasesRepositoryImpl implements PurchasesRepository {
     return Success(
       PackageCatalogue(
         packages: packages,
-        rails: c.rails,
+        rails: razorpayDirectDemo
+            ? {...c.rails, PaymentRail.googlePlay}
+            : c.rails,
         approxPaisePerDiamondMilli: c.approxPaisePerDiamondMilli,
         currentBalance: balance.fold(
           onSuccess: (b) => b,
@@ -60,10 +70,15 @@ final class PurchasesRepositoryImpl implements PurchasesRepository {
   }
 
   @override
-  Future<Set<PaymentRail>> clientRails() async => {
-    if (await _store.isAvailable()) PaymentRail.googlePlay,
-    if (cashfreeEnabled) PaymentRail.cashfree,
-  };
+  Future<Set<PaymentRail>> clientRails() async {
+    // Razorpay is reachable only through Google Play's choice screen, so it
+    // needs Play Billing on the device too.
+    if (!await _store.isAvailable()) return const {};
+    return {
+      PaymentRail.googlePlay,
+      if (userChoiceBilling) PaymentRail.razorpay,
+    };
+  }
 
   @override
   Future<Result<void>> startPurchase(String productId) =>
@@ -116,16 +131,34 @@ final class PurchasesRepositoryImpl implements PurchasesRepository {
   }
 
   @override
-  Future<Result<CashfreeOrder>> createCashfreeOrder(
+  Future<Result<GatewayOrder>> createOrder(
     String productId,
+    IdempotencyKey key, {
+    required String externalTransactionToken,
+    required String billingState,
+  }) => _remote.createOrder(
+    productId,
+    key,
+    externalTransactionToken: externalTransactionToken,
+    billingState: billingState,
+  );
+
+  @override
+  Future<Result<GatewayOrder>> getOrder(String orderId) =>
+      _remote.getOrder(orderId);
+
+  @override
+  Future<Result<GatewayOrder>> verifyPayment(
+    String orderId,
+    CheckoutSucceeded outcome,
     IdempotencyKey key,
-  ) => _remote.createCashfreeOrder(productId, key);
+  ) => _remote.verifyPayment(orderId, outcome, key);
 
   @override
-  Future<Result<CashfreeOrder>> getCashfreeOrder(String orderId) =>
-      _remote.getCashfreeOrder(orderId);
+  Future<CheckoutOutcome> openCheckout(GatewayOrder order) =>
+      _checkout.open(order);
 
   @override
-  Future<CashfreeCheckoutOutcome> openCashfreeCheckout(CashfreeOrder order) =>
-      _cashfree.open(order);
+  Future<Result<({List<PurchaseHistoryItem> items, String? nextCursor})>>
+  purchaseHistory({String? cursor}) => _remote.purchaseHistory(cursor: cursor);
 }

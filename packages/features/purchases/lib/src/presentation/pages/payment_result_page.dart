@@ -52,12 +52,9 @@ class _Result extends StatelessWidget {
   final PaymentResult result;
   final bool checking;
 
-  String _checkoutPath({PaymentRail? rail}) => Uri(
-    path: RoutePaths.withParams(RoutePaths.checkout, {
-      'productId': result.productId,
-    }),
-    queryParameters: rail == null ? null : {'rail': rail.wire},
-  ).toString();
+  String _checkoutPath() => RoutePaths.withParams(RoutePaths.checkout, {
+    'productId': result.productId,
+  });
 
   String get _supportPath => Uri(
     path: RoutePaths.helpSupport,
@@ -131,8 +128,7 @@ class _Result extends StatelessWidget {
         PaymentOutcome.failed => [
           PrimaryButton(
             label: amount == null ? 'Try again' : 'Try again · $amount',
-            onPressed: () =>
-                context.pushReplacement(_checkoutPath(rail: result.rail)),
+            onPressed: () => context.pushReplacement(_checkoutPath()),
           ),
           const SizedBox(height: DashuriTokens.space2),
           SizedBox(
@@ -152,7 +148,7 @@ class _Result extends StatelessWidget {
             label: 'Got it',
             onPressed: () => context.go(RoutePaths.wallet),
           ),
-          if (result.rail == PaymentRail.cashfree)
+          if (result.rail == PaymentRail.razorpay)
             TextButton(
               onPressed: checking
                   ? null

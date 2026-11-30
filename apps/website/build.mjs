@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { site } from './src/site.mjs';
 import { legalPages } from './src/legal.mjs';
 import { pages } from './src/pages.mjs';
-import { headersFile } from './src/headers.mjs';
+import { buildHeaders } from './src/headers.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const out = join(root, 'dist');
@@ -14,13 +14,17 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export const logo = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="19" fill="#761C3B"/><text x="29" y="47" text-anchor="middle" font-family="Instrument Serif, Times New Roman, serif" font-size="44" fill="#fff">D</text><path d="M46 12l1.6 4.4L52 18l-4.4 1.6L46 24l-1.6-4.4L40 18l4.4-1.6z" fill="#E9C98C"/></svg>`;
 
+const withApp = process.env.WITH_APP === '1';
 const nav = [
   ['/', 'Home'],
+  ['/about/', 'About us'],
+  ['/pricing/', 'Pricing'],
   ['/hosts/', 'Become a host'],
   ['/safety/', 'Safety'],
   ['/legal/', 'Legal'],
   ['/contact/', 'Contact'],
 ];
+if (withApp) nav.splice(3, 0, ['/app/', 'Open the app']);
 
 function header(path) {
   const links = nav
@@ -40,7 +44,8 @@ function footer() {
   <div>
     <a class="brand" href="/" aria-label="${site.name} home">${logo}<span>${site.name}</span></a>
     <p class="muted">${esc(site.tagline)} For adults 18+ in India.</p>
-    <p><a href="mailto:${site.supportEmail}">${site.supportEmail}</a> · <a href="/grievance/">Grievance Officer</a></p>
+    <p><a href="mailto:${site.supportEmail}">${site.supportEmail}</a> · ${esc(site.supportPhone)} · <a href="/grievance/">Grievance Officer</a></p>
+    <p class="muted">${esc(site.operatorName)}, ${esc(site.registeredAddress)}</p>
   </div>
   <div><h2>Dashuri</h2><ul>${nav.slice(1).map(([h, l]) => `<li><a href="${h}">${l}</a></li>`).join('')}</ul></div>
   <div><h2>Policies</h2><ul>${legal}</ul></div>
@@ -141,6 +146,10 @@ for (const p of legalPages) {
 writeFileSync(join(out, 'styles.css'), readFileSync(join(root, 'src/styles.css')));
 writeFileSync(join(out, 'favicon.svg'), logo.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
 writeFileSync(join(out, 'robots.txt'), 'User-agent: *\nAllow: /\n');
-writeFileSync(join(out, '_headers'), headersFile);
+// Static page paths (everything except the 404 file). With APP_CONNECT_ORIGINS
+// set, /app/* is given the web app's own CSP (see src/headers.mjs).
+const staticPaths = [...pages(site).map((p) => p.path).filter((p) => p !== '/' && p !== '/404'), '/legal/', ...legalPages.map((p) => `/${p.slug}/`)];
+const connect = (process.env.APP_CONNECT_ORIGINS ?? '').split(/\s+/).filter(Boolean);
+writeFileSync(join(out, '_headers'), buildHeaders(staticPaths, { connect, withApp: process.env.WITH_APP === '1' }));
 
 console.log(`Built ${legalPages.length + pages(site).length + 1} pages into dist/`);

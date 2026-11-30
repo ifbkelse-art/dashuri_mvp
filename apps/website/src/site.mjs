@@ -25,6 +25,8 @@ export const site = {
   operatorName: 'BK Enterprises',
   // Full postal address of the operator's principal place of business.
   registeredAddress: '10, Lakshmipuram Main Road, Palani, Tamil Nadu 624601, India',
+  // Udyam registration number of the operator (shown on the About page).
+  udyam: 'UDYAM-TN-06-0112826',
   // Customer care phone number (E-Commerce Rules require one).
   supportPhone: '04545-295 719',
   // Name and designation of the Grievance Officer (a person, in India).

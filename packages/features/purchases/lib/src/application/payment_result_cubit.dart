@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 
 import '../domain/entities/payment_rail.dart';
 import '../domain/entities/payment_result.dart';
-import '../domain/usecases/cashfree_orders.dart';
+import '../domain/usecases/gateway_orders.dart';
 
 sealed class PaymentResultState extends Equatable {
   const PaymentResultState();
@@ -39,7 +39,7 @@ final class PaymentResultFailed extends PaymentResultState {
 }
 
 /// W05–W07. Shows the result handed over by checkout, or (deep link / "Check
-/// again") asks the server for the Cashfree order's state.
+/// again") asks the server for the order's state.
 // Not final: page tests mock cubits.
 class PaymentResultCubit extends Cubit<PaymentResultState> {
   PaymentResultCubit(
@@ -52,7 +52,7 @@ class PaymentResultCubit extends Cubit<PaymentResultState> {
              : const PaymentResultLoading(),
        );
 
-  final GetCashfreeOrder _getOrder;
+  final GetGatewayOrder _getOrder;
   final String orderId;
 
   Future<void> load() async {
@@ -61,11 +61,13 @@ class PaymentResultCubit extends Cubit<PaymentResultState> {
     await _fetch();
   }
 
-  /// Re-checks a pending Cashfree order with the server.
+  /// Re-checks a pending order with the server (which re-checks Razorpay).
   Future<void> recheck() async {
     final s = state;
+    // Only alternative-billing orders live on the server as gateway orders;
+    // a Play purchase's state comes from its verification.
     if (s is! PaymentResultLoaded ||
-        s.result.rail != PaymentRail.cashfree ||
+        s.result.rail != PaymentRail.razorpay ||
         s.checking) {
       return;
     }
@@ -75,7 +77,7 @@ class PaymentResultCubit extends Cubit<PaymentResultState> {
     emit(
       PaymentResultLoaded(
         r.fold(
-          onSuccess: PaymentResult.fromCashfreeOrder,
+          onSuccess: PaymentResult.fromGatewayOrder,
           onFailure: (_) => s.result,
         ),
       ),
@@ -87,7 +89,7 @@ class PaymentResultCubit extends Cubit<PaymentResultState> {
     if (isClosed) return;
     emit(switch (r) {
       Success(:final value) => PaymentResultLoaded(
-        PaymentResult.fromCashfreeOrder(value),
+        PaymentResult.fromGatewayOrder(value),
       ),
       Err(:final failure) => PaymentResultFailed(failure),
     });

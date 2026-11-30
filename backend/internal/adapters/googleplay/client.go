@@ -310,3 +310,78 @@ func (c *Client) VoidedPurchases(ctx context.Context, pkg string, since time.Tim
 	}
 	return out, nil
 }
+
+// ---------------------------------------------------------------- externalTransactions (user choice billing)
+
+var _ purchases.PlayExternalTransactions = (*Client)(nil)
+
+func externalPath(pkg, id string) string {
+	return "/androidpublisher/v3/applications/" + url.PathEscape(pkg) + "/externalTransactions/" + url.PathEscape(id)
+}
+
+type externalTransactionResponse struct {
+	TransactionState string `json:"transactionState"`
+	TestPurchase     *struct {
+	} `json:"testPurchase"`
+}
+
+func externalResult(b []byte) purchases.ExternalTransactionResult {
+	var r externalTransactionResponse
+	_ = json.Unmarshal(b, &r)
+	raw := json.RawMessage(b)
+	if !json.Valid(b) {
+		raw = json.RawMessage(`{}`)
+	}
+	return purchases.ExternalTransactionResult{TransactionState: r.TransactionState, TestPurchase: r.TestPurchase != nil, Raw: raw}
+}
+
+func externalErr(op string, status int, b []byte) error {
+	msg := errorSnippet(b)
+	switch {
+	case status == http.StatusConflict || strings.Contains(strings.ToUpper(msg), "ALREADY_EXISTS"):
+		return fmt.Errorf("%w: %s", purchases.ErrExternalTxExists, msg)
+	case status == http.StatusNotFound:
+		return fmt.Errorf("%w: %s", purchases.ErrExternalTxNotFound, msg)
+	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && status != http.StatusUnauthorized && status != http.StatusForbidden:
+		return fmt.Errorf("%w: %s returned %d: %s", purchases.ErrExternalTxRejected, op, status, msg)
+	}
+	// 401/403 (credentials or permission not yet granted), 429, 5xx: retry later.
+	return fmt.Errorf("googleplay: %s returned %d: %s", op, status, msg)
+}
+
+// CreateExternalTransaction: POST applications/{pkg}/externalTransactions?externalTransactionId=…
+func (c *Client) CreateExternalTransaction(ctx context.Context, pkg, id string, body purchases.ExternalTransactionBody) (purchases.ExternalTransactionResult, error) {
+	path := "/androidpublisher/v3/applications/" + url.PathEscape(pkg) + "/externalTransactions?externalTransactionId=" + url.QueryEscape(id)
+	status, b, err := c.do(ctx, http.MethodPost, path, body)
+	if err != nil {
+		return purchases.ExternalTransactionResult{}, err
+	}
+	if status != http.StatusOK {
+		return purchases.ExternalTransactionResult{}, externalErr("create external transaction", status, b)
+	}
+	return externalResult(b), nil
+}
+
+// GetExternalTransaction: GET applications/{pkg}/externalTransactions/{id}
+func (c *Client) GetExternalTransaction(ctx context.Context, pkg, id string) (purchases.ExternalTransactionResult, error) {
+	status, b, err := c.do(ctx, http.MethodGet, externalPath(pkg, id), nil)
+	if err != nil {
+		return purchases.ExternalTransactionResult{}, err
+	}
+	if status != http.StatusOK {
+		return purchases.ExternalTransactionResult{}, externalErr("get external transaction", status, b)
+	}
+	return externalResult(b), nil
+}
+
+// RefundExternalTransaction: POST applications/{pkg}/externalTransactions/{id}:refund
+func (c *Client) RefundExternalTransaction(ctx context.Context, pkg, id string, body purchases.ExternalRefundBody) (purchases.ExternalTransactionResult, error) {
+	status, b, err := c.do(ctx, http.MethodPost, externalPath(pkg, id)+":refund", body)
+	if err != nil {
+		return purchases.ExternalTransactionResult{}, err
+	}
+	if status != http.StatusOK {
+		return purchases.ExternalTransactionResult{}, externalErr("refund external transaction", status, b)
+	}
+	return externalResult(b), nil
+}

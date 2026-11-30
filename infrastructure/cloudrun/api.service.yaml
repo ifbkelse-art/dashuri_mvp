@@ -30,6 +30,30 @@ spec:
               value: com.bkenterprises.dashuri
             - name: PAYOUTS_ENABLED
               value: "false"
+            # Razorpay (docs/payments/RAZORPAY.md). Keep "false" until the secrets below
+            # exist in Secret Manager; then uncomment them. Cloud Run refuses to deploy a
+            # revision that references a missing secret.
+            - name: RAZORPAY_ENABLED
+              value: "false"
+            # Google Play user choice billing (India): only after Google confirms enrollment.
+            - name: PLAY_ALT_BILLING_ENABLED
+              value: "false"
+            # - name: PLAY_ALT_BILLING_TAX_BPS
+            #   value: "<GST basis points confirmed by the CA, e.g. 1800>"
+            # - name: RAZORPAY_KEY_ID
+            #   value: ${RAZORPAY_KEY_ID}        # public: rzp_test_… (staging) / rzp_live_… (production)
+            # - name: RAZORPAY_KEY_SECRET
+            #   valueFrom: {secretKeyRef: {name: razorpay-key-secret, key: latest}}
+            # - name: RAZORPAY_WEBHOOK_SECRET
+            #   valueFrom: {secretKeyRef: {name: razorpay-webhook-secret, key: latest}}
+            # - name: RAZORPAYX_KEY_ID
+            #   value: ${RAZORPAYX_KEY_ID}
+            # - name: RAZORPAYX_KEY_SECRET
+            #   valueFrom: {secretKeyRef: {name: razorpayx-key-secret, key: latest}}
+            # - name: RAZORPAYX_ACCOUNT_NUMBER
+            #   value: ${RAZORPAYX_ACCOUNT_NUMBER}
+            # - name: RAZORPAYX_WEBHOOK_SECRET
+            #   valueFrom: {secretKeyRef: {name: razorpayx-webhook-secret, key: latest}}
             - name: SUPABASE_URL
               value: ${SUPABASE_URL}
             - name: SUPABASE_JWKS_URL

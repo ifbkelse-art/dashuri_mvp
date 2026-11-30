@@ -1,8 +1,11 @@
-/// Payment rails for Diamonds (founder decision F1). Google Play Billing is
-/// the default; Cashfree PG is behind server and app flags.
+/// Payment providers for Diamonds (Approach B, 30 Nov 2026):
+/// - [googlePlay]: Google Play Billing.
+/// - [razorpay]: the alternative billing system under Google Play's user
+///   choice billing program (India). In the Android app it is reachable ONLY
+///   through Google Play's own choice screen; the app never offers it directly.
 enum PaymentRail {
   googlePlay('google_play'),
-  cashfree('cashfree');
+  razorpay('razorpay');
 
   const PaymentRail(this.wire);
 

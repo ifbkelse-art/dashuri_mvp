@@ -71,6 +71,12 @@ class BuyDiamondsPage extends StatelessWidget {
                       message: 'Diamond packs are not on sale right now.',
                     );
             }
+            if (!AppCapabilities.canBuy(context)) {
+              // Store builds sell nothing in-app (Google Play Payments
+              // policy). No prices, buttons or links to another payment
+              // page: the app only shows the balance the account already has.
+              return _PurchasesUnavailable(balance: state.currentBalance);
+            }
             final selected = state.selectedPackage;
             final provisional = state.packages.any((p) => p.provisional);
             return Column(
@@ -150,6 +156,19 @@ class BuyDiamondsPage extends StatelessWidget {
                                     text:
                                         'Prices are provisional and may change before launch.',
                                   ),
+                                const _Note(
+                                  icon: Icons.lock_outline,
+                                  text:
+                                      'Diamonds are added only after the payment is verified',
+                                ),
+                                Center(
+                                  child: TextButton(
+                                    onPressed: () => context.push(
+                                      RoutePaths.purchaseHistory,
+                                    ),
+                                    child: const Text('Purchase history'),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -183,6 +202,42 @@ class BuyDiamondsPage extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+class _PurchasesUnavailable extends StatelessWidget {
+  const _PurchasesUnavailable({required this.balance});
+
+  final int? balance;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: DashuriTokens.space6),
+      children: [
+        ResponsiveCenter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (balance != null) _BalanceRow(balance: balance!),
+              const SizedBox(height: DashuriTokens.space4),
+              const EmptyStateView(
+                icon: Icons.diamond_outlined,
+                title: 'Buying Diamonds isn\'t available in this app',
+                message:
+                    'You can keep using the Diamonds already in your account.',
+              ),
+              Center(
+                child: TextButton(
+                  onPressed: () => context.push(RoutePaths.purchaseHistory),
+                  child: const Text('Purchase history'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -811,13 +811,13 @@ paths:
       operationId: requestWithdrawal
       tags:
         - host
-      summary: Request a withdrawal into the next weekly payout cycle.
+      summary: Request a withdrawal; Beans are reserved at once and finance reviews it.
       description: "Server behaviour:
-1. Return 503 payouts_not_enabled until PAYOUTS_ENABLED (R3-7: incorporation + provider onboarding).
-2. Check host approved, KYC passed, payout method verified, no restriction or open fraud case.
-3. In one transaction: lock the host's bean_available balance row; check beans ≥ MinWithdrawalBeans (₹500 = 100,000 Beans) and ≤ available.
-4. Insert withdrawal (status requested) and post ledger.WithdrawalRequested (available → payout_pending).
-5. The weekly payout-cycle job picks it up."
+1. Return 503 payouts_not_enabled until PAYOUTS_ENABLED (needs RazorpayX activation).
+2. Check host approved, KYC passed, payout method verified (provider validation completed + finance name review approved), account not restricted.
+3. In one transaction: lock the host's bean_available balance row; refuse a second open withdrawal (withdrawal_in_progress); check beans ≥ MinWithdrawalBeans and ≤ available.
+4. Insert withdrawal (status requested, fund account snapshot) and post ledger.WithdrawalRequested (available → payout_pending).
+5. Finance approves (RazorpayX payout, idempotent per attempt) or rejects (Beans released)."
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       x-required-roles:
@@ -840,7 +840,7 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
         "409":
-          description: "Business rule or conflict. `code`/`rule` one of: payouts_not_enabled, below_minimum_withdrawal, insufficient_available_beans, kyc_required, payout_method_missing, account_restricted"
+          description: "Business rule or conflict. `code`/`rule` one of: payouts_not_enabled, below_minimum_withdrawal, insufficient_available_beans, kyc_required, payout_method_missing, account_restricted, withdrawal_in_progress"
           content:
             application/problem+json:
               schema:
@@ -1642,7 +1642,7 @@ paths:
       operationId: listDiamondPackages
       tags:
         - purchases
-      summary: Active Diamond package catalogue (product id → Diamonds). Prices come from Google Play.
+      summary: "Active Diamond package catalogue with server prices (INR paise) and the enabled rails (google_play, razorpay)."
       responses:
         "200":
           description: OK
@@ -4434,6 +4434,1087 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/Problem"
+  /v1/purchases/orders:
+    post:
+      operationId: createGatewayOrder
+      tags:
+        - purchases
+      summary: "Create a Razorpay order for a Diamond package (price from the server catalogue)."
+      description: "Server behaviour: 1. Refuse minors/restricted accounts. 2. Take amount from economy.diamond_packages. 3. Store the order, create the provider order with the secret key server-side. 4. Return provider_order_id and the public key_id only. Codes: rail_disabled, gateway_not_configured, product_unknown, too_many_orders, not_age_eligible, account_restricted."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGatewayOrderRequest"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayOrder"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/purchases/orders/{orderId}:
+    get:
+      operationId: getGatewayOrder
+      tags:
+        - purchases
+      summary: "Order state (owner only); an open order is re-checked with the provider first."
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayOrder"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/purchases/orders/{orderId}/verify:
+    post:
+      operationId: verifyGatewayPayment
+      tags:
+        - purchases
+      summary: "Submit the checkout result; the server verifies the signature AND fetches the payment from the provider before crediting."
+      description: "Diamonds are credited only when the provider reports a captured payment of exactly the order amount (an exact authorized payment is captured first). The checkout callback alone never credits. Codes: order_mismatch, signature_invalid, gateway_unavailable."
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyGatewayPaymentRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayOrder"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/purchases/history:
+    get:
+      operationId: listPurchaseHistory
+      tags:
+        - purchases
+      summary: "Own purchases on every rail, newest first."
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseHistoryPage"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/webhooks/razorpay:
+    post:
+      operationId: razorpayWebhook
+      tags:
+        - webhooks
+      summary: "Razorpay Payments webhook (X-Razorpay-Signature HMAC-SHA256 over the raw body; deduplicated by X-Razorpay-Event-Id)."
+      description: "Events: payment.authorized, payment.captured, payment.failed, order.paid, refund.created/processed/failed, payment.dispute.*. Every event is re-fetched from the API before any change; processing errors answer 503 so Razorpay retries."
+      security: []
+      responses:
+        "200":
+          description: Accepted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/webhooks/razorpayx:
+    post:
+      operationId: razorpayxWebhook
+      tags:
+        - webhooks
+      summary: "RazorpayX webhook (payout.* and fund_account.validation.*), signature-verified and deduplicated."
+      security: []
+      responses:
+        "200":
+          description: Accepted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/host/withdrawals/{id}/cancel:
+    post:
+      operationId: cancelWithdrawal
+      tags:
+        - host
+      summary: "Cancel own withdrawal while it awaits review; reserved Beans return to available."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - host
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/host/payout-method:
+    get:
+      operationId: getPayoutMethod
+      tags:
+        - host
+      summary: "Own payout method (masked)."
+      x-required-roles:
+        - host
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutMethod"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setPayoutMethod
+      tags:
+        - host
+      summary: "Add or replace the payout method (bank account or UPI). Starts provider validation; finance reviews the registered name."
+      description: "The account number is sent to the provider once and never stored (last 4 digits only). Refused while a withdrawal is open. Codes: payouts_not_enabled, payouts_not_configured, kyc_required, withdrawal_in_progress, too_many_method_changes, payout_method_rejected."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - host
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayoutMethodRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutMethod"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/summary:
+    get:
+      operationId: getFinanceSummary
+      tags:
+        - admin
+      summary: "Finance overview: collections, fees, refunds, disputes, payouts, queues, reconciliation and rail status."
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/payments:
+    get:
+      operationId: adminListPayments
+      tags:
+        - admin
+      summary: "Gateway orders with payment, fee, refund and dispute state."
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPage"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/payments/{orderId}:
+    get:
+      operationId: adminPaymentDetail
+      tags:
+        - admin
+      summary: "One order: payments, refunds, disputes, webhooks, audit, ledger entry."
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/payments/{orderId}/sync:
+    post:
+      operationId: adminSyncPayment
+      tags:
+        - admin
+      summary: "Re-read the order, payments and refunds from the provider."
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayOrder"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/payments/{orderId}/refunds:
+    post:
+      operationId: adminRefundPayment
+      tags:
+        - admin
+      summary: "Refund a credited order (whole remaining amount when amount_paise is 0). Diamonds are reversed when the refund is processed."
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundRequest"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/withdrawals:
+    get:
+      operationId: adminListWithdrawals
+      tags:
+        - admin
+      summary: "Withdrawals with host, KYC, payout method and last attempt."
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: host_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPage"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/withdrawals/{id}:
+    get:
+      operationId: adminWithdrawalDetail
+      tags:
+        - admin
+      summary: "One withdrawal with attempts, audit and the host Bean balances."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/withdrawals/{id}/approve:
+    post:
+      operationId: adminWithdrawalApprove
+      tags:
+        - admin
+      summary: "Approve (risk re-check) and submit the payout to RazorpayX."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/withdrawals/{id}/reject:
+    post:
+      operationId: adminWithdrawalReject
+      tags:
+        - admin
+      summary: "Reject before payout; Beans released. Note required."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/withdrawals/{id}/retry:
+    post:
+      operationId: adminWithdrawalRetry
+      tags:
+        - admin
+      summary: "New payout attempt after a failure or reversal. Note required."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/withdrawals/{id}/release:
+    post:
+      operationId: adminWithdrawalRelease
+      tags:
+        - admin
+      summary: "Abandon after failed attempts; Beans released. Note required."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/withdrawals/{id}/sync:
+    post:
+      operationId: adminWithdrawalSync
+      tags:
+        - admin
+      summary: "Re-read the live payout attempt from RazorpayX."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/beneficiaries:
+    get:
+      operationId: adminListBeneficiaries
+      tags:
+        - admin
+      summary: "Host payout methods with validation and name-review status."
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: host_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPage"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/beneficiaries/{hostId}/review:
+    post:
+      operationId: adminReviewBeneficiary
+      tags:
+        - admin
+      summary: "Approve or reject the bank-registered name against the host identity."
+      parameters:
+        - name: hostId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BeneficiaryReviewRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/reconciliation:
+    get:
+      operationId: adminReconciliationFindings
+      tags:
+        - admin
+      summary: "Reconciliation findings (open by default; status=resolved for history)."
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/reconciliation/{itemId}/resolve:
+    post:
+      operationId: adminResolveFinding
+      tags:
+        - admin
+      summary: "Resolve a finding with a written resolution (audited)."
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveFindingRequest"
+      responses:
+        "204":
+          description: Resolved
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/webhooks:
+    get:
+      operationId: adminWebhookEvents
+      tags:
+        - admin
+      summary: "Verified webhook deliveries and their processing outcome."
+      parameters:
+        - name: provider
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: outcome
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/audit:
+    get:
+      operationId: adminFinanceAudit
+      tags:
+        - admin
+      summary: "Money-related audit events."
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/purchases:
+    get:
+      operationId: adminListCredits
+      tags:
+        - admin
+      summary: "Every Diamond credit on any provider (google_play, razorpay, cashfree) with provider ids, ledger entry and Google report status."
+      parameters:
+        - name: provider
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPage"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/play-reports:
+    get:
+      operationId: adminPlayReports
+      tags:
+        - admin
+      summary: "Google Play user choice billing reports (externalTransactions create/refund) and their status: pending, retrying, reported, failed, overdue."
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      x-required-roles:
+        - finance
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/play-reports/{reportId}/retry:
+    post:
+      operationId: adminRetryPlayReport
+      tags:
+        - admin
+      summary: "Re-queue a failed Google Play report after fixing its cause (note required, audited)."
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+      responses:
+        "204":
+          description: Re-queued
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     bearerAuth:
@@ -4459,6 +5540,139 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
   schemas:
+    CreateGatewayOrderRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+      properties:
+        product_id:
+          type: string
+          maxLength: 100
+        channel:
+          type: string
+          enum: [play_user_choice, web]
+          description: "play_user_choice: the user picked the alternative in Google Play's user choice screen (token and billing_state required; reported to Google within 24 h). web: outside the app, only when RAZORPAY_WEB_CHECKOUT_ENABLED."
+        external_transaction_token:
+          type: string
+          maxLength: 4096
+          description: "UserChoiceDetails.externalTransactionToken from the Play Billing Library."
+        billing_state:
+          type: string
+          description: "User's Indian state/UT exactly as Google's externalTransactions API lists it, e.g. TAMIL NADU."
+    GatewayOrder:
+      type: object
+      additionalProperties: false
+      required: [order_id, provider, provider_order_id, key_id, product_id, amount_paise, currency, diamonds, environment, state, refund_state, channel, diamonds_credited, checkout_name, description]
+      properties:
+        order_id: {type: string}
+        provider: {type: string, enum: [razorpay]}
+        provider_order_id: {type: string}
+        key_id: {type: string, description: "Public key id for the checkout. Never a secret."}
+        product_id: {type: string}
+        amount_paise: {type: integer, format: int64}
+        currency: {type: string, enum: [INR]}
+        diamonds: {type: integer, format: int64}
+        environment: {type: string, enum: [test, live]}
+        state: {type: string, enum: [created, credited, failed, expired]}
+        refund_state: {type: string, enum: [none, partial, full]}
+        channel: {type: string, enum: [play_user_choice, web]}
+        diamonds_credited: {type: integer, format: int64}
+        checkout_name: {type: string}
+        description: {type: string}
+    VerifyGatewayPaymentRequest:
+      type: object
+      additionalProperties: false
+      required: [provider_order_id, provider_payment_id, provider_signature]
+      properties:
+        provider_order_id: {type: string, maxLength: 64, description: "razorpay_order_id from the checkout"}
+        provider_payment_id: {type: string, maxLength: 64, description: "razorpay_payment_id"}
+        provider_signature: {type: string, maxLength: 256, description: "razorpay_signature"}
+    PurchaseHistoryPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [purchase_id, product_id, diamonds, rail, state, created_at]
+            properties:
+              purchase_id: {type: string, format: uuid}
+              product_id: {type: string}
+              diamonds: {type: integer, format: int64}
+              price_paise: {type: [integer, "null"], format: int64}
+              rail: {type: string, enum: [google_play, cashfree, razorpay]}
+              state: {type: string, enum: [pending, credited, rejected, reversed]}
+              order_id: {type: [string, "null"]}
+              created_at: {type: string, format: date-time}
+              refund_state: {type: [string, "null"]}
+        next_cursor: {type: string}
+    PayoutMethodRequest:
+      type: object
+      additionalProperties: false
+      required: [method, holder_name]
+      properties:
+        method: {type: string, enum: [bank_account, vpa]}
+        holder_name: {type: string, maxLength: 100}
+        account_number: {type: string, pattern: "^[0-9]{9,18}$", description: "Sent to the provider once; never stored."}
+        ifsc: {type: string, pattern: "^[A-Z]{4}0[A-Z0-9]{6}$"}
+        vpa: {type: string}
+    PayoutMethod:
+      type: object
+      required: [method, holder_name, validation_status, name_review, status, verified, updated_at]
+      properties:
+        method: {type: string, enum: [bank_account, vpa]}
+        holder_name: {type: string}
+        account_last4: {type: [string, "null"]}
+        ifsc: {type: [string, "null"]}
+        vpa: {type: [string, "null"], description: masked}
+        validation_status: {type: string, enum: [not_started, pending, completed, failed]}
+        account_status: {type: [string, "null"], enum: [active, invalid, null]}
+        name_review: {type: string, enum: [pending, approved, rejected]}
+        status: {type: string, enum: [active, disabled]}
+        verified: {type: boolean}
+        updated_at: {type: string, format: date-time}
+    RefundRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        amount_paise: {type: integer, format: int64, minimum: 0}
+        reason: {type: string, minLength: 5, maxLength: 500}
+    ReviewRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        note: {type: string, maxLength: 500}
+    BeneficiaryReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, note]
+      properties:
+        decision: {type: string, enum: [approve, reject]}
+        note: {type: string, minLength: 5, maxLength: 500}
+    ResolveFindingRequest:
+      type: object
+      additionalProperties: false
+      required: [resolution]
+      properties:
+        resolution: {type: string, minLength: 5, maxLength: 1000}
+    AdminObject:
+      type: object
+      description: "Finance console read model; see backend/internal/modules/{purchases,payouts,admin} for the field list."
+      additionalProperties: true
+    AdminPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/AdminObject"}}
+        next_cursor: {type: string}
+    AdminList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/AdminObject"}}
     GiftParty:
       type: object
       additionalProperties: false
@@ -5578,7 +6792,8 @@ components:
         beans:
           type: integer
           format: int64
-          minimum: 100000
+          minimum: 1
+          description: "Minimum enforced by the server from the economy rules (MinWithdrawalBeans)."
     Withdrawal:
       type: object
       additionalProperties: false
@@ -5602,6 +6817,14 @@ components:
           type: string
           enum:
             - requested
+            - approved
+            - processing
+            - attention
+            - paid
+            - failed
+            - rejected
+            - cancelled
+            - reversed
             - in_cycle
             - paid
             - failed
@@ -5968,6 +7191,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DiamondPackageItem"
+        rails:
+          type: array
+          description: "Rails enabled on the server: google_play, razorpay (alternative billing under Play user choice billing), cashfree (legacy)."
+          items:
+            type: string
+            enum: [google_play, razorpay, cashfree]
+        approx_paise_per_diamond_milli:
+          type: integer
+          format: int64
     VerifyGooglePlayRequest:
       type: object
       additionalProperties: false

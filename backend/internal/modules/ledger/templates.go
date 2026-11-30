@@ -222,3 +222,50 @@ func GiftSend(c GiftCharge) (Entry, error) {
 		Metadata: map[string]string{"customer_id": c.CustomerID, "host_id": c.HostID, "call_id": c.CallID, "gift_id": c.GiftID},
 	}, nil
 }
+
+// ---------------------------------------------------------------- payouts
+//
+// A withdrawal reserves Beans at request time (WithdrawalRequested). Each
+// provider attempt to pay it is keyed by the attempt id, so a payout that the
+// bank reverses can be retried as a new attempt without colliding with the
+// first attempt's entries. The reservation is released at most once per
+// withdrawal (key withdrawal_released:<withdrawal id>).
+
+// WithdrawalReleased returns a withdrawal's reserved Beans to available
+// (rejected, cancelled by the host, or abandoned after failed attempts).
+func WithdrawalReleased(hostID, withdrawalID string, beans int64, at time.Time) Entry {
+	return Entry{
+		Type: EntryWithdrawalReleased, IdempotencyKey: "withdrawal_released:" + withdrawalID, Reference: withdrawalID, OccurredAt: at,
+		Postings: []Posting{
+			{User(hostID, UserBeanPayoutPending), Bean, -beans},
+			{User(hostID, UserBeanAvailable), Bean, beans},
+		},
+	}
+}
+
+// PayoutAttemptPaid closes a reservation when the provider reports the
+// payout processed: the Beans leave the platform.
+func PayoutAttemptPaid(hostID, withdrawalID, attemptID string, beans int64, at time.Time) Entry {
+	return Entry{
+		Type: EntryPayoutPaid, IdempotencyKey: "payout_paid:" + attemptID, Reference: withdrawalID, OccurredAt: at,
+		Postings: []Posting{
+			{User(hostID, UserBeanPayoutPending), Bean, -beans},
+			{System(SystemBeanPaidOut), Bean, beans},
+		},
+		Metadata: map[string]string{"attempt_id": attemptID},
+	}
+}
+
+// PayoutAttemptReversed undoes PayoutAttemptPaid when the bank returns the
+// money: the Beans go back into the host's reservation until finance retries
+// or releases the withdrawal.
+func PayoutAttemptReversed(hostID, withdrawalID, attemptID string, beans int64, at time.Time) Entry {
+	return Entry{
+		Type: EntryPayoutReversed, IdempotencyKey: "payout_reversed:" + attemptID, Reference: withdrawalID, OccurredAt: at,
+		Postings: []Posting{
+			{System(SystemBeanPaidOut), Bean, -beans},
+			{User(hostID, UserBeanPayoutPending), Bean, beans},
+		},
+		Metadata: map[string]string{"attempt_id": attemptID},
+	}
+}
