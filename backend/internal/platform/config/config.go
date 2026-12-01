@@ -38,6 +38,17 @@ type Config struct {
 	// PlayRTDNServiceAccount is the push subscription's service-account email.
 	PlayRTDNServiceAccount string
 
+	// Scheduled jobs in the API process (docs/architecture/SCHEDULED_JOBS.md).
+	// JobsTickAudience / JobsTickServiceAccount: the OIDC audience and the
+	// Cloud Scheduler service account allowed to call POST /internal/jobs/tick.
+	// Both empty = tick endpoint off (404).
+	JobsTickAudience       string
+	JobsTickServiceAccount string
+	// JobsRequestSweep runs the call/host sweeps (at most every 5 s) while API
+	// traffic is flowing, so ring timeouts and in-call balance checks stay
+	// timely between ticks. Default on; JOBS_REQUEST_SWEEP=false turns it off.
+	JobsRequestSweep bool
+
 	// Google Play user choice billing (India): Razorpay as the alternative
 	// billing system. When true, a Razorpay order from the Android app must
 	// carry the external transaction token Google Play issued after the user
@@ -185,6 +196,9 @@ func Load() (Config, error) {
 		GoogleCredentialsFile:  os.Getenv("GOOGLE_APPLICATION_CREDENTIALS"),
 		PlayRTDNAudience:       os.Getenv("PLAY_RTDN_AUDIENCE"),
 		PlayRTDNServiceAccount: os.Getenv("PLAY_RTDN_SERVICE_ACCOUNT"),
+		JobsTickAudience:       strings.TrimSpace(os.Getenv("JOBS_TICK_AUDIENCE")),
+		JobsTickServiceAccount: strings.TrimSpace(os.Getenv("JOBS_TICK_SERVICE_ACCOUNT")),
+		JobsRequestSweep:       os.Getenv("JOBS_REQUEST_SWEEP") != "false",
 		PlayAltBillingEnabled:  getBool("PLAY_ALT_BILLING_ENABLED", false),
 		PlayAltBillingTaxBPS:   getNonNegativeInt64("PLAY_ALT_BILLING_TAX_BPS", 0),
 		RazorpayWebCheckout:    getBool("RAZORPAY_WEB_CHECKOUT_ENABLED", false),
@@ -303,6 +317,9 @@ func (c Config) Validate() error {
 	// unscanned photos is a development/staging convenience only.
 	if c.Env == "production" && c.ArrivalPhotoAutoApproveUnscanned {
 		return fmt.Errorf("config: ARRIVAL_PHOTO_AUTO_APPROVE_UNSCANNED is not allowed in production (photos must be moderated)")
+	}
+	if (c.JobsTickAudience == "") != (c.JobsTickServiceAccount == "") {
+		return fmt.Errorf("config: set both JOBS_TICK_AUDIENCE and JOBS_TICK_SERVICE_ACCOUNT, or neither")
 	}
 	for _, n := range c.OTPUnlimitedNumbers {
 		if !strings.HasPrefix(n, "+91") || len(n) != 13 {

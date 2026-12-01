@@ -13,10 +13,17 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"dashuri/backend/internal/adapters/googleplay"
+	"dashuri/backend/internal/adapters/postgres"
+	"dashuri/backend/internal/adapters/supabase"
 	"dashuri/backend/internal/app"
+	"dashuri/backend/internal/jobs"
+	"dashuri/backend/internal/modules/economy"
+	"dashuri/backend/internal/platform/clock"
 	"dashuri/backend/internal/platform/config"
 	"dashuri/backend/internal/platform/db"
 	"dashuri/backend/internal/platform/logging"
+	"dashuri/backend/internal/wiring"
 )
 
 func main() {
@@ -43,7 +50,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           app.New(cfg, pool),
+		Handler:           withJobs(cfg, pool, app.New(cfg, pool)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -60,4 +67,36 @@ func main() {
 	shutdown, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	_ = srv.Shutdown(shutdown)
+}
+
+// withJobs mounts the scheduled-jobs tick (Cloud Scheduler, OIDC) and the
+// request-driven sweeps around the API (docs/architecture/SCHEDULED_JOBS.md).
+// Jobs live outside internal/app because they are built from it.
+func withJobs(cfg config.Config, pool *pgxpool.Pool, api http.Handler) http.Handler {
+	if pool == nil {
+		return api
+	}
+	runner := jobs.Runner{
+		Env: wiring.Env{
+			Config: cfg, Pool: pool, Tx: db.TxManager{Pool: pool}, Rules: economy.Founder(), Clock: clock.System{},
+			Realtime: supabase.Publisher{BaseURL: cfg.SupabaseURL, APIKey: cfg.RealtimeAPIKey},
+			HTTP:     &http.Client{Timeout: 15 * time.Second},
+		},
+		Claims: postgres.JobRunsRepo{Pool: pool},
+		Budget: jobs.TickBudget,
+	}
+	h := api
+	if cfg.JobsRequestSweep {
+		h = jobs.Sweeper(h, runner)
+	}
+	if cfg.JobsTickAudience == "" {
+		slog.Warn("JOBS_TICK_AUDIENCE not set; scheduled jobs only run by hand (worker)")
+		return h
+	}
+	mux := http.NewServeMux()
+	mux.Handle(jobs.TickPath, jobs.Handler(runner, &googleplay.PushVerifier{
+		Audience: cfg.JobsTickAudience, Email: cfg.JobsTickServiceAccount,
+	}))
+	mux.Handle("/", h)
+	return mux
 }

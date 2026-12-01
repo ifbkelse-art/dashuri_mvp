@@ -24,17 +24,17 @@ func init() {
 	Register(Job{
 		Name: "settle-stale-calls", Schedule: "every 1 min",
 		Doc: "Ringing > 30 s → missed; not active 45 s after accept → failed; nobody live 90 s → end and settle; balance checks.",
-		Run: SettleStaleCalls,
+		Run: SettleStaleCalls, Once: SweepCallsOnce, Sweep: true,
 	})
 	Register(Job{
 		Name: "mark-offline-hosts", Schedule: "every 1 min",
 		Doc: "Hosts with no heartbeat for 90 s go offline.",
-		Run: MarkOfflineHosts,
+		Run: MarkOfflineHosts, Sweep: true,
 	})
 	Register(Job{
 		Name: "moderation-missing-frames", Schedule: "every 1 min",
 		Doc: "Queue a review when a participant sent no moderation frame for 60 s in the first 3 minutes.",
-		Run: ModerationMissingFrames,
+		Run: ModerationMissingFrames, Sweep: true,
 	})
 	Register(Job{
 		Name: "release-bean-holds", Schedule: "hourly",
@@ -43,7 +43,16 @@ func init() {
 	})
 }
 
-// SettleStaleCalls runs Sweep repeatedly for about a minute.
+// SweepCallsOnce runs one calls sweep (tick and request sweeps).
+func SweepCallsOnce(ctx context.Context, env wiring.Env) error {
+	res, err := app.BuildCalls(env).Sweep(ctx, env.Clock.Now())
+	if err == nil && res.Missed+res.Failed+res.Ended > 0 {
+		slog.Info("calls sweep", "examined", res.Examined, "missed", res.Missed, "failed", res.Failed, "ended", res.Ended)
+	}
+	return err
+}
+
+// SettleStaleCalls runs Sweep repeatedly for about a minute (`worker`).
 func SettleStaleCalls(ctx context.Context, env wiring.Env) error {
 	svc := app.BuildCalls(env)
 	deadline := env.Clock.Now().Add(SweepDuration)

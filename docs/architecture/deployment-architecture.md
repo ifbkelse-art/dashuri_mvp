@@ -5,7 +5,7 @@
 | Piece | Runtime | Region |
 |---|---|---|
 | Go API | Cloud Run service `api` (min 1 instance in production for incoming-call latency) | `asia-south1` (Mumbai) |
-| Jobs | Cloud Run jobs from the same image (`/app/worker <job>`) + Cloud Scheduler | `asia-south1` |
+| Jobs | Inside the API: one Cloud Scheduler job calls `POST /internal/jobs/tick` every minute; fast sweeps also run on API traffic (`docs/architecture/SCHEDULED_JOBS.md`). `/app/worker <job>` runs one job by hand. | `asia-south1` |
 | Database, Auth, Realtime, Storage | Supabase project per environment | Mumbai (`ap-south-1`) |
 | Android app | Google Play: internal → closed → production tracks, on the existing BK Enterprises account (S10) | — |
 
