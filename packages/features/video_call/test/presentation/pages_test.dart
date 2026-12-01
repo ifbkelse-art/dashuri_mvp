@@ -210,7 +210,10 @@ void main() {
             find.textContaining('seconds of talk time left'),
             findsOneWidget,
           );
-          expect(find.textContaining('1,200 used'), findsOneWidget);
+          // QA 2 Dec 2026: the live "used" counter was removed; only the
+          // price per minute is shown to the caller.
+          expect(find.textContaining('used'), findsNothing);
+          expect(find.textContaining('/min'), findsOneWidget);
           await t.tap(find.byTooltip('Mute microphone'));
           verify(() => b.add(const CallMicrophoneToggled())).called(1);
         });

@@ -1073,20 +1073,13 @@ class _TopBar extends StatelessWidget {
                       ),
                     )
                   else if (session.role == CallRole.caller)
+                    // Only the price: the live "used" counter was dropped
+                    // (founder, 2 Dec 2026); the bill is on the summary.
                     GlassPill(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CurrencyAmount.diamonds(
-                            session.ratePerMinute,
-                            suffix: '/min',
-                            style: white,
-                          ),
-                          Text(
-                            ' · ${DashuriFormat.count(session.diamondsCharged)} used',
-                            style: white,
-                          ),
-                        ],
+                      child: CurrencyAmount.diamonds(
+                        session.ratePerMinute,
+                        suffix: '/min',
+                        style: white,
                       ),
                     )
                   else if (session.beansEarned != null)
@@ -1096,14 +1089,9 @@ class _TopBar extends StatelessWidget {
                         suffix: ' Beans this call',
                         style: white,
                       ),
-                    )
-                  else
-                    GlassPill(
-                      child: Text(
-                        'Billed ${minutesSeconds(session.billedSeconds)}',
-                        style: white,
-                      ),
                     ),
+                  // The host sees no "Billed" counter during the call
+                  // (founder, 2 Dec 2026).
                   if (safety)
                     const GlassPill(
                       child: Row(
