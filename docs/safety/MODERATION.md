@@ -82,7 +82,7 @@ When staff reject a photo, the same incident is recorded. The dedupe key `arriva
 **On a frame at or above 0.6 (explicit):**
 1. Open an automated report with the frame-check evidence reference (existing behaviour).
 2. **End the call** with end reason `moderation_violation` (staff enforcement keeps `moderation`). This stops the provider call for both users and publishes `call.moderation_ended`. A terminal call is left unchanged, so this is idempotent.
-3. **Settle** with the existing rules: only the connected, billable seconds from the provider's timeline. There is one ledger entry per call (unique idempotency key) and one reservation release.
+3. **Settle** with the existing rules: only the connected, billable seconds from the provider's timeline. There is one ledger entry per call (unique idempotency key) and one reservation release. **Founder decision (1 Dec 2026): keep this rule even when the host is the violator.** The customer pays for the connected time received; there is no waiver.
 4. **Record one incident** per call and violator (`video:<callId>:<userId>`) with provider and confidence.
 
 **Fail-safe policy if the provider is down:**
