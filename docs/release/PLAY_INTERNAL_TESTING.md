@@ -22,7 +22,7 @@ Checked inside the bundle: production backend, Supabase and Firebase values pres
 | Phone sign-in enabled, SMS region India only | Pass |
 | Android app registered (`com.bkenterprises.dashuri`) | Pass |
 | Upload-key SHA-1 and SHA-256 registered | Pass |
-| A second SHA-1 (`E2:AF:CD…`) and SHA-256 (`76:80:E5…`) registered | **You confirm** these are the Play App Signing certificate (step A) |
+| A second SHA-1 (`E2:AF:CD:A3:BB:20:49:5B:C9:0D:B3:8F:09:A1:06:56:9B:69:63:21`) and SHA-256 (`76:80:E5:0B:48:D6:5A:45:44:F1:B3:D1:8B:CE:B1:4B:59:AA:9D:4E:64:01:A6:A5:5B:A0:4D:3E:1F:73:F0:CA`) registered | **You confirm** these are the Play App Signing certificate (step A) |
 | Play Integrity API enabled in `dashuri-prod` | **Was off; enabled 2 Dec.** Without it Firebase falls back to reCAPTCHA even for Play builds |
 | API key restricted to the app and its fingerprints; allows Identity Toolkit, Secure Token, Installations, FCM registrations | Pass (not weakened) |
 | Test phone numbers / unlimited OTP numbers in production | None (correct) |
@@ -31,7 +31,7 @@ Checked inside the bundle: production backend, Supabase and Firebase values pres
 
 ## Steps for you in Play Console
 
-**A. Confirm the signing fingerprints.** Play Console → the app → Test and release → App integrity → App signing → "App signing key certificate". Its SHA-1 must equal `E2:AF:CD:A3:BB:20:49:5B:B1:A4:B7:A2:AF:CD:3B:5D:EC:2F:34:A6:9B:A5:56:96`-style value registered in Firebase (compare with Firebase → Project settings → Your apps → dashuri-prod → SHA certificate fingerprints). If it differs, add the Play value (SHA-1 and SHA-256) in Firebase. This is the step that makes sign-in work on Play-installed builds.
+**A. Confirm the signing fingerprints.** Play Console → the app → Test and release → App integrity → App signing → "App signing key certificate". Its SHA-1 must be `E2:AF:CD:A3:BB:20:49:5B:C9:0D:B3:8F:09:A1:06:56:9B:69:63:21` and its SHA-256 `76:80:E5:0B:48:D6:5A:45:44:F1:B3:D1:8B:CE:B1:4B:59:AA:9D:4E:64:01:A6:A5:5B:A0:4D:3E:1F:73:F0:CA` (the values registered in Firebase). If it differs, add the Play value (SHA-1 and SHA-256) in Firebase. This is the step that makes sign-in work on Play-installed builds.
 
 **B. Link Play Integrity (optional, for the Free Call Card only).** Play Console → App integrity → Integrity API → link Cloud project `dashuri-prod` (72063431127). Phone sign-in does not need this.
 
