@@ -19,6 +19,7 @@ func Routes(mux *http.ServeMux, s *Service, mw routing.Stack) {
 	mux.Handle("POST /v1/calls/{callId}/decline", mw.User(auth.Require(s.handleDeclineCall, auth.RoleHost)))
 	mux.Handle("POST /v1/calls/{callId}/end", mw.User(idempotency.Require(mw.Idempotency, s.handleEndCall)))
 	mux.Handle("POST /v1/calls/{callId}/credentials", mw.User(s.handleGetCallCredentials))
+	mux.Handle("POST /v1/calls/{callId}/presence", mw.User(s.handlePresence))
 	mux.Handle("POST /v1/webhooks/video/{provider}", mw.Webhook(s.handleVideoProviderWebhook))
 }
 
@@ -126,4 +127,18 @@ func (s *Service) handleListCallHistory(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	httpx.WriteJSON(w, 200, out)
+}
+
+func (s *Service) handlePresence(w http.ResponseWriter, r *http.Request) {
+	p, _ := auth.FromContext(r.Context())
+	var in PresenceRequest
+	if err := httpx.DecodeJSON(r, &in); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if err := s.Heartbeat(r.Context(), p, r.PathValue("callId"), in); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

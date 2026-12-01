@@ -19,6 +19,10 @@ import (
 // track webhooks), joining counts as publishing; once any track event exists
 // for the call, video must be explicitly published. A call_ended event makes
 // both participants not live.
+//
+// App presence (presence.go): a presence_lost event makes that participant
+// not live until presence_ok, whatever the provider says; a participant
+// without presence events is unaffected.
 func Timeline(events []MediaEvent, caller, receiver string) []LiveChange {
 	a, b := caller, receiver
 	es := append([]MediaEvent(nil), events...)
@@ -32,11 +36,12 @@ func Timeline(events []MediaEvent, caller, receiver string) []LiveChange {
 	}
 	type state struct {
 		joined bool
-		video  int // 0 unknown, 1 on, -1 off
+		absent bool // stopped checking in (app presence)
+		video  int  // 0 unknown, 1 on, -1 off
 	}
 	st := map[string]*state{a: {}, b: {}}
 	live := func(s *state) bool {
-		return s.joined && (s.video == 1 || (s.video == 0 && !trackEvents))
+		return s.joined && !s.absent && (s.video == 1 || (s.video == 0 && !trackEvents))
 	}
 	var out []LiveChange
 	both := false
@@ -54,9 +59,13 @@ func Timeline(events []MediaEvent, caller, receiver string) []LiveChange {
 				s.joined = true // publishing implies presence
 			case EventVideoUnpublished:
 				s.video = -1
+			case EventPresenceLost:
+				s.absent = true
+			case EventPresenceOK:
+				s.absent = false
 			}
 		}
-		now := st[a].joined && live(st[b])
+		now := st[a].joined && !st[a].absent && live(st[b])
 		if now != both {
 			out = append(out, LiveChange{At: e.At, BothLive: now})
 			both = now

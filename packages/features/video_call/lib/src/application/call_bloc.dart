@@ -14,6 +14,7 @@ import '../domain/usecases/end_call.dart';
 import '../domain/usecases/get_call.dart';
 import '../domain/usecases/get_call_credentials.dart';
 import '../domain/usecases/request_call.dart';
+import '../domain/usecases/send_call_presence.dart';
 import '../domain/usecases/watch_call.dart';
 import 'moderation_frame_scheduler.dart';
 
@@ -35,6 +36,8 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     required VideoEngine engine,
     GetCall? getCall,
     ModerationFrameScheduler? moderation,
+    SendCallPresence? sendPresence,
+    Duration presenceInterval = const Duration(seconds: 5),
     Duration refreshInterval = const Duration(seconds: 5),
     List<Duration> endRetryDelays = defaultEndRetryDelays,
   }) : _requestCall = requestCall,
@@ -46,6 +49,8 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
        _engine = engine,
        _getCall = getCall,
        _moderation = moderation,
+       _sendPresence = sendPresence,
+       _presenceInterval = presenceInterval,
        _refreshInterval = refreshInterval,
        _endRetryDelays = endRetryDelays,
        super(const CallState()) {
@@ -58,6 +63,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     on<CallMediaEventReceived>(_onMediaEvent);
     on<CallMicrophoneToggled>(_onMic);
     on<CallCameraToggled>(_onCamera);
+    on<CallAppLifecycleChanged>(_onLifecycle);
     on<CallRefreshTicked>(_onRefresh);
   }
 
@@ -70,11 +76,15 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
   final VideoEngine _engine;
   final GetCall? _getCall;
   final ModerationFrameScheduler? _moderation;
+  final SendCallPresence? _sendPresence;
+  final Duration _presenceInterval;
   final Duration _refreshInterval;
   final List<Duration> _endRetryDelays;
   StreamSubscription<CallEvent>? _serverSub;
   StreamSubscription<MediaEvent>? _mediaSub;
   Timer? _refreshTimer;
+  Timer? _presenceTimer;
+  bool _foreground = true;
   bool _joining = false;
 
   /// Waits before each retry of a failed end request (after the first try).
@@ -351,6 +361,40 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     final on = !state.cameraOn;
     await _engine.setCameraEnabled(enabled: on);
     emit(state.copyWith(cameraOn: on));
+    unawaited(_checkIn());
+  }
+
+  void _onLifecycle(CallAppLifecycleChanged e, Emitter<CallState> emit) {
+    if (_foreground == e.foreground) return;
+    _foreground = e.foreground;
+    unawaited(_checkIn());
+  }
+
+  /// Starts the billing check-ins once this device is in the call's media.
+  void _startPresence() {
+    if (_sendPresence == null || _presenceTimer != null) return;
+    _presenceTimer = Timer.periodic(_presenceInterval, (_) => _checkIn());
+    unawaited(_checkIn());
+  }
+
+  /// POST /presence: still here, camera on only in the foreground with the
+  /// camera enabled. Stops once the server says the call is over.
+  Future<void> _checkIn() async {
+    final send = _sendPresence;
+    final callId = state.session?.callId;
+    if (send == null || callId == null || isClosed || _presenceTimer == null) {
+      return;
+    }
+    final result = await send((
+      callId: callId,
+      videoOn: _foreground && state.cameraOn,
+    ));
+    if (result case Err(
+      :final failure,
+    ) when failure.code == 'call_not_live' || failure is NotFoundFailure) {
+      _presenceTimer?.cancel();
+      _presenceTimer = null;
+    }
   }
 
   Future<void> _joinMedia(String callId, Emitter<CallState> emit) async {
@@ -366,6 +410,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
             (m) => add(CallMediaEventReceived(m)),
           );
           final joined = await _engine.join(value);
+          if (joined is Success) _startPresence();
           emit(switch (joined) {
             Success() => state.copyWith(mediaJoined: true),
             Err(:final failure) => state.copyWith(
@@ -387,6 +432,8 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
 
   void _stopBackground() {
     _moderation?.stop();
+    _presenceTimer?.cancel();
+    _presenceTimer = null;
     _refreshTimer?.cancel();
     _refreshTimer = null;
   }

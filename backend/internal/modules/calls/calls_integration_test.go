@@ -469,3 +469,69 @@ func TestLowBalanceEndsCallAtZero(t *testing.T) {
 		t.Fatal()
 	}
 }
+
+// Production QA, 2 Dec 2026: with the host's Wi-Fi off, Stream noticed the
+// host had gone ~50 s later and the customer was charged for a frozen
+// screen. With app check-ins, billing stops PresenceTimeout after the last
+// check-in, whatever the provider says; the host's camera being off is not
+// billed either.
+func TestPresenceCheckInsBoundBilling(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	host := e.host(t, 4000)
+	cust := e.customer(t, 10000)
+	t0 := time.Now().UTC().Truncate(time.Second)
+	s := e.startActiveCall(t, cust, host, t0)
+
+	beat := func(user string, sec int, video bool) {
+		t.Helper()
+		e.clock.Set(t0.Add(time.Duration(sec) * time.Second))
+		if err := e.svc.Heartbeat(ctx, principal(user), s.CallId, calls.PresenceRequest{VideoOn: video}); err != nil {
+			t.Fatalf("heartbeat %s@%d: %v", user, sec, err)
+		}
+	}
+	// Both check in from the start, every 5 s, for 20 s.
+	for sec := 0; sec <= 20; sec += 5 {
+		beat(cust, sec, true)
+		beat(host, sec, true)
+	}
+	// A stranger cannot check in.
+	if err := e.svc.Heartbeat(ctx, principal(pgtest.UUID()), s.CallId, calls.PresenceRequest{}); rule(err) != "not_found" {
+		t.Fatalf("stranger: %v", err)
+	}
+	// Host's Wi-Fi goes off after 20 s; the customer keeps checking in.
+	// Stream never reports the host leaving.
+	for sec := 25; sec <= 60; sec += 5 {
+		beat(cust, sec, true)
+	}
+	// The call pauses once the host has been silent past the timeout.
+	got, err := e.svc.GetCall(ctx, principal(cust), s.CallId)
+	if err != nil || got.Phase != "paused" {
+		t.Fatalf("want paused while the host is silent: %+v %v", got, err)
+	}
+	// Host comes back at 70 s with the camera off (app in the background)
+	// until 80 s.
+	beat(host, 70, false)
+	beat(cust, 70, true)
+	beat(host, 75, false)
+	beat(cust, 75, true)
+	beat(host, 80, true)
+	beat(cust, 80, true)
+	beat(host, 85, true)
+	beat(cust, 85, true)
+
+	e.clock.Set(t0.Add(90 * time.Second))
+	out, err := e.svc.EndCall(ctx, principal(cust), s.CallId, calls.EndCallRequest{Reason: "hangup"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Live 0–35 s (last host check-in 20 s + 15 s), not live 35–80 s (gone,
+	// then camera off), live 80–90 s: 45 s.
+	if out.BilledSeconds != 45 {
+		t.Fatalf("billed %d s, want 45: %+v", out.BilledSeconds, out)
+	}
+	// Ended: further check-ins are refused.
+	if err := e.svc.Heartbeat(ctx, principal(host), s.CallId, calls.PresenceRequest{VideoOn: true}); rule(err) != "call_not_live" {
+		t.Fatalf("after end: %v", err)
+	}
+}

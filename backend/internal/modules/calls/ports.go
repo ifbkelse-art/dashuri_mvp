@@ -149,6 +149,9 @@ type Repository interface {
 	InsertMediaEvent(ctx context.Context, callID string, e ProviderEvent) (bool, error)
 	// LiveCalls lists calls in a non-terminal phase (oldest first).
 	LiveCalls(ctx context.Context, limit int) ([]Call, error)
+	// TouchPresence records a participant's check-in and returns the
+	// previous one (nil for the first).
+	TouchPresence(ctx context.Context, callID, userID string, videoOn bool, at time.Time) (*Presence, error)
 }
 
 // Tx is the set of operations available inside one database transaction.
@@ -171,6 +174,8 @@ type Tx interface {
 	CloseReservation(callID, status string) error
 	UpdatePhase(id string, from, to Phase, u PhaseUpdate) (bool, error)
 	MediaEvents(callID string) ([]MediaEvent, error)
+	// Presence lists the participants' latest check-ins for the call.
+	Presence(callID string) ([]Presence, error)
 	PostEntry(e ledger.Entry) (entryID string, replayed bool, err error)
 	InsertSettlement(s Settlement) error
 	GrantXP(userID, sourceType, sourceID string, delta int64) error

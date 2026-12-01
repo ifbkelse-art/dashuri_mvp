@@ -85,6 +85,17 @@ final class CallCameraToggled extends CallBlocEvent {
   const CallCameraToggled();
 }
 
+/// The app moved to the foreground or the background (the call screen
+/// reports it). In the background the camera is treated as off for billing.
+final class CallAppLifecycleChanged extends CallBlocEvent {
+  const CallAppLifecycleChanged({required this.foreground});
+
+  final bool foreground;
+
+  @override
+  List<Object?> get props => [foreground];
+}
+
 /// Periodic re-fetch while waiting on the other side (realtime is a hint).
 final class CallRefreshTicked extends CallBlocEvent {
   const CallRefreshTicked();

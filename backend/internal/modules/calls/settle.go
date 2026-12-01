@@ -76,7 +76,7 @@ func (s *Service) settleTx(tx Tx, c Call, to Phase, reason string, now time.Time
 	r := s.deps.Rules
 	var billable int64
 	if to == Ended {
-		events, err := tx.MediaEvents(c.ID)
+		events, err := timelineEvents(tx, c.ID, now)
 		if err != nil {
 			return c, err
 		}
@@ -184,6 +184,20 @@ func (s *Service) compensate(tx Tx, c Call, now time.Time) (int64, error) {
 	return beans, nil
 }
 
+// timelineEvents is the call's stored media events plus a presence-lost
+// event for each participant whose app has stopped checking in.
+func timelineEvents(tx Tx, callID string, now time.Time) ([]MediaEvent, error) {
+	events, err := tx.MediaEvents(callID)
+	if err != nil {
+		return nil, err
+	}
+	ps, err := tx.Presence(callID)
+	if err != nil {
+		return nil, err
+	}
+	return append(events, StalePresence(ps, now)...), nil
+}
+
 // evaluate recomputes a live call from its provider timeline: connecting →
 // active (billing starts; moderation window opens), active ↔ paused,
 // reservation extension, the low-balance warning, the free-call cap and the
@@ -204,7 +218,7 @@ func (s *Service) evaluate(ctx context.Context, id string, now time.Time) error 
 		if Terminal(c.Phase) {
 			return nil
 		}
-		events, err := tx.MediaEvents(c.ID)
+		events, err := timelineEvents(tx, c.ID, now)
 		if err != nil {
 			return err
 		}

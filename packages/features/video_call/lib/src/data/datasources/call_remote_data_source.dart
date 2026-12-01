@@ -50,6 +50,14 @@ class CallRemoteDataSource {
     decode: objectDecoder(callCredentialsFromJson),
   );
 
+  /// POST /v1/calls/{callId}/presence (204).
+  Future<Result<void>> presence(String callId, {required bool videoOn}) =>
+      _api.post(
+        '/v1/calls/$callId/presence',
+        decode: (_) {},
+        body: {'video_on': videoOn},
+      );
+
   Future<Result<bool>> moderationFrame(
     String callId,
     String imageBase64,

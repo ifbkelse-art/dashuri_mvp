@@ -47,6 +47,10 @@ final class CallRepositoryImpl implements CallRepository {
   Future<Result<CallSession>> getCall(String callId) => _remote.get(callId);
 
   @override
+  Future<Result<void>> sendPresence(String callId, {required bool videoOn}) =>
+      _remote.presence(callId, videoOn: videoOn);
+
+  @override
   Future<Result<CallCredentials>> getCredentials(String callId) =>
       _remote.credentials(callId);
 

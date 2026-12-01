@@ -33,6 +33,7 @@ import '../domain/usecases/get_call_history.dart';
 import '../domain/usecases/get_pre_call_info.dart';
 import '../domain/usecases/gift_usecases.dart';
 import '../domain/usecases/request_call.dart';
+import '../domain/usecases/send_call_presence.dart';
 import '../domain/usecases/submit_moderation_frame.dart';
 import '../domain/usecases/watch_call.dart';
 import '../domain/usecases/watch_incoming_calls.dart';
@@ -88,6 +89,9 @@ void registerVideoCallFeature(GetIt sl) {
     ..registerFactory<RequestCall>(() => RequestCall(sl<CallRepository>()))
     ..registerFactory<AcceptCall>(() => AcceptCall(sl<CallRepository>()))
     ..registerFactory<DeclineCall>(() => DeclineCall(sl<CallRepository>()))
+    ..registerFactory<SendCallPresence>(
+      () => SendCallPresence(sl<CallRepository>()),
+    )
     ..registerFactory<EndCall>(() => EndCall(sl<CallRepository>()))
     ..registerFactory<GetCall>(() => GetCall(sl<CallRepository>()))
     ..registerFactory<GetCallCredentials>(
@@ -149,6 +153,9 @@ CallBloc createCallBloc(GetIt sl, CallMediaKit kit) => CallBloc(
   watchCall: sl<WatchCall>(),
   getCall: sl<GetCall>(),
   engine: kit.engine,
+  sendPresence: sl.isRegistered<SendCallPresence>()
+      ? sl<SendCallPresence>()
+      : null,
   moderation: ModerationFrameScheduler(
     capture: CaptureModerationFrame(kit.frames),
     submit: sl<SubmitModerationFrame>(),

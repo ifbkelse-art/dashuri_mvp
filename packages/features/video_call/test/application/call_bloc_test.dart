@@ -28,6 +28,8 @@ class _Capture extends Mock implements CaptureModerationFrame {}
 
 class _Submit extends Mock implements SubmitModerationFrame {}
 
+class _Presence extends Mock implements SendCallPresence {}
+
 const _ringing = CallSession(
   callId: 'c1',
   role: CallRole.caller,
@@ -84,6 +86,7 @@ void main() {
     ));
     registerFallbackValue(_creds);
     registerFallbackValue(const NoInput());
+    registerFallbackValue((callId: '', videoOn: false));
   });
   setUp(() {
     request = _Request();
@@ -312,6 +315,114 @@ void main() {
       verify(() => engine.leave()).called(greaterThanOrEqualTo(1));
     },
   );
+
+  // Billing presence (QA 2 Dec 2026): with the host's Wi-Fi off the
+  // customer was charged for a frozen screen until Stream noticed. Each app
+  // now checks in every few seconds with whether its camera is on.
+  group('presence check-ins', () {
+    late _Presence presence;
+    late List<bool> sent;
+
+    CallBloc withPresence() => CallBloc(
+      requestCall: request,
+      acceptCall: accept,
+      declineCall: decline,
+      endCall: end,
+      getCredentials: creds,
+      watchCall: watch,
+      engine: engine,
+      getCall: get,
+      moderation: moderation,
+      sendPresence: presence,
+      presenceInterval: const Duration(milliseconds: 20),
+      refreshInterval: const Duration(hours: 1),
+    );
+
+    setUp(() {
+      presence = _Presence();
+      sent = [];
+      when(() => presence(any())).thenAnswer((inv) async {
+        final input =
+            inv.positionalArguments.first as ({String callId, bool videoOn});
+        sent.add(input.videoOn);
+        return const Success(null);
+      });
+      when(() => get('c1')).thenAnswer((_) async => Success(session()));
+      when(
+        () => engine.setCameraEnabled(enabled: any(named: 'enabled')),
+      ).thenAnswer((_) async {});
+      when(
+        () => end(any()),
+      ).thenAnswer((_) async => Success(session(phase: CallPhase.ended)));
+    });
+
+    Future<CallBloc> joined() async {
+      final b = withPresence()..add(const CallAttachRequested('c1'));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(b.state.mediaJoined, isTrue);
+      return b;
+    }
+
+    test(
+      'checks in at once after joining media, then every interval',
+      () async {
+        final b = await joined();
+        expect(sent, isNotEmpty);
+        expect(sent.first, isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 70));
+        expect(sent.length, greaterThanOrEqualTo(3));
+        await b.close();
+      },
+    );
+
+    test('background and camera off check in with the camera off', () async {
+      final b = await joined();
+      sent.clear();
+      b.add(const CallAppLifecycleChanged(foreground: false));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(sent.first, isFalse);
+      sent.clear();
+      b.add(const CallAppLifecycleChanged(foreground: true));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(sent.first, isTrue);
+      sent.clear();
+      b.add(const CallCameraToggled());
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(sent.first, isFalse);
+      await b.close();
+    });
+
+    test('stops when the server says the call is over', () async {
+      when(() => presence(any())).thenAnswer((_) async {
+        sent.add(true);
+        return const Err(ConflictFailure(code: 'call_not_live'));
+      });
+      final b = await joined();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(sent, hasLength(1));
+      await b.close();
+    });
+
+    test('stops when the call ends', () async {
+      final b = await joined();
+      b.add(const CallEndRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      final count = sent.length;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(sent.length, count);
+      await b.close();
+    });
+
+    test('no check-ins before media is joined', () async {
+      when(
+        () => get('c1'),
+      ).thenAnswer((_) async => Success(session(phase: CallPhase.ringing)));
+      final b = withPresence()..add(const CallAttachRequested('c1'));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(sent, isEmpty);
+      await b.close();
+    });
+  });
 
   // QA 2 Dec 2026: after a Wi-Fi switch the host's end request was lost and
   // the customer stayed on a paused call. The end request is now sent first,

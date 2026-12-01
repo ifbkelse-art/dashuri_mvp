@@ -122,6 +122,30 @@ func (r CallsRepo) MediaEvents(ctx context.Context, callID string) ([]calls.Medi
 	return callsMediaEvents(ctx, r.Pool, callID)
 }
 
+// TouchPresence upserts the participant's check-in and returns the previous
+// one. The row is locked first, so two check-ins of one person are ordered.
+func (r CallsRepo) TouchPresence(ctx context.Context, callID, userID string, videoOn bool, at time.Time) (*calls.Presence, error) {
+	var prev *calls.Presence
+	err := pgx.BeginTxFunc(ctx, r.Pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		var p calls.Presence
+		err := tx.QueryRow(ctx, `select user_id::text, last_seen_at, video_on from calls.participant_presence
+			where call_id = $1 and user_id = $2 for update`, callID, userID).Scan(&p.UserID, &p.LastSeenAt, &p.VideoOn)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+		case err != nil:
+			return err
+		default:
+			prev = &p
+		}
+		_, err = tx.Exec(ctx, `insert into calls.participant_presence (call_id, user_id, last_seen_at, video_on)
+			values ($1, $2, $3, $4)
+			on conflict (call_id, user_id) do update set last_seen_at = excluded.last_seen_at, video_on = excluded.video_on`,
+			callID, userID, at, videoOn)
+		return err
+	})
+	return prev, err
+}
+
 func (r CallsRepo) InsertMediaEvent(ctx context.Context, callID string, e calls.ProviderEvent) (bool, error) {
 	var user *string
 	if e.UserID != "" {
@@ -275,6 +299,24 @@ func (t callsTx) UpdatePhase(id string, from, to calls.Phase, u calls.PhaseUpdat
 
 func (t callsTx) MediaEvents(callID string) ([]calls.MediaEvent, error) {
 	return callsMediaEvents(t.ctx, t.tx, callID)
+}
+
+func (t callsTx) Presence(callID string) ([]calls.Presence, error) {
+	rows, err := t.tx.Query(t.ctx, `select user_id::text, last_seen_at, video_on
+		from calls.participant_presence where call_id = $1`, callID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []calls.Presence
+	for rows.Next() {
+		var p calls.Presence
+		if err := rows.Scan(&p.UserID, &p.LastSeenAt, &p.VideoOn); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 func (t callsTx) PostEntry(e ledger.Entry) (string, bool, error) {

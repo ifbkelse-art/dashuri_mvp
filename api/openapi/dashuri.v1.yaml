@@ -1356,6 +1356,47 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  "/v1/calls/{callId}/presence":
+    post:
+      operationId: callPresence
+      tags:
+        - calls
+      summary: "App check-in during a call, every 5 s (billing presence)."
+      description: >-
+        Each participant's app checks in while it is in the call. Billing
+        counts a participant only while their check-ins are recent (15 s) and,
+        for the host, while video_on is true (app in the foreground and the
+        camera on). Apps that never check in keep the provider-only rule.
+      parameters:
+        - name: callId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [video_on]
+              properties:
+                video_on:
+                  type: boolean
+      responses:
+        "204":
+          description: Recorded
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          description: "Business rule. `rule`: call_not_live (the app stops checking in)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   "/v1/webhooks/video/{provider}":
     post:
       operationId: videoProviderWebhook

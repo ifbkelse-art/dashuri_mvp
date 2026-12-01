@@ -67,9 +67,29 @@ class _CallPageState extends State<CallPage> {
   bool _giftsStarted = false;
   bool _wasReconnecting = false;
 
+  /// Tells the call whether the app is in the foreground: in the background
+  /// the camera counts as off for billing (presence check-ins).
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onStateChange: (s) {
+      if (!mounted) return;
+      final foreground = switch (s) {
+        AppLifecycleState.resumed => true,
+        AppLifecycleState.paused || AppLifecycleState.hidden => false,
+        // Notification shade, system dialogs: still on screen.
+        AppLifecycleState.inactive || AppLifecycleState.detached => null,
+      };
+      if (foreground != null) {
+        context.read<CallBloc>().add(
+          CallAppLifecycleChanged(foreground: foreground),
+        );
+      }
+    },
+  );
+
   @override
   void initState() {
     super.initState();
+    _lifecycle; // start listening
     if (widget.manageSystemUi) {
       unawaited(
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
@@ -85,6 +105,7 @@ class _CallPageState extends State<CallPage> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     unawaited(_chat?.close());
     if (widget.manageSystemUi) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));

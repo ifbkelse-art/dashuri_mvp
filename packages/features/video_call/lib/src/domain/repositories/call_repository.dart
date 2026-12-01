@@ -37,6 +37,11 @@ abstract interface class CallRepository {
 
   /// POST /v1/calls/{id}/moderation-frames (S7). Success carries the
   /// server's `accepted` flag (false when moderation is switched off).
+  /// POST /v1/calls/{callId}/presence: this app is still in the call;
+  /// [videoOn] = app in the foreground and camera on. Billing counts a
+  /// participant only while these check-ins are recent.
+  Future<Result<void>> sendPresence(String callId, {required bool videoOn});
+
   Future<Result<bool>> submitModerationFrame({
     required String callId,
     required String imageBase64,

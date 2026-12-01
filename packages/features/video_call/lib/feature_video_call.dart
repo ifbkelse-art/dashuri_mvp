@@ -34,6 +34,7 @@ export 'src/domain/usecases/get_call_history.dart';
 export 'src/domain/usecases/get_pre_call_info.dart';
 export 'src/domain/usecases/gift_usecases.dart';
 export 'src/domain/usecases/request_call.dart';
+export 'src/domain/usecases/send_call_presence.dart';
 export 'src/domain/usecases/submit_moderation_frame.dart';
 export 'src/domain/usecases/watch_call.dart';
 export 'src/domain/usecases/watch_incoming_calls.dart';
