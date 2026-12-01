@@ -36,3 +36,7 @@ Passed on the application and database. The two Google Cloud findings were fixed
 - The API is public (`allUsers` can invoke); every route checks its own token or signature.
 - Production receives Play notifications for dev-app purchases through the shared Pub/Sub topic. It ignores purchases it does not know.
 - Stream track events are not delivered; billing uses join time, as in development.
+
+## Build access after removing Editor (2 Dec 2026)
+
+With `Editor` gone, Cloud Build (which runs as the default Compute account) could not read its source. The founder granted that account `roles/cloudbuild.builds.builder` (project) and `roles/storage.objectViewer` on `gs://dashuri-prod_cloudbuild` only. The running API still uses `dashuri-api-runtime`, which has no build or storage rights.

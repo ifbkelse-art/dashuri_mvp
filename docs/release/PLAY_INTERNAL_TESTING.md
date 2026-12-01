@@ -47,7 +47,7 @@ Checked inside the bundle: production backend, Supabase and Firebase values pres
 
 ## Needs your approval before the test
 
-1. **Deploy the two backend bug fixes** (commit `a6882cd`) to production. Without them: blocked words show the phone-number notice, and a suspended account is not sent to the appeal screen, which would fail the suspension and appeal test.
+1. ~~Deploy the two backend bug fixes~~ **Done 2 Dec 2026**: revision `dashuri-api-00004-8z2` (image `prod-3dd229b`). Verified on production: a blocked word returns `community_guidelines`, a phone number still returns `contact_details`, and a suspended account's `/v1/me` reports `suspended`.
 2. **Erase the earlier API test data** from production (`cleanup.sql` and `cleanup_auth.py` prepared; see the QA report). Do this before real accounts are created.
 
 ## What the QA covers, and what to expect
