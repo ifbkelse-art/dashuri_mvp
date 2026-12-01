@@ -4,7 +4,7 @@ Reviewed 2 Dec 2026 against the live `dashuri-prod` deployment (revision `dashur
 
 ## Result
 
-Passed on the application and database. Two Google Cloud findings are open and need the founder's approval to change.
+Passed on the application and database. The two Google Cloud findings were fixed the same day with the founder's approval (see Fixed).
 
 ## Checked and passed
 
@@ -21,7 +21,12 @@ Passed on the application and database. Two Google Cloud findings are open and n
 | Firebase | Android API key restricted to the package and both SHA-1 fingerprints; phone sign-in SMS region India only | Pass |
 | Budget | Account budget of 500 INR covers the project | Pass |
 
-## Open findings
+## Fixed (2 Dec 2026)
+
+- Finding 1: the service now runs as `dashuri-api-runtime` (revision `dashuri-api-00003-v2x`). It can read only the four secrets and has `firebasecloudmessaging.admin`. `Editor` was removed from the default Compute account. Verified: `/readyz` 200 and the job tick runs. Push sending with the new account was not exercised (no device token in production yet); check it in the real-call test.
+- Finding 2: the unused browser key was deleted (Google keeps deleted keys for 30 days). Only the restricted Android key remains.
+
+## Findings (as found)
 
 1. **Runtime account is over-privileged (medium).** The service runs as the default Compute account, which has the project-wide `Editor` role. A bug or leaked token in the API would reach every resource in the project. Fix: a dedicated account `dashuri-api-runtime` with only secret access on the four secrets and `firebasecloudmessaging.admin`, then drop `Editor` from the Compute account. Needs the founder's approval (IAM change).
 2. **Unrestricted Firebase browser key (low).** `Browser key (auto created by Firebase)` has no restrictions. The app does not use a web client. Fix: delete it, or restrict it to the Identity Toolkit API.
