@@ -1,6 +1,8 @@
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
+import 'package:feature_chat/feature_chat.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// One root tab of a role shell (FL06).
 final class ShellTab {
@@ -131,6 +133,7 @@ final class ComposedRoutes {
 ComposedRoutes composeRoutes(
   List<FeatureRoutes> features, {
   bool reelsTab = false,
+  UnreadChatsCubit Function()? unreadChats,
 }) {
   final customer = customerTabsFor(reels: reelsTab);
   final host = hostTabsFor(reels: reelsTab);
@@ -181,8 +184,12 @@ ComposedRoutes composeRoutes(
   }
 
   final customerShell = StatefulShellRoute.indexedStack(
-    builder: (context, state, shell) =>
-        RoleShell(tabs: customer, shell: shell, location: state.uri.path),
+    builder: (context, state, shell) => RoleShell(
+      tabs: customer,
+      shell: shell,
+      location: state.uri.path,
+      unreadChats: unreadChats,
+    ),
     branches: [for (final t in customer) branch(t)],
   );
   final hostShell = StatefulShellRoute.indexedStack(
@@ -219,11 +226,16 @@ ComposedRoutes composeRoutes(
 
 /// The role shell around a [StatefulNavigationShell]: bottom bar on phones,
 /// navigation rail on tablets ([AdaptiveShell]).
-class RoleShell extends StatelessWidget {
+///
+/// With [unreadChats], the Chats tab shows the number of unread messages. The
+/// count refreshes when the app resumes and when the tab changes, as well as
+/// on realtime hints and a slow poll inside the cubit.
+class RoleShell extends StatefulWidget {
   const RoleShell({
     required this.tabs,
     required this.shell,
     this.location,
+    this.unreadChats,
     super.key,
   });
 
@@ -234,24 +246,76 @@ class RoleShell extends StatelessWidget {
   /// itself, not to pages opened from it (a creator profile is a normal page).
   final String? location;
 
+  /// Builds the unread-chats counter for the Chats tab; null = no badge.
+  final UnreadChatsCubit Function()? unreadChats;
+
   @override
-  Widget build(BuildContext context) => AdaptiveShell(
-    destinations: [
-      for (final t in tabs)
-        ShellDestination(
-          icon: t.icon,
-          selectedIcon: t.selectedIcon,
-          label: t.label,
-        ),
-    ],
-    selectedIndex: shell.currentIndex,
-    onSelected: (i) =>
-        shell.goBranch(i, initialLocation: i == shell.currentIndex),
-    // Reels is full-screen video: the bar goes transparent over it, but only
-    // on the feed itself.
-    overlayBar: _isReelsFeed(tabs[shell.currentIndex].path, location),
-    body: shell,
-  );
+  State<RoleShell> createState() => _RoleShellState();
+}
+
+class _RoleShellState extends State<RoleShell> with WidgetsBindingObserver {
+  UnreadChatsCubit? _unread;
+
+  bool get _hasChatsTab =>
+      widget.tabs.any((t) => t.path == RoutePaths.conversations);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.unreadChats != null && _hasChatsTab) {
+      _unread = widget.unreadChats!()..start();
+      WidgetsBinding.instance.addObserver(this);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _unread?.refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _unread?.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = _unread;
+    Widget shellFor(int chatsBadge) => AdaptiveShell(
+      destinations: [
+        for (final t in widget.tabs)
+          ShellDestination(
+            icon: t.icon,
+            selectedIcon: t.selectedIcon,
+            label: t.label,
+            badgeCount: t.path == RoutePaths.conversations ? chatsBadge : 0,
+          ),
+      ],
+      selectedIndex: widget.shell.currentIndex,
+      onSelected: (i) {
+        // Opening or leaving a tab re-reads the unread count.
+        unread?.refresh();
+        widget.shell.goBranch(
+          i,
+          initialLocation: i == widget.shell.currentIndex,
+        );
+      },
+      // Reels is full-screen video: the bar goes transparent over it, but only
+      // on the feed itself.
+      overlayBar: _isReelsFeed(
+        widget.tabs[widget.shell.currentIndex].path,
+        widget.location,
+      ),
+      body: widget.shell,
+    );
+    if (unread == null) return shellFor(0);
+    return BlocBuilder<UnreadChatsCubit, int>(
+      bloc: unread,
+      builder: (context, count) => shellFor(count),
+    );
+  }
 }
 
 bool _isReelsFeed(String tabPath, String? location) =>

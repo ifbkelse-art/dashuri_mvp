@@ -4,6 +4,7 @@ import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:feature_auth/feature_auth.dart';
+import 'package:feature_chat/feature_chat.dart';
 import 'package:feature_host/feature_host.dart';
 import 'package:feature_notifications/feature_notifications.dart';
 import 'package:feature_purchases/feature_purchases.dart';
@@ -34,6 +35,10 @@ class _DashuriAppState extends State<DashuriApp> {
     experience: _experience,
     backendConfigured: backendConfigured,
     reelsEnabled: reelsEnabled,
+    // The unread count on the Chats tab (one counter per signed-in shell).
+    unreadChats: sl.isRegistered<UnreadChatsCubit>()
+        ? () => sl<UnreadChatsCubit>()
+        : null,
   );
 
   /// Re-reads the account when the app returns to the foreground, so changes

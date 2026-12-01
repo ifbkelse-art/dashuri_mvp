@@ -54,6 +54,7 @@ GoRouter buildRouter({
   List<FeatureRoutes>? features,
   bool backendConfigured = true,
   bool reelsEnabled = false,
+  UnreadChatsCubit Function()? unreadChats,
   String initialLocation = RoutePaths.splash,
 }) {
   final composed = composeRoutes(
@@ -63,6 +64,7 @@ GoRouter buildRouter({
           reelsEnabled: reelsEnabled,
         ),
     reelsTab: reelsEnabled,
+    unreadChats: unreadChats,
   );
   final guard = SessionRouteGuard(
     session,

@@ -3,6 +3,7 @@ import 'package:dashuri_network/dashuri_network.dart';
 import 'package:get_it/get_it.dart';
 
 import '../application/conversations_cubit.dart';
+import '../application/unread_chats_cubit.dart';
 import '../data/datasources/chat_remote_data_source.dart';
 import '../data/repositories/chat_repository_impl.dart';
 import '../domain/repositories/chat_repository.dart';
@@ -57,6 +58,9 @@ void registerChatFeature(GetIt sl) {
     )
     ..registerFactory<UpdateMessagingPrivacy>(
       () => UpdateMessagingPrivacy(sl<ChatRepository>()),
+    )
+    ..registerFactory<UnreadChatsCubit>(
+      () => UnreadChatsCubit(sl<ListConversations>(), sl<WatchChatHints>()),
     )
     ..registerFactory<ConversationsCubit>(
       () => ConversationsCubit(

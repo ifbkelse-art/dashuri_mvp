@@ -7,6 +7,7 @@ library;
 export 'src/application/conversation_cubit.dart';
 export 'src/application/conversations_cubit.dart';
 export 'src/application/in_call_chat_controller.dart';
+export 'src/application/unread_chats_cubit.dart';
 export 'src/di/chat_module.dart';
 export 'src/domain/entities/chat_message.dart';
 export 'src/domain/entities/conversation.dart';
