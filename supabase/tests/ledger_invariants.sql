@@ -234,3 +234,20 @@ reset role;
 select case when pg_get_constraintdef((select oid from pg_constraint where conname = 'payout_attempts_provider_check')) like '%manual%'
             then 'PASS payout attempts accept the manual provider'
             else 'FAIL payout attempts provider check: ' || coalesce(pg_get_constraintdef((select oid from pg_constraint where conname = 'payout_attempts_provider_check')), 'missing') end;
+-- Security hardening (2026-12-01): every function in our schemas pins
+-- search_path, and the SMS allowance table is reachable only through its
+-- SECURITY DEFINER function, as api_service too.
+select case when count(*) = 0
+            then 'PASS every app-schema function pins search_path'
+            else 'FAIL functions without search_path: ' || string_agg(n.nspname || '.' || p.proname, ', ') end
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname in ('identity','hosting','calls','chat','commerce','ledger','finance','safety',
+                     'moderation','payouts','notify','platform','audit','gifts','reels','discovery')
+   and p.prokind = 'f'
+   and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%');
+set role api_service;
+select pg_temp.expect_error($q$ select * from identity.sms_daily_allowance $q$, 'api_service cannot read sms allowance directly');
+select case when identity.take_sms_allowance(repeat('c', 64), date '2026-12-01', 3) = 2
+            then 'PASS api_service takes sms allowance through the function'
+            else 'FAIL api_service sms allowance through the function' end;
+reset role;
