@@ -28,7 +28,7 @@ To make room on Supabase's free plan, the unrelated project `youarenotalone-stag
 - [x] Supabase project `dashuri-prod` created.
 - [x] Database: 26 migrations, `api_service` login, `database-url` secret (1 Dec 2026; security advisor clean).
 - [x] Supabase Auth: sign-ups off, email off, phone on (placeholder Twilio), anonymous off; secret key `dashuri_api` stored as `supabase-secret-key`. Verified 1 Dec: admin create + password sign-in OK, public signup 422.
-- [ ] Firebase on `dashuri-prod` (founder, in the console), see below.
+- [x] Firebase on `dashuri-prod` (1 Dec): Identity Platform, Phone on, SMS region India only; Android app `1:72063431127:android:80522e4e7eb7837f6d5b92` with upload + Play signing fingerprints (SHA-1/256); Android API key restricted to the package + both SHA-1s (#18 for prod).
 - [ ] Stream production app (founder), see below.
 - [ ] Secrets (founder, with `scripts/prod-secret.sh`), see below.
 - [ ] Claude: build, deploy at 0%, smoke test, open traffic, then the scheduler tick job, FCM and the Play RTDN subscription.
