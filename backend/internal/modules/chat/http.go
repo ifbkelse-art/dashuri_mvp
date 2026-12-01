@@ -32,15 +32,23 @@ type rejectedProblem struct {
 
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	if e := apperr.As(err); e != nil && e.Kind == apperr.KindBusinessRule && e.Code == "message_rejected" {
+		// The reason is the one the check set: contact_details for phone
+		// numbers, UPI IDs, emails and links, community_guidelines for the
+		// prohibited-term check. (QA 2 Dec 2026: every rejection used to
+		// report contact_details, so the app showed the wrong notice.)
+		reason := textfilter.ReasonContactDetails
+		if r := e.Fields["body"]; r != "" {
+			reason = r
+		}
 		p := rejectedProblem{
 			Problem: httpx.Problem{
 				Type:   "https://docs.dashuri.invalid/problems/message_rejected",
 				Title:  http.StatusText(http.StatusConflict),
 				Status: http.StatusConflict, Code: "business_rule", Rule: e.Code, Detail: e.Detail,
-				Errors:    []httpx.FieldError{{Field: "body", Reason: textfilter.ReasonContactDetails}},
+				Errors:    []httpx.FieldError{{Field: "body", Reason: reason}},
 				RequestID: httpx.RequestID(r.Context()),
 			},
-			Reason: textfilter.ReasonContactDetails,
+			Reason: reason,
 		}
 		w.Header().Set("Content-Type", "application/problem+json")
 		w.WriteHeader(http.StatusConflict)

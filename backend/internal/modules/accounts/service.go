@@ -74,11 +74,18 @@ func statusFrom(a AccountRow) AccountStatus {
 		ProfileComplete: a.DisplayName != nil && *a.DisplayName != "" && a.Gender != nil,
 		RulesAccepted:   a.RulesVersion != nil && *a.RulesVersion == CurrentRulesVersion,
 	}
-	if a.Status == "restricted" {
+	switch a.Status {
+	case "restricted":
 		r := "restricted"
 		if a.DateOfBirth != nil && !a.AgeEligible {
 			r = "under_18"
 		}
+		st.Restriction = &r
+	case "suspended", "banned":
+		// The app sends these accounts to the account-status screen and the
+		// appeal form (isLockedOut). Before 2 Dec 2026 they reported no
+		// restriction, so a suspended user was left in a broken app.
+		r := a.Status
 		st.Restriction = &r
 	}
 	return st

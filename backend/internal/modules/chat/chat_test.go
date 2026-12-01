@@ -75,3 +75,23 @@ func TestMessageRejectedProblemHasReason(t *testing.T) {
 		t.Fatalf("%d %v", rr.Code, body)
 	}
 }
+
+// Regression (QA 2 Dec 2026): a message refused by the prohibited-term check
+// must report community_guidelines, not contact_details.
+func TestGuidelinesRejectionReportsItsOwnReason(t *testing.T) {
+	rr := httptest.NewRecorder()
+	writeError(rr, httptest.NewRequest(http.MethodPost, "/", nil), errGuidelines())
+	var body struct {
+		Reason string `json:"reason"`
+		Rule   string `json:"rule"`
+		Errors []struct {
+			Field  string `json:"field"`
+			Reason string `json:"reason"`
+		} `json:"errors"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &body)
+	if rr.Code != 409 || body.Rule != "message_rejected" || body.Reason != ReasonGuidelines ||
+		len(body.Errors) != 1 || body.Errors[0].Field != "body" || body.Errors[0].Reason != ReasonGuidelines {
+		t.Fatalf("%d %+v", rr.Code, body)
+	}
+}
