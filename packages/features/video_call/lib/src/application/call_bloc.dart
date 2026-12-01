@@ -84,6 +84,10 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     Duration(seconds: 2),
     Duration(seconds: 4),
     Duration(seconds: 8),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
   ];
 
   /// One key for the "call this host" intent and one for "end this call".
@@ -191,46 +195,44 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     // the end request after a Wi-Fi switch (QA 2 Dec 2026): the other person
     // then waited on a paused call until the 90 s timeout.
     final leaving = _leaveQuietly();
-    final result = await _endWithRetry(callId, e.reason);
+    final key = _endKey;
+    final result = await _endCall((
+      callId: callId,
+      reason: e.reason,
+      idempotencyKey: key,
+    ));
     await leaving;
-    emit(switch (result) {
-      Success(:final value) => state.copyWith(
-        status: CallUiStatus.ended,
-        session: value,
-      ),
-      // Still failing after the retries: the server ends the call on its own
-      // (disconnect timeout), so show the end and stop here.
-      Err(:final failure) => state.copyWith(
-        status: CallUiStatus.ended,
-        failure: failure,
-      ),
-    });
+    switch (result) {
+      case Success(:final value):
+        emit(state.copyWith(status: CallUiStatus.ended, session: value));
+      case Err(:final failure) when _retryable(failure):
+        // Offline (e.g. Wi-Fi off): the call is over for this person now.
+        // Keep sending the end in the background, so it reaches the server
+        // as soon as the network is back and the other side stops waiting.
+        emit(state.copyWith(status: CallUiStatus.ended));
+        unawaited(_retryEndInBackground(callId, e.reason, key));
+      case Err(:final failure):
+        emit(state.copyWith(status: CallUiStatus.ended, failure: failure));
+    }
   }
 
-  /// POST /end, retried on transport and server errors with the same
-  /// idempotency key. A refusal the server meant (4xx) is not retried.
-  Future<Result<CallSession>> _endWithRetry(
+  /// Retries POST /end with the same idempotency key (never ends twice). It
+  /// outlives the call screen on purpose and touches no state.
+  Future<void> _retryEndInBackground(
     String callId,
     String reason,
+    IdempotencyKey key,
   ) async {
-    var result = await _endCall((
-      callId: callId,
-      reason: reason,
-      idempotencyKey: _endKey,
-    ));
     for (final delay in _endRetryDelays) {
-      if (result case Err(:final failure) when _retryable(failure)) {
-        await Future<void>.delayed(delay);
-        result = await _endCall((
-          callId: callId,
-          reason: reason,
-          idempotencyKey: _endKey,
-        ));
-      } else {
-        break;
-      }
+      await Future<void>.delayed(delay);
+      final result = await _endCall((
+        callId: callId,
+        reason: reason,
+        idempotencyKey: key,
+      ));
+      if (result case Err(:final failure) when _retryable(failure)) continue;
+      return;
     }
-    return result;
   }
 
   static bool _retryable(Failure f) =>

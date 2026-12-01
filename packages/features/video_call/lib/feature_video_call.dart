@@ -3,6 +3,7 @@ library;
 
 export 'src/application/call_bloc.dart';
 export 'src/application/call_history_cubit.dart';
+export 'src/application/call_screen_registry.dart';
 export 'src/application/call_summary_cubit.dart';
 export 'src/application/gift_celebration_cubit.dart';
 export 'src/application/gift_sheet_bloc.dart';
@@ -36,6 +37,7 @@ export 'src/domain/usecases/request_call.dart';
 export 'src/domain/usecases/submit_moderation_frame.dart';
 export 'src/domain/usecases/watch_call.dart';
 export 'src/domain/usecases/watch_incoming_calls.dart';
+export 'src/presentation/call_screen_presence.dart';
 export 'src/presentation/gifts/gift_celebration_overlay.dart';
 export 'src/presentation/gifts/gift_sheet.dart';
 export 'src/presentation/in_call_chat.dart';

@@ -4,11 +4,13 @@ import 'package:get_it/get_it.dart';
 
 import '../application/call_bloc.dart';
 import '../application/call_history_cubit.dart';
+import '../application/call_screen_registry.dart';
 import '../application/call_summary_cubit.dart';
 import '../application/gift_celebration_cubit.dart';
 import '../application/gift_sheet_bloc.dart';
 import '../application/pre_call_cubit.dart';
 import '../di/video_call_module.dart';
+import '../presentation/call_screen_presence.dart';
 import '../presentation/in_call_chat.dart';
 import '../presentation/pages/call_history_page.dart';
 import '../presentation/pages/call_page.dart';
@@ -71,7 +73,7 @@ final class VideoCallRoutes implements FeatureRoutes {
           giftsEnabled: gifts,
           incoming: incoming,
         );
-        return MultiBlocProvider(
+        final screen = MultiBlocProvider(
           providers: [
             BlocProvider(
               create: (_) =>
@@ -85,6 +87,13 @@ final class VideoCallRoutes implements FeatureRoutes {
           ],
           child: page,
         );
+        return _sl.isRegistered<CallScreenRegistry>()
+            ? CallScreenPresence(
+                callId: callId,
+                registry: _sl<CallScreenRegistry>(),
+                child: screen,
+              )
+            : screen;
       },
     ),
   ];

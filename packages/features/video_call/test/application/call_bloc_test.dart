@@ -376,7 +376,7 @@ void main() {
     );
 
     blocTest<CallBloc, CallState>(
-      'gives up after the retries and still shows the end',
+      'offline: shows the end at once and keeps retrying in the background',
       setUp: () => when(
         () => end(any()),
       ).thenAnswer((_) async => const Err(NetworkFailure())),
@@ -386,9 +386,10 @@ void main() {
       // Retries yield to the event loop between attempts.
       wait: const Duration(milliseconds: 50),
       verify: (b) {
+        // The person sees the call ended right away, not an error.
         expect(b.state.status, CallUiStatus.ended);
-        expect(b.state.failure, const NetworkFailure());
-        verify(() => end(any())).called(4); // first try + 3 retries
+        expect(b.state.failure, isNull);
+        verify(() => end(any())).called(4); // first try + 3 background retries
       },
     );
 

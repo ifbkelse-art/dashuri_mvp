@@ -11,7 +11,7 @@ import '../helpers.dart';
 // timeout. The app now returns to a live call at sign-in and on resume.
 void main() {
   late String? liveCall;
-  late String location;
+  late bool screenOpen;
   late List<String> opened;
   late int lookups;
 
@@ -21,7 +21,7 @@ void main() {
       return liveCall;
     },
     open: opened.add,
-    currentLocation: () => location,
+    isCallScreenOpen: () => screenOpen,
   );
 
   final signedIn = SessionSignedIn(
@@ -31,7 +31,7 @@ void main() {
 
   setUp(() {
     liveCall = null;
-    location = '/host';
+    screenOpen = false;
     opened = [];
     lookups = 0;
   });
@@ -65,10 +65,33 @@ void main() {
     expect(opened, isEmpty);
   });
 
-  test('does not open the call screen twice', () async {
+  // Build 9 regression: the router did not report pushed pages, so every
+  // resume stacked another call screen on the same call (frozen video,
+  // mute not working, the same user joined four times).
+  test('never opens a call screen while one is open', () async {
     liveCall = 'c1';
-    location = '/calls/c1';
+    screenOpen = true;
     final b = make()..onSession(signedIn);
+    await Future<void>.delayed(Duration.zero);
+    expect(lookups, 0, reason: 'does not even look');
+    for (var i = 0; i < 4; i++) {
+      b.onResume();
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(opened, isEmpty);
+    await b.dispose();
+  });
+
+  test('a screen that opens during the lookup wins', () async {
+    liveCall = 'c1';
+    final b = ActiveCallResumeBinding(
+      findLiveCall: () async {
+        screenOpen = true; // e.g. the incoming-call screen opened meanwhile
+        return liveCall;
+      },
+      open: opened.add,
+      isCallScreenOpen: () => screenOpen,
+    )..onSession(signedIn);
     await Future<void>.delayed(Duration.zero);
     expect(opened, isEmpty);
     await b.dispose();
@@ -99,7 +122,7 @@ void main() {
         return 'c3';
       },
       open: opened.add,
-      currentLocation: () => location,
+      isCallScreenOpen: () => screenOpen,
     )..onSession(signedIn);
     await Future<void>.delayed(Duration.zero);
     expect(opened, isEmpty);

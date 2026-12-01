@@ -12,21 +12,25 @@ import 'package:feature_auth/feature_auth.dart';
 /// - once each time a user signs in (including a restored session at start);
 /// - every time the app returns to the foreground while signed in.
 ///
-/// When one exists and the call screen is not already showing, [open] is
-/// called with its id; the call screen then rejoins media or lets the user
-/// end it. Errors are swallowed: the next start or resume retries.
+/// When one exists and no call screen is open, [open] is called with its id;
+/// the call screen then rejoins media or lets the user end it. Errors are
+/// swallowed: the next start or resume retries.
+///
+/// [isCallScreenOpen] must come from the call screens themselves
+/// (CallScreenRegistry), not from the router: go_router's location leaves
+/// out pushed pages, and build 9 stacked a new call screen on every resume.
 final class ActiveCallResumeBinding {
   ActiveCallResumeBinding({
     required Future<String?> Function() findLiveCall,
     required void Function(String callId) open,
-    required String Function() currentLocation,
+    required bool Function() isCallScreenOpen,
   }) : _findLiveCall = findLiveCall,
        _open = open,
-       _currentLocation = currentLocation;
+       _isCallScreenOpen = isCallScreenOpen;
 
   final Future<String?> Function() _findLiveCall;
   final void Function(String callId) _open;
-  final String Function() _currentLocation;
+  final bool Function() _isCallScreenOpen;
   StreamSubscription<SessionState>? _subscription;
   String? _userId;
   bool _checking = false;
@@ -59,12 +63,13 @@ final class ActiveCallResumeBinding {
 
   /// Public for tests.
   Future<void> check() async {
-    if (_checking) return;
+    if (_checking || _isCallScreenOpen()) return;
     _checking = true;
     try {
       final callId = await _findLiveCall();
       if (callId == null || _userId == null) return;
-      if (_currentLocation().startsWith('/calls/$callId')) return;
+      // Checked again: a call screen may have opened during the lookup.
+      if (_isCallScreenOpen()) return;
       _open(callId);
     } on Object {
       // Next start or resume retries.

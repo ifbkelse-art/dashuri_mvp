@@ -87,8 +87,9 @@ class _DashuriAppState extends State<DashuriApp> {
               RoutePaths.withParams(RoutePaths.call, {'callId': callId}),
             ),
           ),
-          currentLocation: () =>
-              _router.routerDelegate.currentConfiguration.uri.path,
+          isCallScreenOpen: () =>
+              sl.isRegistered<CallScreenRegistry>() &&
+              sl<CallScreenRegistry>().anyOpen,
         )
       : null;
 

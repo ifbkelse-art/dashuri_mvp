@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 
 import '../application/call_bloc.dart';
 import '../application/call_history_cubit.dart';
+import '../application/call_screen_registry.dart';
 import '../application/call_summary_cubit.dart';
 import '../application/gift_celebration_cubit.dart';
 import '../application/gift_sheet_bloc.dart';
@@ -108,6 +109,7 @@ void registerVideoCallFeature(GetIt sl) {
     ..registerFactory<WatchIncomingCalls>(
       () => WatchIncomingCalls(sl<CallRepository>(), sl<SessionGateway>()),
     )
+    ..registerLazySingleton<CallScreenRegistry>(CallScreenRegistry.new)
     ..registerFactory<CallBloc>(() => createCallBloc(sl, sl<CallMediaKit>()))
     ..registerFactory<PreCallCubit>(
       () => PreCallCubit(
