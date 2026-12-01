@@ -43,7 +43,14 @@ revoke all on all tables in schema identity, economy, ledger, commerce, hosting,
 -- 4. Realtime Authorization: a signed-in user may RECEIVE broadcasts only on
 --    `user:<own id>` and `call:<id>` for calls they are in. No client may send;
 --    the Go API publishes with a server key.
-alter table realtime.messages enable row level security;
+-- New Supabase projects create realtime.messages owned by
+-- supabase_realtime_admin with RLS already on; postgres may not ALTER it.
+do $$
+begin
+  if not (select relrowsecurity from pg_class where oid = 'realtime.messages'::regclass) then
+    alter table realtime.messages enable row level security;
+  end if;
+end $$;
 create policy dashuri_receive_own_channels on realtime.messages
   for select to authenticated
   using (

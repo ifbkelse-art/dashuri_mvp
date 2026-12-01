@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # One-time setup of the PRODUCTION Supabase database (dashuri-prod).
 #
-# 1. Asks (hidden) for the postgres "Session pooler" connection string from
-#    Supabase → project dashuri-prod → Connect → Session pooler (with the
-#    database password filled in).
+# 1. Asks (hidden) for the dashuri-prod database password and connects
+#    through the Session pooler (a full postgresql:// line also works).
 # 2. Applies every migration in supabase/migrations in order, once, recording
 #    each in supabase_migrations.schema_migrations.
 # 3. Gives the least-privilege role api_service a random password and LOGIN.
@@ -18,14 +17,49 @@ PROJECT="${PROJECT:-dashuri-prod}"
 EXPECTED_REF="${EXPECTED_REF:-qrexseposyzqzjpyxslv}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-read -r -s -p "Paste the Session pooler connection string for dashuri-prod (hidden): " CONN
-echo
+export PGCONNECT_TIMEOUT=15 PGCLIENTENCODING=UTF8
+# Just the database password (Supabase -> dashuri-prod -> Database ->
+# Settings -> Reset database password). The script builds the Session
+# pooler address itself. A whole postgresql:// line also works.
+CONN=""
+for attempt in 1 2 3; do
+  echo "Type or paste the dashuri-prod DATABASE PASSWORD, then press Enter."
+  echo "(Nothing is shown while you type.)"
+  read -r -s IN || true
+  echo
+  IN="$(printf '%s' "$IN" | tr -d '\r\n' | sed -e 's/\x1b\[20[01]~//g')"
+  if [ -z "$IN" ]; then
+    echo "Got nothing. Click in this window, paste with Cmd+V, then Enter." >&2
+    continue
+  fi
+  case "$IN" in
+    postgres*://*) CANDIDATES=("$IN") ;;
+    *)
+      ENC="$(IN="$IN" python3 -c 'import os,urllib.parse as u; print(u.quote(os.environ["IN"], safe=""))')"
+      CANDIDATES=()
+      for h in aws-1-ap-south-1 aws-0-ap-south-1; do
+        CANDIDATES+=("postgresql://postgres.${EXPECTED_REF}:${ENC}@${h}.pooler.supabase.com:5432/postgres?sslmode=require")
+      done
+      ;;
+  esac
+  for c in "${CANDIDATES[@]}"; do
+    if psql "$c" -q -v ON_ERROR_STOP=1 -c "select 1" >/dev/null 2>&1; then
+      CONN="$c"
+      break
+    fi
+  done
+  [ -n "$CONN" ] && break
+  echo "Could not sign in with that password. Check it (or reset it again in Supabase) and retry." >&2
+done
+unset IN ENC CANDIDATES
+if [ -z "$CONN" ]; then
+  echo "No working password after 3 tries. Stopping." >&2
+  exit 1
+fi
 case "$CONN" in
   *"$EXPECTED_REF"*) ;;
-  *) echo "That string is not for project $EXPECTED_REF (dashuri-prod). Stopping." >&2; exit 1 ;;
+  *) echo "That connection is not for dashuri-prod ($EXPECTED_REF). Stopping." >&2; exit 1 ;;
 esac
-export PGCONNECT_TIMEOUT=15 PGCLIENTENCODING=UTF8
-psql "$CONN" -q -v ON_ERROR_STOP=1 -c "select 1" >/dev/null
 echo "Connected."
 
 psql "$CONN" -q -v ON_ERROR_STOP=1 <<'SQL'

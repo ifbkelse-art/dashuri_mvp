@@ -26,7 +26,7 @@ To make room on Supabase's free plan, the unrelated project `youarenotalone-stag
 - [x] APIs enabled: Run, Cloud Build, Artifact Registry, Secret Manager, Cloud Scheduler, FCM.
 - [x] Artifact Registry repository `dashuri` created.
 - [x] Supabase project `dashuri-prod` created.
-- [ ] Database: migrations, `api_service` login, `database-url` secret. **Founder** runs `scripts/prod-db-setup.sh`.
+- [x] Database: 26 migrations, `api_service` login, `database-url` secret (1 Dec 2026; security advisor clean).
 - [ ] Supabase Auth settings (founder, in the dashboard), see below.
 - [ ] Firebase on `dashuri-prod` (founder, in the console), see below.
 - [ ] Stream production app (founder), see below.
@@ -39,15 +39,14 @@ To make room on Supabase's free plan, the unrelated project `youarenotalone-stag
 ### 1. Database (about 5 minutes)
 
 1. In Supabase, open project **dashuri-prod**.
-2. Set a database password: **Project Settings → Database → Reset database password**. Keep it in your password manager.
-3. Copy the connection string: **Connect → Session pooler → URI**, with the password filled in.
-4. In a terminal, run:
+2. Set a database password: **Database → Settings → Reset database password**. Keep it in your password manager.
+3. In a terminal, run:
 
 ```bash
 cd ~/Development/projects/dashuri_mvp && scripts/prod-db-setup.sh
 ```
 
-Paste the URI when asked; nothing is shown as you type. The script then:
+Paste the **database password** when asked; nothing is shown as you type. The script builds the Session pooler address itself, then:
 - applies the 26 migrations;
 - gives `api_service` a random password;
 - stores the connection URL as `database-url` in `dashuri-prod`.
