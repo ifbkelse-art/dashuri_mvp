@@ -2,7 +2,7 @@
 export const company = {
   name: 'Dashuri',
   operatorName: 'BK Enterprises',
-  registeredAddress: '10, Lakshmipuram Main Road, Palani, Tamil Nadu 624601, India',
+  registeredAddress: '12G22C, Dindigul Palani Main Road, Ayakudi, Dindigul, Tamil Nadu 624613, India',
   supportPhone: '04545-295 719',
   supportEmail: 'contact.dashuri@gmail.com',
   grievanceOfficer: 'Balakumaaran Bharathiyar, Founder & Chief Executive Officer',

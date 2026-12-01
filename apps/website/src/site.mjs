@@ -23,8 +23,10 @@ export const site = {
   // or "XYZ Private Limited"). This is the Data Fiduciary under DPDP.
   // Founder, 25 Nov 2026: Dashuri is a brand of BK Enterprises.
   operatorName: 'BK Enterprises',
-  // Full postal address of the operator's principal place of business.
-  registeredAddress: '10, Lakshmipuram Main Road, Palani, Tamil Nadu 624601, India',
+  // Full postal address of the operator's principal place of business,
+  // exactly as on the GST registration (founder, 1 Dec 2026: Razorpay and
+  // Google compare it).
+  registeredAddress: '12G22C, Dindigul Palani Main Road, Ayakudi, Dindigul, Tamil Nadu 624613, India',
   // Udyam registration number of the operator (shown on the About page).
   udyam: 'UDYAM-TN-06-0112826',
   // Customer care phone number (E-Commerce Rules require one).
@@ -32,7 +34,7 @@ export const site = {
   // Name and designation of the Grievance Officer (a person, in India).
   grievanceOfficer: 'Balakumaaran Bharathiyar, Founder & Chief Executive Officer',
   // City whose courts have jurisdiction (normally where the operator is).
-  // Not given by the founder: set from the address (Palani, Dindigul district).
+  // Not given by the founder: Ayakudi is in Palani taluk, Dindigul district.
   jurisdictionCity: 'Palani, Tamil Nadu',
 
   // Google Play listing. Empty until the app is publicly listed; the
@@ -43,8 +45,8 @@ export const site = {
 
   // Policy version shown on every policy page. Bump both on any change and
   // tell users in the app (Terms §17).
-  policyVersion: '1.0',
-  effectiveDate: '25 November 2026',
+  policyVersion: '1.1',
+  effectiveDate: '1 December 2026',
 };
 
 export const required = ['operatorName', 'registeredAddress', 'supportPhone', 'grievanceOfficer', 'jurisdictionCity'];
