@@ -36,6 +36,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     GetCall? getCall,
     ModerationFrameScheduler? moderation,
     Duration refreshInterval = const Duration(seconds: 5),
+    List<Duration> endRetryDelays = defaultEndRetryDelays,
   }) : _requestCall = requestCall,
        _acceptCall = acceptCall,
        _declineCall = declineCall,
@@ -46,6 +47,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
        _getCall = getCall,
        _moderation = moderation,
        _refreshInterval = refreshInterval,
+       _endRetryDelays = endRetryDelays,
        super(const CallState()) {
     on<CallOutgoingRequested>(_onOutgoing);
     on<CallAttachRequested>(_onAttach);
@@ -69,10 +71,20 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
   final GetCall? _getCall;
   final ModerationFrameScheduler? _moderation;
   final Duration _refreshInterval;
+  final List<Duration> _endRetryDelays;
   StreamSubscription<CallEvent>? _serverSub;
   StreamSubscription<MediaEvent>? _mediaSub;
   Timer? _refreshTimer;
   bool _joining = false;
+
+  /// Waits before each retry of a failed end request (after the first try).
+  /// The request carries one idempotency key, so a retry never ends twice.
+  static const defaultEndRetryDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+  ];
 
   /// One key for the "call this host" intent and one for "end this call".
   final IdempotencyKey _requestKey = IdempotencyKey.generate();
@@ -163,8 +175,8 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     }
     final callId = state.session?.callId;
     _stopBackground();
-    await _engine.leave();
     if (callId == null) {
+      await _engine.leave();
       return emit(
         state.copyWith(
           status: CallUiStatus.ended,
@@ -175,23 +187,62 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     emit(
       state.copyWith(status: CallUiStatus.ending, requestedEndReason: e.reason),
     );
-    final result = await _endCall((
-      callId: callId,
-      reason: e.reason,
-      idempotencyKey: _endKey,
-    ));
+    // Tell the server first and leave media alongside. Leaving first lost
+    // the end request after a Wi-Fi switch (QA 2 Dec 2026): the other person
+    // then waited on a paused call until the 90 s timeout.
+    final leaving = _leaveQuietly();
+    final result = await _endWithRetry(callId, e.reason);
+    await leaving;
     emit(switch (result) {
       Success(:final value) => state.copyWith(
         status: CallUiStatus.ended,
         session: value,
       ),
-      // The server also ends calls on its own (disconnect timeout), so a
-      // failed end request is shown but not retried in a loop.
+      // Still failing after the retries: the server ends the call on its own
+      // (disconnect timeout), so show the end and stop here.
       Err(:final failure) => state.copyWith(
         status: CallUiStatus.ended,
         failure: failure,
       ),
     });
+  }
+
+  /// POST /end, retried on transport and server errors with the same
+  /// idempotency key. A refusal the server meant (4xx) is not retried.
+  Future<Result<CallSession>> _endWithRetry(
+    String callId,
+    String reason,
+  ) async {
+    var result = await _endCall((
+      callId: callId,
+      reason: reason,
+      idempotencyKey: _endKey,
+    ));
+    for (final delay in _endRetryDelays) {
+      if (result case Err(:final failure) when _retryable(failure)) {
+        await Future<void>.delayed(delay);
+        result = await _endCall((
+          callId: callId,
+          reason: reason,
+          idempotencyKey: _endKey,
+        ));
+      } else {
+        break;
+      }
+    }
+    return result;
+  }
+
+  static bool _retryable(Failure f) =>
+      f is NetworkFailure || f is ServerFailure || f is UnexpectedFailure;
+
+  /// Leaves media without letting a hung or failing leave block the end.
+  Future<void> _leaveQuietly() async {
+    try {
+      await _engine.leave().timeout(const Duration(seconds: 5));
+    } on Object {
+      // The engine is also left on close; nothing else to do here.
+    }
   }
 
   Future<void> _onServerEvent(

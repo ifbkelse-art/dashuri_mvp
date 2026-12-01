@@ -313,6 +313,109 @@ void main() {
     },
   );
 
+  // QA 2 Dec 2026: after a Wi-Fi switch the host's end request was lost and
+  // the customer stayed on a paused call. The end request is now sent first,
+  // retried with one idempotency key, and never waits on leaving media.
+  group('ending reliably', () {
+    CallBloc fast() => CallBloc(
+      requestCall: request,
+      acceptCall: accept,
+      declineCall: decline,
+      endCall: end,
+      getCredentials: creds,
+      watchCall: watch,
+      engine: engine,
+      getCall: get,
+      moderation: moderation,
+      refreshInterval: const Duration(hours: 1),
+      endRetryDelays: const [Duration.zero, Duration.zero, Duration.zero],
+    );
+
+    blocTest<CallBloc, CallState>(
+      'a network failure is retried with the same key until it succeeds',
+      setUp: () {
+        var calls = 0;
+        when(() => end(any())).thenAnswer(
+          (_) async => calls++ < 2
+              ? const Err(NetworkFailure())
+              : Success(session(phase: CallPhase.ended)),
+        );
+      },
+      build: fast,
+      seed: () => CallState(status: CallUiStatus.active, session: session()),
+      act: (b) => b.add(const CallEndRequested()),
+      // Retries yield to the event loop between attempts.
+      wait: const Duration(milliseconds: 50),
+      verify: (b) {
+        expect(b.state.status, CallUiStatus.ended);
+        expect(b.state.failure, isNull);
+        final sent = verify(() => end(captureAny())).captured
+            .cast<
+              ({String callId, String reason, IdempotencyKey idempotencyKey})
+            >();
+        // Two failures, then success: three requests, one idempotency key.
+        expect(sent, hasLength(3));
+        expect(sent.map((x) => x.idempotencyKey).toSet(), hasLength(1));
+      },
+    );
+
+    blocTest<CallBloc, CallState>(
+      'a refusal the server meant is not retried',
+      setUp: () => when(() => end(any())).thenAnswer(
+        (_) async => const Err(ConflictFailure(code: 'call_not_live')),
+      ),
+      build: fast,
+      seed: () => CallState(status: CallUiStatus.active, session: session()),
+      act: (b) => b.add(const CallEndRequested()),
+      // Retries yield to the event loop between attempts.
+      wait: const Duration(milliseconds: 50),
+      verify: (b) {
+        expect(b.state.status, CallUiStatus.ended);
+        verify(() => end(any())).called(1);
+      },
+    );
+
+    blocTest<CallBloc, CallState>(
+      'gives up after the retries and still shows the end',
+      setUp: () => when(
+        () => end(any()),
+      ).thenAnswer((_) async => const Err(NetworkFailure())),
+      build: fast,
+      seed: () => CallState(status: CallUiStatus.active, session: session()),
+      act: (b) => b.add(const CallEndRequested()),
+      // Retries yield to the event loop between attempts.
+      wait: const Duration(milliseconds: 50),
+      verify: (b) {
+        expect(b.state.status, CallUiStatus.ended);
+        expect(b.state.failure, const NetworkFailure());
+        verify(() => end(any())).called(4); // first try + 3 retries
+      },
+    );
+
+    blocTest<CallBloc, CallState>(
+      'the end request is sent even while leaving media hangs',
+      setUp: () {
+        final hang = Completer<void>();
+        var first = true;
+        when(() => engine.leave()).thenAnswer((_) {
+          if (first) {
+            first = false;
+            return hang.future; // never completes
+          }
+          return Future.value();
+        });
+        when(
+          () => end(any()),
+        ).thenAnswer((_) async => Success(session(phase: CallPhase.ended)));
+      },
+      build: fast,
+      seed: () => CallState(status: CallUiStatus.active, session: session()),
+      act: (b) => b.add(const CallEndRequested()),
+      wait: const Duration(milliseconds: 100),
+      verify: (_) => verify(() => end(any())).called(1),
+    );
+  });
+
   blocTest<CallBloc, CallState>(
     'server ending the call leaves media and stops moderation',
     build: build,

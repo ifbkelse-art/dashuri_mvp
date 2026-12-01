@@ -12,6 +12,7 @@ import 'package:feature_video_call/feature_video_call.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'calls/active_call_resume_binding.dart';
 import 'di/injector.dart';
 import 'experience/app_experience_controller.dart';
 import 'platform/push_notifications.dart';
@@ -48,6 +49,7 @@ class _DashuriAppState extends State<DashuriApp> {
     onResume: () {
       unawaited(_session.refreshAccountQuietly());
       _purchaseRecovery?.onResume();
+      _activeCall?.onResume();
     },
   );
 
@@ -56,6 +58,38 @@ class _DashuriAppState extends State<DashuriApp> {
   late final PurchaseRecoveryBinding? _purchaseRecovery =
       sl.isRegistered<PurchaseRecovery>()
       ? PurchaseRecoveryBinding(sl<PurchaseRecovery>().run)
+      : null;
+
+  /// Returns to a call still live on the server after the app was killed or
+  /// backgrounded (at sign-in and on every resume). One live call per user,
+  /// so the newest call is the only candidate.
+  late final ActiveCallResumeBinding? _activeCall =
+      sl.isRegistered<GetCallHistory>()
+      ? ActiveCallResumeBinding(
+          findLiveCall: () async {
+            final result = await sl<GetCallHistory>()(
+              const PageRequest(limit: 1),
+            );
+            if (result case Success(:final value) when value.items.isNotEmpty) {
+              final newest = value.items.first;
+              const live = {
+                CallPhase.accepted,
+                CallPhase.connecting,
+                CallPhase.active,
+                CallPhase.paused,
+              };
+              if (live.contains(newest.phase)) return newest.callId;
+            }
+            return null;
+          },
+          open: (callId) => unawaited(
+            _router.push(
+              RoutePaths.withParams(RoutePaths.call, {'callId': callId}),
+            ),
+          ),
+          currentLocation: () =>
+              _router.routerDelegate.currentConfiguration.uri.path,
+        )
       : null;
 
   /// Message notifications: token registration at sign-in, and a tapped
@@ -75,6 +109,7 @@ class _DashuriAppState extends State<DashuriApp> {
     _experience.bind(_session);
     _purchaseRecovery?.bind(_session.stream, _session.state);
     _push?.bind(_session.stream, _session.state);
+    _activeCall?.bind(_session.stream, _session.state);
     _session.start();
     _lifecycle; // start listening
   }
@@ -83,6 +118,7 @@ class _DashuriAppState extends State<DashuriApp> {
   void dispose() {
     unawaited(_purchaseRecovery?.dispose());
     unawaited(_push?.dispose());
+    unawaited(_activeCall?.dispose());
     _lifecycle.dispose();
     _router.dispose();
     super.dispose();
