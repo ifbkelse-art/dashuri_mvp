@@ -1,0 +1,61 @@
+# Play Internal Testing: real-device QA on production (build 0.1.0+7)
+
+Prepared 2 Dec 2026. Goal: install the production app **through Google Play** on two Android phones, so phone sign-in uses the real Play Integrity path (no sideloading, no reCAPTCHA fallback) and everything runs against `dashuri-prod`.
+
+## The build
+
+| Item | Value |
+|---|---|
+| Artifact | `dashuri-production-0.1.0+7.aab` (93.6 MB), built from `lib/main_production.dart` with `config/production.json` |
+| SHA-256 of the file | `1a54171f6e89585a1d808ee6ca360c328780c49a21b8a0d1cd7a12a79514558c` |
+| Version | 0.1.0, version code **7** (the code must be higher than anything already uploaded) |
+| Signing | Upload key (alias `upload`); Play re-signs with the Play App Signing key |
+| Backend / Supabase / Firebase | `dashuri-api-72063431127…run.app` / `qrexseposyzqzjpyxslv` / `dashuri-prod` (app id `1:72063431127:android:80522e4e7eb7837f6d5b92`) |
+| Play Integrity project number | `72063431127` (build property `DASHURI_PLAY_CLOUD_PROJECT_NUMBER`) |
+
+Checked inside the bundle: production backend, Supabase and Firebase values present; no dev project, dev backend, dev Supabase, test phone number, test Razorpay key or UI-preview switch; cleartext traffic off; signed with the upload key (SHA-1 `6D:D5:F4:88:D1:11:7B:6F:4D:B4:2B:4A:48:31:B8:F7:DB:56:47:56`).
+
+## Authentication readiness (Firebase `dashuri-prod`)
+
+| Check | Result |
+|---|---|
+| Phone sign-in enabled, SMS region India only | Pass |
+| Android app registered (`com.bkenterprises.dashuri`) | Pass |
+| Upload-key SHA-1 and SHA-256 registered | Pass |
+| A second SHA-1 (`E2:AF:CD…`) and SHA-256 (`76:80:E5…`) registered | **You confirm** these are the Play App Signing certificate (step A) |
+| Play Integrity API enabled in `dashuri-prod` | **Was off; enabled 2 Dec.** Without it Firebase falls back to reCAPTCHA even for Play builds |
+| API key restricted to the app and its fingerprints; allows Identity Toolkit, Secure Token, Installations, FCM registrations | Pass (not weakened) |
+| Test phone numbers / unlimited OTP numbers in production | None (correct) |
+| Per-number OTP limit | 3 per day (backend). Real numbers only; resends count |
+| Firebase SMS daily spend cap | **Not set** (no quota in the project config). Set one in the Firebase console |
+
+## Steps for you in Play Console
+
+**A. Confirm the signing fingerprints.** Play Console → the app → Test and release → App integrity → App signing → "App signing key certificate". Its SHA-1 must equal `E2:AF:CD:A3:BB:20:49:5B:B1:A4:B7:A2:AF:CD:3B:5D:EC:2F:34:A6:9B:A5:56:96`-style value registered in Firebase (compare with Firebase → Project settings → Your apps → dashuri-prod → SHA certificate fingerprints). If it differs, add the Play value (SHA-1 and SHA-256) in Firebase. This is the step that makes sign-in work on Play-installed builds.
+
+**B. Link Play Integrity (optional, for the Free Call Card only).** Play Console → App integrity → Integrity API → link Cloud project `dashuri-prod` (72063431127). Phone sign-in does not need this.
+
+**C. In-app products.** Monetize → Products → In-app products: create and **activate** `diamonds_4000`, `diamonds_12500`, `diamonds_26000`, `diamonds_54000`, `diamonds_140000`, `diamonds_290000` with the prices in the app (₹99, ₹299, ₹599, ₹1,199, ₹2,999, ₹5,999). Add your Google accounts as **license testers** (Setup → License testing) so purchases are free test purchases.
+
+**D. Upload the bundle.** Test and release → Testing → **Internal testing** → Create new release → Upload `dashuri-production-0.1.0+7.aab` → release name "0.1.0 (7) production QA" → release notes → Next → Save → **Review release** → **Start rollout to Internal testing**. Internal testing does not need review; it is private.
+
+**E. Testers.** Internal testing → Testers tab → Create email list "Dashuri QA" → add the Google accounts used on the two phones → Save. Max 100 testers.
+
+**F. Opt-in link.** Same tab → "How testers join" → copy the **web link**. On each phone, signed in with a tester account, open the link → "Become a tester" → "Download it on Google Play" → install. (It can take a few minutes after rollout. Install only from this link.)
+
+**G. First sign-in.** Use two real numbers you can receive SMS on. Each gets at most 3 codes a day.
+
+## Needs your approval before the test
+
+1. **Deploy the two backend bug fixes** (commit `a6882cd`) to production. Without them: blocked words show the phone-number notice, and a suspended account is not sent to the appeal screen, which would fail the suspension and appeal test.
+2. **Erase the earlier API test data** from production (`cleanup.sql` and `cleanup_auth.py` prepared; see the QA report). Do this before real accounts are created.
+
+## What the QA covers, and what to expect
+
+- Registration, login, real SMS, session persistence and logout: works through Firebase with Play Integrity.
+- A new host needs approval: sign up, apply as a host, start verification, then staff approve (admin console or API). Tell me when the host account exists and I will approve it.
+- Diamonds for call tests: buy through Play test purchase, or staff credit with two admins (dual control).
+- First free call (Android only), then paid calls; billing is per connected second.
+- Moderation runs for the first 180 s of each call (Stream); chat filter is on; five strikes suspend.
+- Off in production by design: gifts, arrival photos, in-call chat, Reels, Razorpay, payouts.
+- After testing: erase the test accounts again.
