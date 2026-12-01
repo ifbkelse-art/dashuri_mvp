@@ -70,6 +70,10 @@ type Config struct {
 	RazorpayXAccountNumber string // business account payouts are debited from
 	RazorpayXWebhookSecret string // secret
 	PayoutMode             string // IMPS (default) | NEFT | RTGS (bank accounts; UPI ids always use UPI)
+	// PayoutProvider: "razorpayx" (default; payouts through the RazorpayX API)
+	// or "manual" (finance pays by UPI from the business bank account and
+	// records the UTR in the console; UPI ids only). 2 Dec 2026.
+	PayoutProvider string
 
 	// Cashfree PG (legacy rail; production application rejected). Off by default.
 	CashfreeEnabled      bool
@@ -194,6 +198,7 @@ func Load() (Config, error) {
 		RazorpayXAccountNumber: os.Getenv("RAZORPAYX_ACCOUNT_NUMBER"),
 		RazorpayXWebhookSecret: os.Getenv("RAZORPAYX_WEBHOOK_SECRET"),
 		PayoutMode:             get("PAYOUT_MODE", "IMPS"),
+		PayoutProvider:         get("PAYOUT_PROVIDER", "razorpayx"),
 		CashfreeEnabled:        getBool("CASHFREE_ENABLED", false),
 		CashfreeEnv:            get("CASHFREE_ENV", "sandbox"),
 		CashfreeClientID:       os.Getenv("CASHFREE_CLIENT_ID"),
@@ -276,7 +281,10 @@ func (c Config) Validate() error {
 	if c.RazorpayEnabled && (c.RazorpayKeyID == "" || c.RazorpayKeySecret == "" || c.RazorpayWebhookSecret == "") {
 		return fmt.Errorf("config: RAZORPAY_ENABLED needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET")
 	}
-	if c.PayoutsEnabled && (c.RazorpayXKeyID == "" || c.RazorpayXKeySecret == "" || c.RazorpayXAccountNumber == "" || c.RazorpayXWebhookSecret == "") {
+	if c.PayoutProvider != "" && c.PayoutProvider != "razorpayx" && c.PayoutProvider != "manual" {
+		return fmt.Errorf("config: PAYOUT_PROVIDER must be razorpayx or manual")
+	}
+	if c.PayoutsEnabled && c.PayoutProvider != "manual" && (c.RazorpayXKeyID == "" || c.RazorpayXKeySecret == "" || c.RazorpayXAccountNumber == "" || c.RazorpayXWebhookSecret == "") {
 		return fmt.Errorf("config: PAYOUTS_ENABLED needs RAZORPAYX_KEY_ID, RAZORPAYX_KEY_SECRET, RAZORPAYX_ACCOUNT_NUMBER and RAZORPAYX_WEBHOOK_SECRET")
 	}
 	if c.PlayAltBillingEnabled {

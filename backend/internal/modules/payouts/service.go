@@ -146,6 +146,9 @@ func (s *Service) SetPayoutMethod(ctx context.Context, p auth.Principal, in Payo
 	if p.Restricted() {
 		return PayoutMethod{}, apperr.BusinessRule("account_restricted", "this account is restricted")
 	}
+	if s.manual() && in.Method != "vpa" {
+		return PayoutMethod{}, apperr.BusinessRule("upi_only", "payouts go to a UPI id for now; add your UPI id")
+	}
 	el, err := s.deps.Repo.Eligibility(ctx, p.UserID)
 	if err != nil {
 		return PayoutMethod{}, apperr.Internal(err)
@@ -206,6 +209,9 @@ func (s *Service) SetPayoutMethod(ctx context.Context, p auth.Principal, in Payo
 		applyValidation(&b, v)
 	}
 	if err := s.deps.Repo.SaveBeneficiary(ctx, b, p.UserID); err != nil {
+		if errors.Is(err, ErrDestinationInUse) {
+			return PayoutMethod{}, apperr.BusinessRule("payout_method_in_use", "this payout destination is already used by another account")
+		}
 		return PayoutMethod{}, apperr.Internal(err)
 	}
 	return wireMethod(b), nil

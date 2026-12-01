@@ -230,3 +230,7 @@ select case when (select string_agg(v, ',' order by step) from sms_t) = '2,1,0,n
 set role authenticated;
 select pg_temp.expect_error($q$ select * from identity.sms_daily_allowance $q$, 'authenticated role cannot read sms allowance');
 reset role;
+-- Manual payouts (2026-12-02): attempts may use provider 'manual'.
+select case when pg_get_constraintdef((select oid from pg_constraint where conname = 'payout_attempts_provider_check')) like '%manual%'
+            then 'PASS payout attempts accept the manual provider'
+            else 'FAIL payout attempts provider check: ' || coalesce(pg_get_constraintdef((select oid from pg_constraint where conname = 'payout_attempts_provider_check')), 'missing') end;

@@ -51,7 +51,10 @@ type AdminWithdrawalRow struct {
 }
 
 type AdminAttempt struct {
-	Id               string     `json:"id"`
+	Id       string `json:"id"`
+	Provider string `json:"provider"`
+	// PayTo is the UPI id finance must pay (manual payouts only).
+	PayTo            *string    `json:"pay_to,omitempty"`
 	ProviderPayoutId *string    `json:"provider_payout_id"`
 	Status           string     `json:"status"`
 	Mode             string     `json:"mode"`

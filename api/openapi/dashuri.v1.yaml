@@ -5229,6 +5229,102 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/Problem"
+  /v1/admin/finance/withdrawals/{id}/mark-paid:
+    post:
+      operationId: adminWithdrawalMarkPaid
+      tags:
+        - admin
+      summary: "Manual payouts: record the bank transfer as paid."
+      description: "PAYOUT_PROVIDER=manual only. After paying the host by UPI from the business account, finance records the UTR; the live attempt becomes processed and the reserved Beans are settled. Not on your own withdrawal."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [utr]
+              properties:
+                utr: {type: string, pattern: "^[A-Za-z0-9]{6,35}$"}
+                note: {type: string, maxLength: 500}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          description: "Business rule or conflict. `code`/`rule` one of: withdrawal_state, not_manual_payouts"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/finance/withdrawals/{id}/mark-failed:
+    post:
+      operationId: adminWithdrawalMarkFailed
+      tags:
+        - admin
+      summary: "Manual payouts: record the bank transfer as failed."
+      description: "PAYOUT_PROVIDER=manual only. The withdrawal moves to attention: retry (new attempt) or release (Beans return)."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - finance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 300}
+                note: {type: string, maxLength: 500}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminObject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          description: "Business rule or conflict. `code`/`rule` one of: withdrawal_state, not_manual_payouts"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
   /v1/admin/finance/withdrawals/{id}/sync:
     post:
       operationId: adminWithdrawalSync

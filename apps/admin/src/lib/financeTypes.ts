@@ -194,6 +194,10 @@ export interface AdminWithdrawalRow {
 
 export interface AdminAttempt {
   id: string;
+  /** "razorpayx" | "manual" (finance pays by UPI and records the UTR). */
+  provider?: string;
+  /** Manual payouts: the exact UPI id to pay. */
+  pay_to?: string | null;
   provider_payout_id: string | null;
   status: string;
   mode: string;

@@ -76,6 +76,42 @@ describe('withdrawal review', () => {
     await waitFor(() => expect(auth.api.withdrawalAction).toHaveBeenCalledWith('w1', 'approve', ''));
   });
 
+  it('manual payout: shows the UPI id and records the UTR', async () => {
+    const manual = (): AdminWithdrawalDetail => {
+      const d = withdrawal('processing');
+      d.withdrawal.method = 'vpa';
+      d.withdrawal.vpa = 'ri***@oksbi';
+      d.attempts = [{ id: 'a1', provider: 'manual', pay_to: 'rita@oksbi', provider_payout_id: 'manual_a1', status: 'queued', mode: 'UPI',
+        amount_paise: 100000, fees_paise: null, tax_paise: null, utr: null, failure_reason: null, initiated_by: 'fin-2',
+        created_at: '2026-12-02T10:00:00Z', settled_at: null }];
+      return d;
+    };
+    auth.api = { withdrawal: vi.fn(async () => manual()), manualSettlement: vi.fn(async () => withdrawal('paid')), withdrawalAction: vi.fn() };
+    at('/finance/withdrawals/w1', '/finance/withdrawals/:id', <WithdrawalDetail />);
+    expect(await screen.findByText('rita@oksbi')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sync with RazorpayX' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark paid' }));
+    expect(await screen.findByText(/Enter the UTR/)).toBeInTheDocument();
+    expect(auth.api.manualSettlement).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText('UTR / transaction reference'), '412345678901');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark paid' }));
+    await waitFor(() => expect(auth.api.manualSettlement).toHaveBeenCalledWith('w1', 'mark-paid', { utr: '412345678901', note: '' }));
+  });
+
+  it('manual payout: marking failed needs a reason', async () => {
+    const d = withdrawal('processing');
+    d.attempts = [{ id: 'a1', provider: 'manual', pay_to: 'rita@oksbi', provider_payout_id: 'manual_a1', status: 'queued', mode: 'UPI',
+      amount_paise: 100000, fees_paise: null, tax_paise: null, utr: null, failure_reason: null, initiated_by: 'fin-2',
+      created_at: '2026-12-02T10:00:00Z', settled_at: null }];
+    auth.api = { withdrawal: vi.fn(async () => d), manualSettlement: vi.fn(async () => withdrawal('attention')) };
+    at('/finance/withdrawals/w1', '/finance/withdrawals/:id', <WithdrawalDetail />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark failed' }));
+    expect(await screen.findByText(/why the transfer failed/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('If the transfer failed: why'), 'UPI id not found');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark failed' }));
+    await waitFor(() => expect(auth.api.manualSettlement).toHaveBeenCalledWith('w1', 'mark-failed', { reason: 'UPI id not found', note: '' }));
+  });
+
   it('rejecting needs a written note', async () => {
     auth.api = { withdrawal: vi.fn(async () => withdrawal('requested')), withdrawalAction: vi.fn() };
     at('/finance/withdrawals/w1', '/finance/withdrawals/:id', <WithdrawalDetail />);

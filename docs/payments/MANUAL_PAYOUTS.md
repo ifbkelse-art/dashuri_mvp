@@ -1,0 +1,64 @@
+# Manual host payouts (UPI from the SBI current account)
+
+Founder decision, 2 Dec 2026: for the MVP, hosts are paid **by hand** from the
+business current account (SBI) by **UPI**, and finance records each transfer
+in the console. RazorpayX stays available for later (`PAYOUT_PROVIDER=razorpayx`).
+
+## Switches
+
+| Setting | Value |
+|---|---|
+| `PAYOUT_PROVIDER` | `manual` |
+| `PAYOUTS_ENABLED` | `true` only after the CA decides TDS (see below) |
+| Migration | `20261202000100_manual_payouts.sql` (lets attempts use provider `manual`) |
+
+No RazorpayX keys, fixed IP or monthly cost are needed.
+
+## How it works
+
+The normal payout flow is unchanged (ledger-backed, audited, one open
+withdrawal per host, nobody acts on their own withdrawal); only the "send"
+step is done by a person:
+
+1. **Host adds a UPI id** (`PUT /v1/host/payout-method`, method `vpa`).
+   Bank accounts are refused in manual mode (`upi_only`): we would have to
+   store full account numbers to pay them, and we never do. One UPI id
+   cannot be used by two hosts (`payout_method_in_use`).
+2. **Finance reviews the name** (Finance → Payout methods): enter the UPI
+   id in your bank's UPI app and check the name it shows matches the host's
+   verified identity, then approve. (There is no automatic penny drop.)
+3. **Host requests a withdrawal.** Beans move from available to reserved.
+4. **Finance approves** the withdrawal. A payout attempt is created and waits
+   in *queued*. The withdrawal page shows **Pay by UPI** with the amount and
+   the exact UPI id (snapshotted at approval).
+5. **Pay from SBI** by UPI (YONO Business / internet banking / UPI app on the
+   current account). Check the payee name before confirming.
+6. **Record it**: enter the bank's **UTR / transaction reference** and press
+   **Mark paid**. The reserved Beans are settled in the ledger and the host
+   sees the withdrawal as paid.
+   - If the transfer failed: write why and press **Mark failed**. Then
+     **Retry payout** (new attempt) or **Release Beans to host**.
+
+Only mark paid **after** the money has left the account. A paid payout can't
+be undone from the console (a bank reversal needs a fix by an engineer).
+
+## API
+
+| Endpoint | Body |
+|---|---|
+| `POST /v1/admin/finance/withdrawals/{id}/mark-paid` | `{utr, note?}`: UTR is 6–35 letters/digits |
+| `POST /v1/admin/finance/withdrawals/{id}/mark-failed` | `{reason, note?}`: 3–300 characters |
+
+Finance role, `Idempotency-Key` required, audited
+(`payouts.manual_marked_paid` / `payouts.manual_marked_failed`). Code:
+`backend/internal/adapters/manualpayout`, `backend/internal/modules/payouts/manual.go`.
+
+## Before opening payouts to hosts
+
+- **TDS**: the CA must decide the section and rate (e.g. 194-O / 194J).
+  Withdrawals currently carry `tds_paise = 0`.
+- **Host app**: the app has the withdrawal screen but no screen to add a UPI
+  id yet; add it before enabling `PAYOUTS_ENABLED` and `DASHURI_PAYOUTS_ENABLED`.
+- **Bank limits and charges**: check SBI's UPI limit per transfer and per day
+  on the current account, and any charges, for your weekly batch size.
+- Keep the bank statement: reconcile each week's UTRs against it.

@@ -198,6 +198,9 @@ export class AdminApi {
       action === 'sync' ? undefined : { note },
       true,
     );
+  /** Manual payouts: record the bank transfer (UTR) or its failure (reason). */
+  manualSettlement = (id: string, outcome: 'mark-paid' | 'mark-failed', body: { utr?: string; reason?: string; note?: string }) =>
+    this.request<AdminWithdrawalDetail>('POST', `/v1/admin/finance/withdrawals/${encodeURIComponent(id)}/${outcome}`, body, true);
   beneficiaries = (status = '') => this.request<FinancePage<AdminBeneficiaryRow>>('GET', `/v1/admin/finance/beneficiaries?limit=100${qs({ status })}`);
   reviewBeneficiary = (hostId: string, decision: 'approve' | 'reject', note: string) =>
     this.request<AdminBeneficiaryRow>('POST', `/v1/admin/finance/beneficiaries/${encodeURIComponent(hostId)}/review`, { decision, note }, true);

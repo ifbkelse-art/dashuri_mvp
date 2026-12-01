@@ -65,6 +65,8 @@ var (
 	ErrWithdrawalState  = errors.New("payouts: withdrawal is not in a state that allows this")
 	ErrNotFound         = errors.New("payouts: not found")
 	ErrBeneficiaryState = errors.New("payouts: payout method not in a state that allows this")
+	// ErrDestinationInUse: another host already has this payout destination.
+	ErrDestinationInUse = errors.New("payouts: payout destination already used by another host")
 )
 
 // BeneficiaryRecord is one payouts.beneficiaries row. It never holds a full

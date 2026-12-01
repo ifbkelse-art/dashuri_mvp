@@ -10,7 +10,7 @@ import { FinanceNav, StatusPill, shortId } from './common';
 type Action = 'approve' | 'reject' | 'retry' | 'release' | 'sync';
 
 const CONFIRM: Record<Exclude<Action, 'sync'>, string> = {
-  approve: 'Approve and send this payout through RazorpayX now?',
+  approve: 'Approve this payout? With RazorpayX it is sent now; with manual payouts you then pay it by UPI and record the UTR here.',
   reject: 'Reject this withdrawal? The Beans go back to the host.',
   retry: 'Send a new payout attempt?',
   release: 'Give up on this withdrawal? The Beans go back to the host.',
@@ -23,6 +23,36 @@ export function WithdrawalDetail() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [utr, setUtr] = useState('');
+  const [reason, setReason] = useState('');
+
+  const settle = async (outcome: 'mark-paid' | 'mark-failed') => {
+    if (outcome === 'mark-paid' && !/^[A-Za-z0-9]{6,35}$/.test(utr.trim())) {
+      return setMsg({ ok: false, text: 'Enter the UTR / transaction reference from your bank (6–35 letters or digits).' });
+    }
+    if (outcome === 'mark-failed' && reason.trim().length < 3) {
+      return setMsg({ ok: false, text: 'Write why the transfer failed (at least 3 characters).' });
+    }
+    const confirmText =
+      outcome === 'mark-paid'
+        ? `Record this payout as PAID with UTR ${utr.trim()}? Only do this after the money has left the bank account.`
+        : 'Record this transfer as FAILED? You can then retry or release the Beans.';
+    if (!window.confirm(confirmText)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api.manualSettlement(id, outcome, outcome === 'mark-paid' ? { utr: utr.trim(), note: note.trim() } : { reason: reason.trim(), note: note.trim() });
+      setUtr('');
+      setReason('');
+      setNote('');
+      setMsg({ ok: true, text: outcome === 'mark-paid' ? 'Recorded as paid.' : 'Recorded as failed.' });
+      await d.reload();
+    } catch (e) {
+      setMsg({ ok: false, text: describeError(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const act = async (action: Action) => {
     if (action !== 'sync') {
@@ -44,6 +74,8 @@ export function WithdrawalDetail() {
   };
 
   const w = d.data?.withdrawal;
+  const live = d.data?.attempts.find((a) => ['creating', 'queued', 'pending', 'processing'].includes(a.status));
+  const manualLive = live?.provider === 'manual' ? live : undefined;
   const own = w?.host_id === staff?.user_id;
   const canAct = has('finance') && !own;
   const blockers = w
@@ -121,7 +153,7 @@ export function WithdrawalDetail() {
                       </button>
                     </>
                   )}
-                  {w.status === 'processing' && (
+                  {w.status === 'processing' && !manualLive && (
                     <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void act('sync')}>
                       Sync with RazorpayX
                     </button>
@@ -131,15 +163,54 @@ export function WithdrawalDetail() {
             )}
           </section>
 
+          {manualLive && (
+            <section className="card" aria-labelledby="pay-by-upi">
+              <h2 id="pay-by-upi">Pay by UPI</h2>
+              <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                <li>
+                  In your bank app (SBI), pay <strong>{formatRupeesFromPaise(manualLive.amount_paise)}</strong> to UPI id{' '}
+                  <strong>{manualLive.pay_to ?? '—'}</strong>{' '}
+                  {manualLive.pay_to && (
+                    <button type="button" className="btn btn-outline" onClick={() => void navigator.clipboard?.writeText(manualLive.pay_to ?? '')}>
+                      Copy UPI id
+                    </button>
+                  )}
+                </li>
+                <li>Check the name your UPI app shows matches {w.host_name ?? 'the host'} before you pay.</li>
+                <li>Copy the UTR / transaction reference from the bank's receipt and record it below.</li>
+              </ol>
+              {canAct ? (
+                <>
+                  <div className="field">
+                    <label htmlFor="wd-utr">UTR / transaction reference</label>
+                    <input id="wd-utr" value={utr} maxLength={35} onChange={(e) => setUtr(e.target.value)} autoComplete="off" />
+                  </div>
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void settle('mark-paid')}>
+                    Mark paid
+                  </button>
+                  <div className="field">
+                    <label htmlFor="wd-reason">If the transfer failed: why</label>
+                    <input id="wd-reason" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+                  </div>
+                  <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={() => void settle('mark-failed')}>
+                    Mark failed
+                  </button>
+                </>
+              ) : (
+                own && <Banner tone="info">Another finance reviewer must record this payout.</Banner>
+              )}
+            </section>
+          )}
+
           <section className="card">
             <h2>Payout attempts</h2>
             {d.data.attempts.length === 0 ? (
-              <p className="muted" style={{ margin: 0 }}>Not sent to RazorpayX yet.</p>
+              <p className="muted" style={{ margin: 0 }}>No payout attempt yet.</p>
             ) : (
               d.data.attempts.map((a) => (
                 <div key={a.id} className="row small" style={{ justifyContent: 'space-between' }}>
                   <span>
-                    {formatDateTime(a.created_at)} · {a.mode} · {formatRupeesFromPaise(a.amount_paise)} · {a.provider_payout_id ?? 'awaiting RazorpayX'}
+                    {formatDateTime(a.created_at)} · {a.mode} · {formatRupeesFromPaise(a.amount_paise)} · {a.provider === 'manual' ? `manual UPI${a.pay_to ? ` to ${a.pay_to}` : ''}` : (a.provider_payout_id ?? 'awaiting RazorpayX')}
                     {a.utr ? ` · UTR ${a.utr}` : ''}
                     {a.fees_paise != null ? ` · fee ${formatRupeesFromPaise(a.fees_paise)}` : ''}
                     {a.failure_reason ? ` · ${a.failure_reason}` : ''}

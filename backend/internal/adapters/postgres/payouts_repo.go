@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -211,6 +212,9 @@ func (r PayoutsRepo) SaveBeneficiary(ctx context.Context, b payouts.BeneficiaryR
 			b.HostID, b.Provider, b.FundAccountID, b.Method, b.ContactID, b.HolderName, nullIfEmpty(b.AccountLast4), nullIfEmpty(b.IFSC),
 			nullIfEmpty(b.VPAMasked), nullIfEmpty(b.ValidationID), b.ValidationStatus, nullIfEmpty(b.ValidationAccountStatus),
 			nullIfEmpty(b.RegisteredName))
+		if IsUniqueViolation(err, "beneficiaries_fund_account_id") {
+			return payouts.ErrDestinationInUse
+		}
 		if err != nil {
 			return err
 		}
@@ -736,18 +740,24 @@ func (r PayoutsRepo) AdminWithdrawalDetail(ctx context.Context, id string) (payo
 	}
 	d.Withdrawal, d.Attempts, d.Audit = x, []payouts.AdminAttempt{}, []payouts.AdminAuditEvent{}
 	rows, err := r.Pool.Query(ctx, `
-		select id::text, provider_payout_id, status, mode, amount_paise, fees_paise, tax_paise, utr, failure_reason, initiated_by::text,
-		       created_at, settled_at
-		  from payouts.payout_attempts where withdrawal_id = $1 order by created_at`, id)
+		select a.id::text, a.provider, a.provider_payout_id, a.status, a.mode, a.amount_paise, a.fees_paise, a.tax_paise, a.utr,
+		       a.failure_reason, a.initiated_by::text, a.created_at, a.settled_at, coalesce(w.fund_account_id, '')
+		  from payouts.payout_attempts a join payouts.withdrawals w on w.id = a.withdrawal_id
+		 where a.withdrawal_id = $1 order by a.created_at`, id)
 	if err != nil {
 		return d, false, err
 	}
 	for rows.Next() {
 		var a payouts.AdminAttempt
-		if err := rows.Scan(&a.Id, &a.ProviderPayoutId, &a.Status, &a.Mode, &a.AmountPaise, &a.FeesPaise, &a.TaxPaise, &a.UTR,
-			&a.FailureReason, &a.InitiatedBy, &a.CreatedAt, &a.SettledAt); err != nil {
+		var fundAccount string
+		if err := rows.Scan(&a.Id, &a.Provider, &a.ProviderPayoutId, &a.Status, &a.Mode, &a.AmountPaise, &a.FeesPaise, &a.TaxPaise, &a.UTR,
+			&a.FailureReason, &a.InitiatedBy, &a.CreatedAt, &a.SettledAt, &fundAccount); err != nil {
 			rows.Close()
 			return d, false, err
+		}
+		// Manual payouts: finance needs the exact UPI id snapshotted on the attempt.
+		if vpa, ok := strings.CutPrefix(fundAccount, "upi:"); ok && a.Provider == payouts.ManualProvider {
+			a.PayTo = &vpa
 		}
 		d.Attempts = append(d.Attempts, a)
 	}

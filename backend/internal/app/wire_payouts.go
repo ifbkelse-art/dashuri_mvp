@@ -1,6 +1,7 @@
 package app
 
 import (
+	"dashuri/backend/internal/adapters/manualpayout"
 	"dashuri/backend/internal/adapters/postgres"
 	"dashuri/backend/internal/adapters/razorpay"
 	"dashuri/backend/internal/modules/payouts"
@@ -23,7 +24,10 @@ func NewPayoutsService(env wiring.Env) *payouts.Service {
 	if env.Realtime != nil {
 		d.Events = env.Realtime
 	}
-	if cfg.RazorpayXKeyID != "" && cfg.RazorpayXKeySecret != "" && cfg.RazorpayXAccountNumber != "" {
+	if cfg.PayoutProvider == payouts.ManualProvider {
+		// Finance pays by UPI from the business account and records the UTR.
+		d.Provider = manualpayout.Provider{}
+	} else if cfg.RazorpayXKeyID != "" && cfg.RazorpayXKeySecret != "" && cfg.RazorpayXAccountNumber != "" {
 		d.Provider = razorpay.NewPayouts(cfg.RazorpayXKeyID, cfg.RazorpayXKeySecret, cfg.RazorpayXAccountNumber, cfg.RazorpayXWebhookSecret, env.HTTP)
 	}
 	return payouts.NewService(d)

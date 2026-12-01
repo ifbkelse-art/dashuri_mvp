@@ -34,6 +34,9 @@ func Routes(mux *http.ServeMux, s *Service, mw routing.Stack) {
 	mux.Handle("POST /v1/admin/finance/withdrawals/{id}/retry", act(s.decision(s.RetryWithdrawal, true)))
 	mux.Handle("POST /v1/admin/finance/withdrawals/{id}/release", act(s.decision(s.ReleaseWithdrawal, true)))
 	mux.Handle("POST /v1/admin/finance/withdrawals/{id}/sync", act(s.handleSyncWithdrawal))
+	// Manual payouts (PAYOUT_PROVIDER=manual): record the bank transfer.
+	mux.Handle("POST /v1/admin/finance/withdrawals/{id}/mark-paid", act(s.manualSettlement(s.MarkPaid, true)))
+	mux.Handle("POST /v1/admin/finance/withdrawals/{id}/mark-failed", act(s.manualSettlement(s.MarkFailed, false)))
 	mux.Handle("GET /v1/admin/finance/beneficiaries", mw.User(view(s.handleAdminBeneficiaries)))
 	mux.Handle("POST /v1/admin/finance/beneficiaries/{hostId}/review", act(s.handleReviewBeneficiary))
 }
@@ -214,4 +217,27 @@ func (s *Service) handleReviewBeneficiary(w http.ResponseWriter, r *http.Request
 		return
 	}
 	httpx.WriteJSON(w, 200, out)
+}
+
+type manualFunc func(ctx context.Context, staff auth.Principal, id string, in ManualSettlementRequest) (AdminWithdrawalDetail, error)
+
+func (s *Service) manualSettlement(fn manualFunc, paid bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, _ := auth.FromContext(r.Context())
+		var in ManualSettlementRequest
+		if err := httpx.DecodeJSON(r, &in); err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		if errs := in.validate(paid); len(errs) > 0 {
+			httpx.WriteError(w, r, validationError(errs))
+			return
+		}
+		out, err := fn(r.Context(), p, r.PathValue("id"), in)
+		if err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		httpx.WriteJSON(w, 200, out)
+	}
 }
