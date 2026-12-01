@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 
@@ -22,6 +23,8 @@ func TestParseResponse(t *testing.T) {
 		explicit float64
 		wantErr  bool
 	}{
+		// Real response from Stream on 1 Dec 2026 for a harmless image.
+		{"real clean response", `{"status":"complete","images":{"frame":{"action":"keep"}},"duration":"1750.40ms"}`, false, 0, false},
 		{"clean image", `{"results":{"images":[{"id":"frame","action":"keep","confidence":0.02,"classifications":[]}]}}`, false, 0, false},
 		{"explicit 0-1", `{"images":{"frame":{"action":"flag","classifications":[{"name":"Explicit","confidence":0.91,"subclassifications":[{"name":"Explicit Sexual Activity","confidence":0.88}]}]}}}`, true, 0.91, false},
 		{"explicit 0-100", `{"results":[{"classifications":[{"name":"Explicit","confidence":72}]}]}`, true, 0.72, false},
@@ -113,5 +116,35 @@ func TestScoreReportsStreamErrors(t *testing.T) {
 	}
 	if New("", "s", "", nil) != nil {
 		t.Fatal("no key must mean no classifier")
+	}
+}
+
+func TestScoreRetriesOnceOnStream503(t *testing.T) {
+	retryDelay = time.Millisecond
+	var calls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		if calls == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"message":"moderation provider temporarily unavailable, please retry"}`))
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"status":"complete","images":{"frame":{"action":"keep"}}}`))
+	}))
+	defer srv.Close()
+	c := &Client{APIKey: "k", APISecret: "s", BaseURL: srv.URL, HTTP: srv.Client()}
+	s, err := c.Score(context.Background(), []byte("x"))
+	if err != nil || calls != 2 || s.Flagged(moderation.DefaultFlagThreshold) {
+		t.Fatalf("calls=%d err=%v score=%+v", calls, err, s)
+	}
+	calls = -10 // keeps failing: second 503 is returned as an error
+	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer srv2.Close()
+	c.BaseURL, c.HTTP = srv2.URL, srv2.Client()
+	if _, err := c.Score(context.Background(), []byte("x")); err == nil {
+		t.Fatal("two 503s must be an error")
 	}
 }

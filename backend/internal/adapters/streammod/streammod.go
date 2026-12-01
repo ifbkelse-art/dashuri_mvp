@@ -38,6 +38,10 @@ import (
 // DefaultBaseURL is Stream's REST host for moderation.
 const DefaultBaseURL = "https://chat.stream-io-api.com/api/v2"
 
+// retryDelay is the wait before the single retry after a 503 (a variable so
+// tests run fast).
+var retryDelay = 800 * time.Millisecond
+
 // DefaultConfigKey is the Stream moderation policy for call frames.
 const DefaultConfigKey = "dashuri_call_frames"
 
@@ -119,33 +123,49 @@ func (c *Client) Score(ctx context.Context, frame []byte) (moderation.NudityScor
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		strings.TrimRight(base, "/")+"/moderation/analyze?api_key="+url.QueryEscape(c.APIKey), &buf)
-	if err != nil {
-		return moderation.NudityScore{}, err
-	}
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Authorization", tok)
-	req.Header.Set("Stream-Auth-Type", "jwt")
 	hc := c.HTTP
 	if hc == nil {
 		hc = http.DefaultClient
 	}
-	res, err := hc.Do(req)
-	if err != nil {
-		return moderation.NudityScore{}, fmt.Errorf("streammod: %w", err)
-	}
-	defer res.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if err != nil {
-		return moderation.NudityScore{}, err
-	}
-	if res.StatusCode < 200 || res.StatusCode > 299 {
-		var e struct {
-			Message string `json:"message"`
+	endpoint := strings.TrimRight(base, "/") + "/moderation/analyze?api_key=" + url.QueryEscape(c.APIKey)
+	var body []byte
+	// Stream answers 503 "moderation provider temporarily unavailable, please
+	// retry" now and then (seen on 1 Dec 2026): retry once.
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return moderation.NudityScore{}, ctx.Err()
+			case <-time.After(retryDelay):
+			}
 		}
-		_ = json.Unmarshal(body, &e)
-		return moderation.NudityScore{}, fmt.Errorf("streammod: status %d: %s", res.StatusCode, e.Message)
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(buf.Bytes()))
+		if err != nil {
+			return moderation.NudityScore{}, err
+		}
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		req.Header.Set("Authorization", tok)
+		req.Header.Set("Stream-Auth-Type", "jwt")
+		res, err := hc.Do(req)
+		if err != nil {
+			return moderation.NudityScore{}, fmt.Errorf("streammod: %w", err)
+		}
+		body, err = io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		res.Body.Close()
+		if err != nil {
+			return moderation.NudityScore{}, err
+		}
+		if res.StatusCode == http.StatusServiceUnavailable && attempt == 0 {
+			continue
+		}
+		if res.StatusCode < 200 || res.StatusCode > 299 {
+			var e struct {
+				Message string `json:"message"`
+			}
+			_ = json.Unmarshal(body, &e)
+			return moderation.NudityScore{}, fmt.Errorf("streammod: status %d: %s", res.StatusCode, e.Message)
+		}
+		break
 	}
 	return ParseResponse(body)
 }
