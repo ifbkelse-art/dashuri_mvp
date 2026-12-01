@@ -1,4 +1,4 @@
-# Play Internal Testing: real-device QA on production (build 0.1.0+8)
+# Play Internal Testing: real-device QA on production (build 0.1.0+9)
 
 Prepared 2 Dec 2026. Goal: install the production app **through Google Play** on two Android phones, so phone sign-in uses the real Play Integrity path (no sideloading, no reCAPTCHA fallback) and everything runs against `dashuri-prod`.
 
@@ -6,9 +6,9 @@ Prepared 2 Dec 2026. Goal: install the production app **through Google Play** on
 
 | Item | Value |
 |---|---|
-| Artifact | `dashuri-production-0.1.0+8.aab` (93.6 MB), built from `lib/main_production.dart` with `config/production.json` |
-| SHA-256 of the file | `2d5c4223a4048cf3b53373752453379ce7aac9946329a8de9024276b96878a4d` |
-| Version | 0.1.0, version code **8** (adds the Chats unread badge, the price-only call screen and the sign-out fix; build 7 was the first Play test build) (the code must be higher than anything already uploaded) |
+| Artifact | `dashuri-production-0.1.0+9.aab` (93.7 MB), built from `lib/main_production.dart` with `config/production.json` |
+| SHA-256 of the file | `bd270b3f25bbe508c573c4dc4b7b02ccfd5fe44ef1edbf2d9309aa94dda3d15c` |
+| Version | 0.1.0, version code **9** (build 8 added the Chats unread badge and the price-only call screen; build 9 adds the reliable hang-up and the return to a live call) (the code must be higher than anything already uploaded) |
 | Signing | Upload key (alias `upload`); Play re-signs with the Play App Signing key |
 | Backend / Supabase / Firebase | `dashuri-api-72063431127…run.app` / `qrexseposyzqzjpyxslv` / `dashuri-prod` (app id `1:72063431127:android:80522e4e7eb7837f6d5b92`) |
 | Play Integrity project number | `72063431127` (build property `DASHURI_PLAY_CLOUD_PROJECT_NUMBER`) |
@@ -37,7 +37,7 @@ Checked inside the bundle: production backend, Supabase and Firebase values pres
 
 **C. In-app products.** Monetize → Products → In-app products: create and **activate** `diamonds_4000`, `diamonds_12500`, `diamonds_26000`, `diamonds_54000`, `diamonds_140000`, `diamonds_290000` with the prices in the app (₹99, ₹299, ₹599, ₹1,199, ₹2,999, ₹5,999). Add your Google accounts as **license testers** (Setup → License testing) so purchases are free test purchases.
 
-**D. Upload the bundle.** Test and release → Testing → **Internal testing** → Create new release → Upload `dashuri-production-0.1.0+8.aab` → release name "0.1.0 (8) production QA" → release notes → Next → Save → **Review release** → **Start rollout to Internal testing**. Internal testing does not need review; it is private.
+**D. Upload the bundle.** Test and release → Testing → **Internal testing** → Create new release → Upload `dashuri-production-0.1.0+9.aab` → release name "0.1.0 (9) production QA" → release notes → Next → Save → **Review release** → **Start rollout to Internal testing**. Internal testing does not need review; it is private.
 
 **E. Testers.** Internal testing → Testers tab → Create email list "Dashuri QA" → add the Google accounts used on the two phones → Save. Max 100 testers.
 
