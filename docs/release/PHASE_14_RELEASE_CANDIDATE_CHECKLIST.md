@@ -50,7 +50,7 @@ The hosted dev backend (Cloud Run `dashuri-api` revision 00014) was built from `
 | 3.3 | Cloud Run env: `DASHURI_ENV`, `SUPABASE_JWT_ISSUER`, `PAYOUTS_ENABLED=false`, `GIFTS_ENABLED`, `ARRIVAL_PHOTOS_ENABLED`, `REELS_ENABLED=false`, `CHAT_MESSAGE_CONTEXT_ENABLED` decided | ☐ | `ARRIVAL_PHOTO_AUTO_APPROVE_UNSCANNED` must be false in production (enforced). |
 | 3.4 | `ADMIN_ORIGINS` and the admin console host (Firebase Hosting) if staff will moderate during the test | ☐ | |
 | 3.5 | Play RTDN (Pub/Sub push) and the voided-purchases poll job configured on the dev project | ☐ | Needed for refund tests (PAY-09) |
-| 3.6 | Production backend/config | ⚠ | `apps/mobile/config/production.json` is still a placeholder (`example.invalid`). A closed test on the dev backend is fine; a public release is not. |
+| 3.6 | Production backend/config | ✅ | Production backend deployed to `dashuri-prod` (2 Dec 2026) and `production.json` points to it. See `PRODUCTION_ENVIRONMENT.md` for what is still open (Play RTDN, #4, #8, #20). |
 
 ### 3a. Hosted migrations not yet applied (order)
 

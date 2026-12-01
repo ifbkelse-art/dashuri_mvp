@@ -30,9 +30,15 @@ To make room on Supabase's free plan, the unrelated project `youarenotalone-stag
 - [x] Supabase Auth: sign-ups off, email off, phone on (placeholder Twilio), anonymous off; secret key `dashuri_api` stored as `supabase-secret-key`. Verified 1 Dec: admin create + password sign-in OK, public signup 422.
 - [x] Firebase on `dashuri-prod` (1 Dec): Identity Platform, Phone on, SMS region India only; Android app `1:72063431127:android:80522e4e7eb7837f6d5b92` with upload + Play signing fingerprints (SHA-1/256); Android API key restricted to the package + both SHA-1s (#18 for prod).
 - [x] Stream production app `dashuri-prod` (1 Dec): API key `n6mz9v9jkks7` (public), secret stored as `stream-api-secret`; placement gcp-asia-south1; key/secret pair verified.
-- [ ] Secrets (founder, with `scripts/prod-secret.sh`), see below.
-- [ ] Claude: build, deploy at 0%, smoke test, open traffic, then the scheduler tick job, FCM and the Play RTDN subscription.
-- [ ] Production app config `apps/mobile/config/production.json` (Claude, once the values exist).
+- [x] Secrets: `database-url`, `supabase-secret-key`, `stream-api-secret`, `play-service-account` in `dashuri-prod`; runtime account can read them.
+- [x] Database: all 28 migrations (2 Dec 2026), including job runs, security hardening and moderation (84 starter terms, strike limit 5).
+- [x] Backend deployed (2 Dec 2026): image `prod-7266566`, revision `dashuri-api-00001-2z4`, `https://dashuri-api-72063431127.asia-south1.run.app`, `/readyz` 200, protected routes 401. Min 0, max 2, 256 MiB.
+- [x] Scheduler: `dashuri-jobs-tick` (every minute); a manual run completed all 22 jobs OK.
+- [x] FCM push: `FCM_CREDENTIALS=metadata`, `FCM_PROJECT_ID=dashuri-prod`.
+- [x] Production app config `apps/mobile/config/production.json` (git-ignored; real API URL, Supabase, Firebase values).
+- [ ] Play RTDN: service account `dashuri-rtdn-push@dashuri-prod` and a push subscription to the production URL.
+- [ ] Stream webhook URL (production app) and the #4 security review, #8 alerts, #20 Razorpay live.
+- Launch flags currently **off** in production: gifts, arrival photos, in-call chat, Reels (decision #28 open). Moderation is **on** (Stream).
 
 ## Founder steps
 
