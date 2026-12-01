@@ -231,8 +231,16 @@ type notification struct {
 }
 
 type androidConfig struct {
-	Priority string `json:"priority"`
-	TTL      string `json:"ttl,omitempty"`
+	Priority     string               `json:"priority"`
+	TTL          string               `json:"ttl,omitempty"`
+	CollapseKey  string               `json:"collapse_key,omitempty"`
+	Notification *androidNotification `json:"notification,omitempty"`
+}
+
+// androidNotification.Tag: a notification with the same tag replaces the
+// one already shown.
+type androidNotification struct {
+	Tag string `json:"tag,omitempty"`
 }
 
 // Send delivers one message. An UNREGISTERED / NOT_FOUND token returns
@@ -241,6 +249,12 @@ func (c *Client) Send(ctx context.Context, token string, msg notifications.Push)
 	m := message{Token: token, Data: msg.Data, Android: androidConfig{Priority: "normal"}}
 	if msg.Title != "" || msg.Body != "" {
 		m.Notification = &notification{Title: msg.Title, Body: msg.Body}
+		if msg.Group != "" {
+			m.Android.Notification = &androidNotification{Tag: msg.Group}
+		}
+	}
+	if msg.Group != "" {
+		m.Android.CollapseKey = msg.Group
 	}
 	if msg.Kind == "incoming_call" {
 		// Data-only, high priority, short-lived: the app shows the ring UI.

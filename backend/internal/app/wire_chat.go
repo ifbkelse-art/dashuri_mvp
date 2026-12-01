@@ -21,6 +21,8 @@ func wireChat(env wiring.Env) *chat.Service {
 			notifier.PushOnly(ctx, recipientID, notifications.Push{
 				Kind: "message", Title: "New message", Body: "You have a new message on Dashuri",
 				Data: map[string]string{"conversation_id": conversationID},
+				// One notification per chat: a newer message replaces it.
+				Group: "chat-" + conversationID,
 			})
 		}
 	}

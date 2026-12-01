@@ -23,6 +23,10 @@ type Push struct {
 	Data  map[string]string
 	Title string
 	Body  string
+	// Group, when set, makes a newer push with the same group replace the
+	// earlier one on the device (Android notification tag + collapse key):
+	// e.g. one notification per chat instead of one per message.
+	Group string
 }
 
 // Cursor is the keyset position for the inbox.

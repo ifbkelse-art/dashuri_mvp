@@ -93,11 +93,15 @@ func TestSendFlow(t *testing.T) {
 	c := &Client{CredentialsFile: path, Endpoint: srv.URL, HTTP: srv.Client()}
 
 	ctx := context.Background()
-	if err := c.Send(ctx, "tok-1", notifications.Push{Kind: "message", Title: "New message", Data: map[string]string{"conversation_id": "c1"}}); err != nil {
+	if err := c.Send(ctx, "tok-1", notifications.Push{Kind: "message", Title: "New message", Data: map[string]string{"conversation_id": "c1"}, Group: "chat-c1"}); err != nil {
 		t.Fatal(err)
 	}
 	if lastMsg["notification"] == nil || lastMsg["data"].(map[string]any)["conversation_id"] != "c1" {
 		t.Fatalf("message %v", lastMsg)
+	}
+	android := lastMsg["android"].(map[string]any)
+	if android["collapse_key"] != "chat-c1" || android["notification"].(map[string]any)["tag"] != "chat-c1" {
+		t.Fatalf("chat pushes must collapse per conversation: %v", android)
 	}
 	if err := c.Send(ctx, "tok-2", notifications.Push{Kind: "incoming_call", Title: "x", Data: map[string]string{"call_id": "k"}}); err != nil {
 		t.Fatal(err)
