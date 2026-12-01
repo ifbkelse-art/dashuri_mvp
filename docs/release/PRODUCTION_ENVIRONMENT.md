@@ -125,3 +125,5 @@ Secrets in `dashuri-prod`:
 2. **#28 Which features ship:** gifts, arrival photos, in-call chat.
 3. **#20 Live Razorpay:** until then, production sells Diamonds through Play Billing only.
 4. **#9 Backups:** the free plan has no point-in-time recovery. Use a nightly `pg_dump` (to be built) or Supabase Pro.
+
+- [x] Call presence billing (2 Dec 2026): migration `20261205000100_call_presence` applied to production; revision `dashuri-api-00005-hrn` (image `prod-546ca05`). Dev database not yet migrated.
