@@ -55,7 +55,18 @@ final class ValidationFailure extends Failure {
 /// A business rule refused the action (e.g. `insufficient_diamonds`,
 /// `below_minimum_withdrawal`, `rate_outside_level_limits`).
 final class BusinessRuleFailure extends Failure {
-  const BusinessRuleFailure({required super.code, super.message});
+  const BusinessRuleFailure({
+    required super.code,
+    super.message,
+    this.fieldErrors = const {},
+  });
+
+  /// Field name → reason code, when the server says why (e.g. a chat
+  /// message refused with `body: community_guidelines`).
+  final Map<String, String> fieldErrors;
+
+  @override
+  List<Object?> get props => [...super.props, fieldErrors];
 }
 
 final class RateLimitedFailure extends Failure {

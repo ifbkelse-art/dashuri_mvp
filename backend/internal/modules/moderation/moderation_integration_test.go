@@ -71,7 +71,7 @@ func TestModerationFlagEndsCallAndOpensReport(t *testing.T) {
 		t.Fatalf("%+v %v", out, err)
 	}
 	got, _ := callSvc.GetCall(ctx, callstest.Principal(host), callID)
-	if got.Phase != "ended" || got.EndReason == nil || *got.EndReason != "moderation" {
+	if got.Phase != "ended" || got.EndReason == nil || *got.EndReason != "moderation_violation" {
 		t.Fatalf("call not ended for moderation: %+v", got)
 	}
 	var reportID, source, category string

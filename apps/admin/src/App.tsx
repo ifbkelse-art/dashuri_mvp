@@ -20,6 +20,7 @@ import { Withdrawals } from './pages/finance/Withdrawals';
 import { Gifts } from './pages/Gifts';
 import { HostActivation } from './pages/HostActivation';
 import { HostReview } from './pages/HostReview';
+import { Moderation } from './pages/Moderation';
 import { Hosts } from './pages/Hosts';
 import { Overview } from './pages/Overview';
 import { Photos } from './pages/Photos';
@@ -70,6 +71,7 @@ export function AppRoutes() {
         <Route path="finance/activity" element={<Guard roles={finance}><Activity /></Guard>} />
         <Route path="arrival-photos" element={<Guard roles={reviewers}><ArrivalPhotos /></Guard>} />
         <Route path="gifts" element={<Guard roles={['admin', 'finance', 'moderator']}><Gifts /></Guard>} />
+        <Route path="moderation" element={<Guard roles={reviewers}><Moderation /></Guard>} />
         <Route path="reels" element={<Guard roles={reviewers}><ReelsModeration /></Guard>} />
         <Route path="audit" element={<Guard roles={['admin']}><AuditLog /></Guard>} />
         <Route path="*" element={<Navigate to="/" replace />} />

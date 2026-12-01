@@ -25,6 +25,10 @@ func BuildModeration(env wiring.Env) *moderation.Service {
 	}
 	if env.Pool != nil {
 		d.Repo = postgres.ModerationRepo{Pool: env.Pool, Tx: env.Tx}
+		d.Strikes = postgres.StrikesRepo{Pool: env.Pool, Tx: env.Tx}
+		if screen := textScreen(env); screen != nil {
+			d.OnTermsChanged = screen.invalidate
+		}
 	}
 	return moderation.NewService(d)
 }

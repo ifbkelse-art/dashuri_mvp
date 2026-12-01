@@ -23,6 +23,11 @@ type Deps struct {
 	Clock      clock.Clock
 	// Threshold flags a frame when any explicit class reaches it (default 0.6).
 	Threshold float64
+	// Strikes records incidents and suspends at the policy threshold
+	// (nil: incidents are only logged).
+	Strikes StrikeRepository
+	// OnTermsChanged refreshes the chat dictionary cache after an admin edit.
+	OnTermsChanged func()
 }
 
 // PageRequest is a parsed cursor page request.

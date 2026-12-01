@@ -304,7 +304,26 @@ func (s *Service) EndCallForModeration(ctx context.Context, callID string) error
 	if err := s.ready(); err != nil {
 		return err
 	}
-	_, _, err := s.terminate(ctx, callID, Ended, "moderation", true)
+	_, _, err := s.terminate(ctx, callID, Ended, ReasonModeration, true)
+	return mapErr(err)
+}
+
+// End reasons for moderation: staff enforcement keeps "moderation" (older
+// app builds show it); an automated detection in the screening window is
+// "moderation_violation". Both settle with the normal rules (only the
+// connected, billable seconds) and end the provider call for both users.
+const (
+	ReasonModeration          = "moderation"
+	ReasonModerationViolation = "moderation_violation"
+)
+
+// EndCallForViolation ends a call after an automated detection in the
+// first-3-minutes screening window. Idempotent: a terminal call is left as is.
+func (s *Service) EndCallForViolation(ctx context.Context, callID string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	_, _, err := s.terminate(ctx, callID, Ended, ReasonModerationViolation, true)
 	return mapErr(err)
 }
 

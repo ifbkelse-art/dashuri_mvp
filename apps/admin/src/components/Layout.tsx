@@ -74,6 +74,7 @@ export function Layout() {
             {reviewer && <NavLink to="/photos">Photo review {badge(counts.photos)}</NavLink>}
             {reviewer && <NavLink to="/reports">Reports &amp; appeals {badge(counts.reports)}</NavLink>}
             {reviewer && <NavLink to="/arrival-photos">Arrival photos</NavLink>}
+            {reviewer && <NavLink to="/moderation">Moderation &amp; strikes</NavLink>}
             {reviewer && <NavLink to="/reels">Reels moderation</NavLink>}
             {(finance || reviewer) && <NavLink to="/gifts">Gifts</NavLink>}
             {finance && <NavLink to="/finance">Finance</NavLink>}

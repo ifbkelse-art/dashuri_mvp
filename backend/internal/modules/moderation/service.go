@@ -166,12 +166,34 @@ func (s *Service) SubmitFrame(ctx context.Context, p auth.Principal, callID stri
 		slog.ErrorContext(ctx, "open automated case", "err", err)
 	}
 	if s.deps.Calls != nil {
-		if err := s.deps.Calls.EndCallForModeration(ctx, c.ID); err != nil {
+		end := s.deps.Calls.EndCallForModeration
+		if v, ok := s.deps.Calls.(ViolationEnder); ok {
+			end = v.EndCallForViolation
+		}
+		if err := end(ctx, c.ID); err != nil {
 			slog.ErrorContext(ctx, "end call for moderation", "err", err)
 			return FrameAccepted{}, err
 		}
 	}
+	// One strike per call and participant, however many frames are flagged.
+	if s.deps.Strikes != nil {
+		conf := score.Explicit()
+		if _, err := s.RecordIncident(ctx, Incident{
+			UserID: p.UserID, Source: SourceVideoCall, Category: "explicit", RelatedType: "call", RelatedID: c.ID,
+			DedupeKey: "video:" + c.ID + ":" + p.UserID, Provider: score.Vendor, Confidence: &conf,
+			Details:     map[string]any{"frame_check_id": checkID, "threshold": s.deps.Threshold},
+			Enforcement: "call_ended",
+		}); err != nil {
+			slog.ErrorContext(ctx, "video violation strike not recorded", "call_id", c.ID, "err", err)
+		}
+	}
 	return FrameAccepted{Accepted: true}, nil
+}
+
+// ViolationEnder is implemented by calls.Service: it ends the call with the
+// end reason "moderation_violation" (automated detection).
+type ViolationEnder interface {
+	EndCallForViolation(ctx context.Context, callID string) error
 }
 
 // MaxGap returns the longest interval in [start, end] without a frame.

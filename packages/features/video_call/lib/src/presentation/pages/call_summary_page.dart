@@ -175,7 +175,10 @@ class _Content extends StatelessWidget {
     }
 
     final duration = DashuriFormat.duration(s.billedSeconds);
-    final moderation = s.endReason == 'moderation';
+    // 'moderation_violation' (automated check in the first 3 minutes) and
+    // 'moderation' (staff enforcement) both end the call for safety.
+    final moderation =
+        s.endReason == 'moderation' || s.endReason == 'moderation_violation';
     final rows = <Widget>[
       SummaryRow(
         label: 'Billed time',

@@ -91,6 +91,7 @@ final class ConversationState extends Equatable {
     this.loadingOlder = false,
     this.failure,
     this.filterNotice = false,
+    this.filterGuidelines = false,
     this.restoredDraft,
     this.sendFailure,
     this.peerReadUpTo,
@@ -117,6 +118,9 @@ final class ConversationState extends Equatable {
 
   /// CH05: the last message was blocked by the contact-details filter.
   final bool filterNotice;
+
+  /// The refused message broke the chat guidelines (not contact details).
+  final bool filterGuidelines;
 
   /// Text to put back in the composer for editing (CH05).
   final String? restoredDraft;
@@ -162,6 +166,7 @@ final class ConversationState extends Equatable {
     bool? loadingOlder,
     Failure? failure,
     bool? filterNotice,
+    bool? filterGuidelines,
     String? restoredDraft,
     Failure? sendFailure,
     DateTime? peerReadUpTo,
@@ -179,6 +184,7 @@ final class ConversationState extends Equatable {
     loadingOlder: loadingOlder ?? this.loadingOlder,
     failure: failure,
     filterNotice: filterNotice ?? this.filterNotice,
+    filterGuidelines: filterGuidelines ?? this.filterGuidelines,
     restoredDraft: restoredDraft,
     sendFailure: sendFailure,
     peerReadUpTo: peerReadUpTo ?? this.peerReadUpTo,
@@ -199,6 +205,7 @@ final class ConversationState extends Equatable {
     loadingOlder,
     failure,
     filterNotice,
+    filterGuidelines,
     restoredDraft,
     sendFailure,
     peerReadUpTo,

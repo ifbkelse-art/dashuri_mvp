@@ -133,9 +133,10 @@ func (r HostsRepo) DecideArrivalPhoto(ctx context.Context, photoID string, decid
 			  captured_at = case when status = 'awaiting_upload' then $10 else captured_at end,
 			  decided_at = $10,
 			  ended_at = case when $11 then $10 else ended_at end,
-			  purge_after = coalesce($12, purge_after)
+			  purge_after = coalesce($12, purge_after),
+			  content_sha256 = coalesce(nullif($13, ''), content_sha256)
 			 where id = $1`,
-			photoID, d.Status, size, w, h, source, d.Score, reason, d.DecidedBy, d.At, ended, d.PurgeAfter); err != nil {
+			photoID, d.Status, size, w, h, source, d.Score, reason, d.DecidedBy, d.At, ended, d.PurgeAfter, d.ContentSHA256); err != nil {
 			return err
 		}
 		if !strings.HasPrefix(d.DecidedBy, "system:") {
@@ -199,4 +200,15 @@ func (r HostsRepo) ArrivalPhotosDueForPurge(ctx context.Context, now time.Time, 
 func (r HostsRepo) MarkArrivalPurged(ctx context.Context, photoID string, at time.Time) error {
 	_, err := r.Pool.Exec(ctx, `update hosting.arrival_photos set purged_at = $2 where id = $1`, photoID, at)
 	return err
+}
+
+// RejectedArrivalHash reports whether an arrival photo with this content
+// fingerprint was rejected before (any host): re-uploading it is refused
+// without a scan.
+func (r HostsRepo) RejectedArrivalHash(ctx context.Context, sha string) (bool, error) {
+	var found bool
+	err := r.Pool.QueryRow(ctx, `select exists (select 1 from hosting.arrival_photos
+		where content_sha256 = $1 and status = 'rejected' and decision_reason is distinct from 'invalid_image'
+		  and decision_reason is distinct from 'too_large')`, sha).Scan(&found)
+	return found, err
 }

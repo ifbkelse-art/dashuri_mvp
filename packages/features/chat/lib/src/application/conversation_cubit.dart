@@ -21,6 +21,10 @@ const newConversationId = 'new';
 const messagingNotAllowed = 'messaging_not_allowed';
 const messageRejected = 'message_rejected';
 
+/// Problem field reason for a message refused by Dashuri's chat guidelines
+/// (prohibited words), as opposed to contact details.
+const guidelinesReason = 'community_guidelines';
+
 /// CH02/CH04/CH05: one conversation. Sends with one idempotency key per
 /// message (reused on retry), shows an optimistic bubble until the server
 /// message replaces it, marks read on open and on new messages.
@@ -449,7 +453,18 @@ class ConversationCubit extends Cubit<ConversationState> {
         }
       case Err(:final failure) when failure.code == messageRejected:
         _replace(bubble.localId, bubble.withStatus(BubbleStatus.rejected));
-        emit(state.copyWith(filterNotice: true, restoredDraft: bubble.body));
+        // The server says which rule refused it; the dictionary itself never
+        // reaches the app.
+        final guidelines =
+            failure is BusinessRuleFailure &&
+            failure.fieldErrors['body'] == guidelinesReason;
+        emit(
+          state.copyWith(
+            filterNotice: true,
+            filterGuidelines: guidelines,
+            restoredDraft: bubble.body,
+          ),
+        );
       // A block (either way) or a restricted account: retrying cannot help.
       case Err(:final failure)
           when failure.code == 'blocked' ||

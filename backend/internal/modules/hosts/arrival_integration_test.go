@@ -523,3 +523,110 @@ func TestArrivalDisabledFlag(t *testing.T) {
 		t.Fatalf("flag off: %v", err)
 	}
 }
+
+// countingScanner counts scans and can fail like a provider outage/timeout.
+type countingScanner struct {
+	score float64
+	err   error
+	calls *int
+}
+
+func (s countingScanner) ExplicitScore(context.Context, []byte) (float64, error) {
+	*s.calls++
+	return s.score, s.err
+}
+
+// withComment inserts a JPEG comment segment after SOI: same pixels,
+// different file bytes (a metadata change).
+func withComment(b []byte, text string) []byte {
+	seg := append([]byte{0xFF, 0xFE, 0, byte(len(text) + 2)}, []byte(text)...)
+	out := append([]byte{}, b[:2]...)
+	out = append(out, seg...)
+	return append(out, b[2:]...)
+}
+
+// Production moderation spec (1 Dec 2026): uncertain and failed scans are
+// never auto-approved; a rejected image cannot come back with new metadata;
+// every rejection (classifier or staff) reports one violation.
+func TestArrivalModerationFailClosedRepeatAndViolations(t *testing.T) {
+	var violations []hosts.ArrivalViolation
+	record := func(_ context.Context, v hosts.ArrivalViolation) { violations = append(violations, v) }
+
+	// Uncertain score → staff review, not shown.
+	calls := 0
+	unsure := newAEnv(t, func(c *hosts.ArrivalConfig) {
+		c.Scanner = countingScanner{score: 0.45, calls: &calls}
+		c.FlagThreshold, c.UncertainThreshold, c.OnViolation = 0.6, 0.3, record
+		c.RejectedHash = nil
+	})
+	uid, up := unsure.offlineHost(t)
+	unsure.online(t, up, true)
+	v, err := unsure.capture(t, up, jpegBytes(t, 400, 400))
+	if err != nil || v.Status != hosts.ArrivalPendingReview {
+		t.Fatalf("uncertain: %+v %v", v, err)
+	}
+	if card := unsure.card(t, uid); card.ArrivalPhoto != nil {
+		t.Fatal("uncertain photo shown")
+	}
+	// Staff reject it → one violation from "staff".
+	if _, err := unsure.svc.DecideArrivalPhotoStaff(unsure.ctx, unsure.staff, v.PhotoId, hosts.ArrivalDecisionRequest{Decision: "reject", Reason: "explicit"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(violations) != 1 || violations[0].Provider != "staff" || violations[0].HostID != uid {
+		t.Fatalf("staff violation %+v", violations)
+	}
+
+	// Provider failure/timeout → staff review (fail closed).
+	down := newAEnv(t, func(c *hosts.ArrivalConfig) {
+		c.Scanner = countingScanner{err: context.DeadlineExceeded, calls: &calls}
+		c.OnViolation = record
+	})
+	_, dp := down.offlineHost(t)
+	down.online(t, dp, true)
+	if v, err := down.capture(t, dp, jpegBytes(t, 420, 420)); err != nil || v.Status != hosts.ArrivalPendingReview {
+		t.Fatalf("provider down: %+v %v", v, err)
+	}
+
+	// Flagged → rejected + violation; the same image again (new metadata)
+	// is refused without a second scan and reports another violation.
+	calls = 0
+	violations = nil
+	var flaggedEnv aEnv
+	flaggedEnv = newAEnv(t, func(c *hosts.ArrivalConfig) {
+		c.Scanner = countingScanner{score: 0.97, calls: &calls}
+		c.FlagThreshold, c.OnViolation = 0.6, record
+		c.RejectedHash = func(ctx context.Context, sha string) (bool, error) {
+			return flaggedEnv.repo.RejectedArrivalHash(ctx, sha)
+		}
+	})
+	_, fp := flaggedEnv.offlineHost(t)
+	flaggedEnv.online(t, fp, true)
+	img := jpegBytes(t, 440, 440)
+	first, err := flaggedEnv.capture(t, fp, img)
+	if err != nil || first.Status != hosts.ArrivalRejected || calls != 1 {
+		t.Fatalf("flagged: %+v %v scans %d", first, err, calls)
+	}
+	again, err := flaggedEnv.capture(t, fp, withComment(img, "edited by app"))
+	if err != nil || again.Status != hosts.ArrivalRejected || again.Reason == nil || *again.Reason != "content_policy_repeat" {
+		t.Fatalf("repeat: %+v %v", again, err)
+	}
+	if calls != 1 {
+		t.Fatalf("repeat image was scanned again (%d scans)", calls)
+	}
+	if len(violations) != 2 || violations[0].PhotoID == violations[1].PhotoID {
+		t.Fatalf("violations %+v", violations)
+	}
+	var stored int
+	_ = flaggedEnv.api.QueryRow(flaggedEnv.ctx, `select count(distinct content_sha256) from hosting.arrival_photos where id = any($1::uuid[])`,
+		[]string{first.PhotoId, again.PhotoId}).Scan(&stored)
+	if stored != 1 {
+		t.Fatalf("fingerprints differ for the same pixels: %d", stored)
+	}
+	// A different, clean image is still scanned normally.
+	clean := newAEnv(t, func(c *hosts.ArrivalConfig) { c.Scanner = countingScanner{score: 0.02, calls: &calls} })
+	_, cp := clean.offlineHost(t)
+	clean.online(t, cp, true)
+	if v, err := clean.capture(t, cp, jpegBytes(t, 460, 460)); err != nil || v.Status != hosts.ArrivalApproved {
+		t.Fatalf("clean: %+v %v", v, err)
+	}
+}

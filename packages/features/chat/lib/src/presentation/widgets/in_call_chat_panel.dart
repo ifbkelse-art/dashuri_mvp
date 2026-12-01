@@ -138,7 +138,11 @@ class _InCallChatPanelState extends State<InCallChatPanel> {
                         child: _body(context, state, cubit, name),
                       ),
                     ),
-                    if (state.filterNotice) const FilterNotice(dense: true),
+                    if (state.filterNotice)
+                      FilterNotice(
+                        dense: true,
+                        guidelines: state.filterGuidelines,
+                      ),
                     if (state.sendFailure != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),

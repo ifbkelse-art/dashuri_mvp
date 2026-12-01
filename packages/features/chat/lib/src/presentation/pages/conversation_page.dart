@@ -160,7 +160,10 @@ class _ConversationPageState extends State<ConversationPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (state.filterNotice) const FilterNotice(),
+                              if (state.filterNotice)
+                                FilterNotice(
+                                  guidelines: state.filterGuidelines,
+                                ),
                               if (state.sendFailure != null)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(

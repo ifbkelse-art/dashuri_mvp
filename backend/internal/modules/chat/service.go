@@ -2,8 +2,12 @@ package chat
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
+	"strconv"
+	"strings"
 	"time"
 
 	"dashuri/backend/internal/modules/textfilter"
@@ -49,6 +53,63 @@ func errMessageRejected() *apperr.Error {
 	e := apperr.BusinessRule("message_rejected", "messages cannot contain phone numbers, UPI IDs, emails or links")
 	e.Fields = map[string]string{"body": textfilter.ReasonContactDetails}
 	return e
+}
+
+// ReasonGuidelines is the problem field reason for a message refused by the
+// prohibited-term check. The copy is neutral and never names the term.
+const ReasonGuidelines = "community_guidelines"
+
+func errGuidelines() *apperr.Error {
+	e := apperr.BusinessRule("message_rejected", "this message goes against Dashuri's chat guidelines")
+	e.Fields = map[string]string{"body": ReasonGuidelines}
+	return e
+}
+
+// screen applies the deterministic prohibited-term check server-side, then
+// the split check over the sender's last few messages (2 minutes). A hit
+// is recorded as a moderation incident before the message is refused.
+func (s *Service) screen(ctx context.Context, senderID, conversationID string, in SendMessageRequest) error {
+	if s.deps.Screen == nil {
+		return nil
+	}
+	category, hit := s.deps.Screen.Check(in.Body)
+	split := false
+	if !hit && s.deps.RecentBodies != nil {
+		now := time.Now()
+		if s.deps.Now != nil {
+			now = s.deps.Now()
+		}
+		prev, err := s.deps.RecentBodies(ctx, conversationID, senderID, now.Add(-SplitWindow), SplitMessages)
+		if err != nil {
+			slog.WarnContext(ctx, "chat: recent messages for split check failed", "err", err)
+		} else if c, ok := s.deps.Screen.CheckSplit(prev, in.Body); ok {
+			category, hit, split = c, true, true
+		}
+	}
+	if !hit {
+		return nil
+	}
+	source := "chat"
+	if in.context() == ContextCall {
+		source = "in_call_chat"
+	}
+	v := TextViolation{SenderID: senderID, ConversationID: conversationID, CallID: in.CallId,
+		Source: source, Category: category, Split: split, DedupeKey: violationKey(senderID, conversationID, in)}
+	slog.InfoContext(ctx, "chat message rejected by prohibited-term check", "source", source, "category", category, "split", split)
+	if s.deps.OnViolation != nil {
+		s.deps.OnViolation(ctx, v)
+	}
+	return errGuidelines()
+}
+
+// violationKey makes a retried send of the same message one incident: the
+// client's message id when present, otherwise the body hash per minute.
+func violationKey(senderID, conversationID string, in SendMessageRequest) string {
+	if in.ClientMessageId != nil && *in.ClientMessageId != "" {
+		return "chat:" + senderID + ":" + *in.ClientMessageId
+	}
+	sum := sha256.Sum256([]byte(conversationID + "|" + strings.ToLower(strings.TrimSpace(in.Body))))
+	return "chat:" + senderID + ":" + hex.EncodeToString(sum[:12]) + ":" + strconv.FormatInt(time.Now().Unix()/60, 10)
 }
 
 // canMessage applies the messaging rules from the sender to the peer:
@@ -265,6 +326,9 @@ func (s *Service) SendMessage(ctx context.Context, p auth.Principal, conversatio
 		return ChatMessage{}, internal(err)
 	}
 	if err := s.canMessage(ctx, repo, p, peerID); err != nil {
+		return ChatMessage{}, err
+	}
+	if err := s.screen(ctx, p.UserID, conversationId, in); err != nil {
 		return ChatMessage{}, err
 	}
 	if textfilter.ContainsContactDetails(in.Body) {

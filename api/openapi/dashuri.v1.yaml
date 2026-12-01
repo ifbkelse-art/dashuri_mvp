@@ -2202,6 +2202,270 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/admin/moderation/events:
+    get:
+      operationId: listModerationEvents
+      tags:
+        - admin
+      summary: "Moderation incidents (chat word filter, arrival photos, video checks), newest first. Never message text or images."
+      parameters:
+        - name: user_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+      x-required-roles:
+        - moderator
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/admin/moderation/users:
+    get:
+      operationId: listFlaggedUsers
+      tags:
+        - admin
+      summary: "Users with moderation events (strike counts), or suspended accounts with ?suspended=true."
+      parameters:
+        - name: suspended
+          in: query
+          required: false
+          schema:
+            type: string
+      x-required-roles:
+        - moderator
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/admin/moderation/users/{userId}:
+    get:
+      operationId: getUserStrikes
+      tags:
+        - admin
+      summary: "A user's strike summary, suspension reason and moderation history."
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      x-required-roles:
+        - moderator
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/admin/moderation/events/{eventId}/reverse:
+    post:
+      operationId: reverseModerationEvent
+      tags:
+        - admin
+      summary: "Reverse a strike (once; never your own). Lowers the active strike count; does not lift a suspension. Audited. Requires Idempotency-Key."
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+      x-required-roles:
+        - moderator
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/admin/moderation/users/{userId}/unsuspend:
+    post:
+      operationId: unsuspendUser
+      tags:
+        - admin
+      summary: "Lift a suspension (admin). Audited. Requires Idempotency-Key."
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+      x-required-roles:
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/admin/moderation/policy:
+    get:
+      operationId: getModerationPolicy
+      tags:
+        - admin
+      summary: "Strike policy: suspend threshold (default 5) and which sources give strikes."
+      x-required-roles:
+        - moderator
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+    put:
+      operationId: updateModerationPolicy
+      tags:
+        - admin
+      summary: "Change the strike policy (admin). Audited. Requires Idempotency-Key."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - suspend_threshold
+              properties:
+                suspend_threshold:
+                  type: integer
+                chat_strikes:
+                  type: boolean
+                photo_strikes:
+                  type: boolean
+                video_strikes:
+                  type: boolean
+      x-required-roles:
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/admin/moderation/terms:
+    get:
+      operationId: listBlockedTerms
+      tags:
+        - admin
+      summary: "Chat dictionary (admin only; never sent to clients)."
+      x-required-roles:
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: addBlockedTerm
+      tags:
+        - admin
+      summary: "Add a word or phrase to the chat dictionary (admin). Requires Idempotency-Key."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - term
+              properties:
+                term:
+                  type: string
+                match:
+                  type: string
+                category:
+                  type: string
+      x-required-roles:
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/admin/moderation/terms/{termId}/enabled:
+    post:
+      operationId: setBlockedTermEnabled
+      tags:
+        - admin
+      summary: "Turn a dictionary entry on or off (admin). Requires Idempotency-Key."
+      parameters:
+        - name: termId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - enabled
+              properties:
+                enabled:
+                  type: boolean
+      x-required-roles:
+        - admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
   /v1/admin/moderation/queue:
     get:
       operationId: listModerationQueue

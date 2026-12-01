@@ -19,6 +19,7 @@ Failure failureFromProblem(int? status, Object? body) {
           ? BusinessRuleFailure(
               code: (map['rule'] as String?) ?? code,
               message: detail,
+              fieldErrors: _fieldErrors(map['errors']),
             )
           : ConflictFailure(code: code, message: detail),
     429 => RateLimitedFailure(

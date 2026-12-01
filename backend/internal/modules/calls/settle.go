@@ -65,7 +65,7 @@ func (s *Service) terminate(ctx context.Context, id string, to Phase, reason str
 		if s.deps.OnTerminated != nil {
 			s.deps.OnTerminated(ctx, out.ID)
 		}
-		if reason == "moderation" {
+		if reason == ReasonModeration || reason == ReasonModerationViolation {
 			s.publish(ctx, "call:"+out.ID, "call.moderation_ended", map[string]any{"call_id": out.ID})
 		}
 	}

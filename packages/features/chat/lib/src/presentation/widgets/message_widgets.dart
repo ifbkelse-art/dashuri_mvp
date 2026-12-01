@@ -279,9 +279,13 @@ class MessageBubble extends StatelessWidget {
 
 /// CH05 notice: the contact-details filter refused the last message.
 class FilterNotice extends StatelessWidget {
-  const FilterNotice({super.key, this.dense = false});
+  const FilterNotice({super.key, this.dense = false, this.guidelines = false});
 
   final bool dense;
+
+  /// The message broke the chat guidelines (rather than sharing contact
+  /// details). Neutral copy; the refused words are never named.
+  final bool guidelines;
 
   @override
   Widget build(BuildContext context) {
@@ -306,16 +310,22 @@ class FilterNotice extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Keep conversations on Dashuri',
+                  guidelines
+                      ? "This message wasn't sent"
+                      : 'Keep conversations on Dashuri',
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: tone.onContainer,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "Phone numbers, UPI IDs, emails and links aren't allowed in "
-                  'messages. This protects you from scams. Edit your message '
-                  'and send it again.',
+                  guidelines
+                      ? "It goes against Dashuri's chat guidelines. Please keep "
+                            'conversations respectful. Repeated violations can '
+                            'lead to your account being suspended.'
+                      : "Phone numbers, UPI IDs, emails and links aren't allowed "
+                            'in messages. This protects you from scams. Edit '
+                            'your message and send it again.',
                   maxLines: dense ? 3 : null,
                   overflow: dense ? TextOverflow.ellipsis : null,
                   style: theme.textTheme.bodySmall?.copyWith(

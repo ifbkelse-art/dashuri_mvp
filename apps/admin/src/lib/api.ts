@@ -1,3 +1,4 @@
+import type { BlockedTerm, ModerationEvent, StrikePolicy, StrikeSummary } from './moderationTypes';
 import type {
   AdminGift,
   AdminGiftTransaction,
@@ -234,6 +235,30 @@ export class AdminApi {
     );
 
   // Arrival photos (2026-11-26). Opening the queue is an audited view.
+  // Moderation strikes, suspensions, word list, policy.
+  moderationEvents = (filter: { userId?: string; source?: string } = {}) => {
+    const q = new URLSearchParams();
+    if (filter.userId) q.set('user_id', filter.userId);
+    if (filter.source) q.set('source', filter.source);
+    const qs = q.toString();
+    return this.request<Items<ModerationEvent>>('GET', `/v1/admin/moderation/events${qs ? `?${qs}` : ''}`);
+  };
+  moderationUsers = (suspended = false) =>
+    this.request<Items<StrikeSummary>>('GET', `/v1/admin/moderation/users${suspended ? '?suspended=true' : ''}`);
+  moderationUser = (userId: string) =>
+    this.request<{ summary: StrikeSummary; events: ModerationEvent[] }>('GET', `/v1/admin/moderation/users/${encodeURIComponent(userId)}`);
+  reverseEvent = (eventId: string, reason: string) =>
+    this.request<ModerationEvent>('POST', `/v1/admin/moderation/events/${encodeURIComponent(eventId)}/reverse`, { reason }, true);
+  unsuspend = (userId: string, reason: string) =>
+    this.request<StrikeSummary>('POST', `/v1/admin/moderation/users/${encodeURIComponent(userId)}/unsuspend`, { reason }, true);
+  moderationPolicy = () => this.request<StrikePolicy>('GET', '/v1/admin/moderation/policy');
+  updateModerationPolicy = (p: StrikePolicy) => this.request<StrikePolicy>('PUT', '/v1/admin/moderation/policy', p, true);
+  blockedTerms = () => this.request<Items<BlockedTerm>>('GET', '/v1/admin/moderation/terms');
+  addBlockedTerm = (t: { term: string; match: string; category: string }) =>
+    this.request<BlockedTerm>('POST', '/v1/admin/moderation/terms', t, true);
+  setBlockedTermEnabled = (id: string, enabled: boolean) =>
+    this.request<BlockedTerm>('POST', `/v1/admin/moderation/terms/${encodeURIComponent(id)}/enabled`, { enabled }, true);
+
   arrivalQueue = () => this.request<Items<ArrivalQueueItem>>('GET', '/v1/admin/arrival-photos?limit=50');
   decideArrival = (photoId: string, decision: 'approve' | 'reject' | 'remove', reason?: string) =>
     this.request<ArrivalQueueItem>('POST', `/v1/admin/arrival-photos/${encodeURIComponent(photoId)}/decision`, { decision, reason: reason ?? '' }, true);

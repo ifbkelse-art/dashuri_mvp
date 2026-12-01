@@ -3,6 +3,8 @@ package hosts
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"image/jpeg"
@@ -93,6 +95,8 @@ type ArrivalDecision struct {
 	DecidedBy        string
 	At               time.Time
 	PurgeAfter       *time.Time
+	// ContentSHA256 fingerprints the re-encoded JPEG (metadata stripped).
+	ContentSHA256 string
 }
 
 // Errors from ArrivalRepository.
@@ -166,6 +170,24 @@ type ArrivalConfig struct {
 	// rejected photos 7 days for appeal/review).
 	Retention         time.Duration
 	RejectedRetention time.Duration
+	// UncertainThreshold: a score at or above it but below FlagThreshold is
+	// not approved automatically; it waits for staff review (default 0.3).
+	UncertainThreshold float64
+	// RejectedHash reports whether this exact image (re-encoded, so file
+	// metadata does not matter) was rejected before. Optional.
+	RejectedHash func(ctx context.Context, sha256hex string) (bool, error)
+	// OnViolation records a rejected photo as a moderation incident
+	// (strike policy). provider is the classifier vendor or "staff".
+	OnViolation func(ctx context.Context, v ArrivalViolation)
+}
+
+// ArrivalViolation is a rejected arrival photo, for the strike system.
+type ArrivalViolation struct {
+	HostID   string
+	PhotoID  string
+	Provider string
+	Score    *float64
+	Reason   string
 }
 
 // ---------------------------------------------------------------- wire types
@@ -369,22 +391,44 @@ func (s *Service) ConfirmArrivalPhoto(ctx context.Context, p auth.Principal, pho
 	if err := a.Store.Put(ctx, ph.StoragePath, "image/jpeg", clean); err != nil {
 		return ArrivalPhotoView{}, apperr.Unavailable("storage_error", "the photo could not be stored; try again")
 	}
-	d := ArrivalDecision{ByteSize: len(clean), Width: w, Height: h, At: now, DecidedBy: "system:arrival"}
+	sum := sha256.Sum256(clean)
+	d := ArrivalDecision{ByteSize: len(clean), Width: w, Height: h, At: now, DecidedBy: "system:arrival",
+		ContentSHA256: hex.EncodeToString(sum[:])}
+	repeat := false
+	if a.RejectedHash != nil {
+		var herr error
+		if repeat, herr = a.RejectedHash(ctx, d.ContentSHA256); herr != nil {
+			slog.WarnContext(ctx, "arrival photo: repeat check failed", "err", herr)
+		}
+	}
 	switch {
+	case repeat:
+		// The same image was rejected before: refuse without spending a scan.
+		d.Status, d.ModerationSource, d.Reason = ArrivalRejected, "classifier", "content_policy_repeat"
+		purge := now.Add(s.rejectedRetention())
+		d.PurgeAfter = &purge
 	case a.Scanner != nil:
 		score, err := a.Scanner.ExplicitScore(ctx, clean)
 		threshold := a.FlagThreshold
 		if threshold <= 0 {
 			threshold = 0.6
 		}
+		uncertain := a.UncertainThreshold
+		if uncertain <= 0 || uncertain > threshold {
+			uncertain = 0.3
+		}
 		switch {
 		case err != nil:
+			// Fail closed: provider error or timeout → staff review.
 			slog.WarnContext(ctx, "arrival photo scan failed; queued for review", "err", err)
-			d.Status, d.ModerationSource = ArrivalPendingReview, "staff"
+			d.Status, d.ModerationSource, d.Reason = ArrivalPendingReview, "staff", "scan_unavailable"
 		case score >= threshold:
 			d.Status, d.ModerationSource, d.Score, d.Reason = ArrivalRejected, "classifier", &score, "content_policy"
 			purge := now.Add(s.rejectedRetention())
 			d.PurgeAfter = &purge
+		case score >= uncertain:
+			// Uncertain: never auto-approved; staff decide.
+			d.Status, d.ModerationSource, d.Score, d.Reason = ArrivalPendingReview, "staff", &score, "uncertain"
 		default:
 			d.Status, d.ModerationSource, d.Score = ArrivalApproved, "classifier", &score
 		}
@@ -404,6 +448,9 @@ func (s *Service) ConfirmArrivalPhoto(ctx context.Context, p auth.Principal, pho
 	})
 	if err != nil {
 		return ArrivalPhotoView{}, mapArrivalErr(err)
+	}
+	if got.Status == ArrivalRejected && a.OnViolation != nil {
+		a.OnViolation(ctx, ArrivalViolation{HostID: p.UserID, PhotoID: photoID, Provider: "classifier", Score: d.Score, Reason: d.Reason})
 	}
 	return s.arrivalView(ctx, a, got), nil
 }
@@ -572,6 +619,9 @@ func (s *Service) DecideArrivalPhotoStaff(ctx context.Context, p auth.Principal,
 	})
 	if err != nil {
 		return ArrivalQueueItem{}, mapArrivalErr(err)
+	}
+	if in.Decision == "reject" && a.OnViolation != nil {
+		a.OnViolation(ctx, ArrivalViolation{HostID: got.HostID, PhotoID: got.ID, Provider: "staff", Reason: strings.TrimSpace(in.Reason)})
 	}
 	return ArrivalQueueItem{PhotoId: got.ID, HostUserId: got.HostID, HostName: got.HostName, Status: got.Status,
 		CapturedAt: got.CapturedAt, SessionOpen: got.SessionOpen}, nil

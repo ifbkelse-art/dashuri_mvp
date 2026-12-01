@@ -362,3 +362,25 @@ func (r ChatRepo) SetWhoCanMessage(ctx context.Context, userID, value string) er
 	_, err := r.Pool.Exec(ctx, `update identity.accounts set who_can_message = $2 where id = $1`, userID, value)
 	return err
 }
+
+// RecentBodies returns the sender's latest text messages in the
+// conversation since a time, oldest first (chat split-word check).
+func (r ChatRepo) RecentBodies(ctx context.Context, conversationID, senderID string, since time.Time, limit int) ([]string, error) {
+	rows, err := r.Pool.Query(ctx, `select body from (
+		select body, sent_at from chat.messages
+		where conversation_id = $1 and sender_id = $2 and sent_at >= $3 and body is not null
+		order by sent_at desc limit $4) t order by sent_at`, conversationID, senderID, since, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var b string
+		if err := rows.Scan(&b); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}

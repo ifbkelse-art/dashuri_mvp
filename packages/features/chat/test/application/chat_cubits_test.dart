@@ -299,6 +299,27 @@ void main() {
       await c.close();
     });
 
+    test('community guidelines refusal shows the guidelines notice', () async {
+      newestPage([]);
+      when(() => send(any())).thenAnswer(
+        (_) async => const Err(
+          BusinessRuleFailure(
+            code: messageRejected,
+            fieldErrors: {'body': guidelinesReason},
+          ),
+        ),
+      );
+      final c = build(known: meera);
+      await c.start();
+      await c.send('some rude words');
+      await Future<void>.delayed(Duration.zero);
+      expect(c.state.bubbles.single.status, BubbleStatus.rejected);
+      expect(c.state.filterNotice, isTrue);
+      expect(c.state.filterGuidelines, isTrue);
+      expect(c.state.restoredDraft, 'some rude words');
+      await c.close();
+    });
+
     test('messaging_not_allowed on send → restricted', () async {
       newestPage([]);
       when(() => send(any())).thenAnswer(

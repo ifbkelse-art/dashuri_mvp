@@ -3,9 +3,9 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"dashuri/backend/internal/adapters/postgres"
-	"dashuri/backend/internal/adapters/sightengine"
 	"dashuri/backend/internal/adapters/supabase"
 	"dashuri/backend/internal/modules/hosts"
 	"dashuri/backend/internal/modules/moderation"
@@ -24,7 +24,10 @@ func wireHosts(env wiring.Env) *hosts.Service {
 			Store:                arrivalStore{arrivalPhotoStorage(env)},
 			Scanner:              arrivalScanner(env),
 			FlagThreshold:        moderation.DefaultFlagThreshold,
+			UncertainThreshold:   0.3,
 			AutoApproveUnscanned: env.Config.ArrivalPhotoAutoApproveUnscanned,
+			RejectedHash:         repo.RejectedArrivalHash,
+			OnViolation:          arrivalViolationRecorder(env),
 		}
 	}
 	return hosts.NewService(d)
@@ -63,14 +66,44 @@ func (s arrivalStore) Download(ctx context.Context, path string, maxBytes int64)
 }
 
 // arrivalScanner scores arrival photos with the call-moderation classifier
-// when MODERATION_ENABLED and Sightengine credentials are set (paid per
-// image; nil otherwise → photos wait for a moderator unless
-// ARRIVAL_PHOTO_AUTO_APPROVE_UNSCANNED).
+// (MODERATION_PROVIDER: Stream or Sightengine) when MODERATION_ENABLED and
+// its credentials are set; nil otherwise → photos wait for a moderator
+// (ARRIVAL_PHOTO_AUTO_APPROVE_UNSCANNED is refused in production).
 func arrivalScanner(env wiring.Env) hosts.ImageScanner {
-	if !env.Config.ModerationEnabled || env.Config.SightengineUser == "" || env.Config.SightengineSecret == "" {
+	if !env.Config.ModerationEnabled {
 		return nil
 	}
-	return classifierScanner{sightengine.New(env.Config.SightengineUser, env.Config.SightengineSecret, env.HTTP)}
+	c := frameClassifier(env)
+	if c == nil {
+		return nil
+	}
+	return classifierScanner{c}
+}
+
+// arrivalViolationRecorder records a rejected arrival photo as a moderation
+// incident: one per photo (classifier and staff rejections share the key).
+func arrivalViolationRecorder(env wiring.Env) func(ctx context.Context, v hosts.ArrivalViolation) {
+	mod := BuildModeration(env)
+	return func(ctx context.Context, v hosts.ArrivalViolation) {
+		category := "explicit"
+		if v.Provider == "classifier" {
+			v.Provider = env.Config.ModerationProvider
+			if v.Provider == "" {
+				v.Provider = "sightengine"
+			}
+		}
+		if v.Reason == "content_policy_repeat" {
+			category = "explicit_repeat"
+		}
+		if _, err := mod.RecordIncident(ctx, moderation.Incident{
+			UserID: v.HostID, Source: moderation.SourceArrivalPhoto, Category: category,
+			RelatedType: "arrival_photo", RelatedID: v.PhotoID, DedupeKey: "arrival:" + v.PhotoID,
+			Provider: v.Provider, Confidence: v.Score, Details: map[string]any{"reason": v.Reason},
+			Enforcement: "photo_rejected",
+		}); err != nil {
+			slog.ErrorContext(ctx, "arrival violation not recorded", "photo_id", v.PhotoID, "err", err)
+		}
+	}
 }
 
 type classifierScanner struct{ c moderation.NudityClassifier }

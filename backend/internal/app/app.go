@@ -80,7 +80,9 @@ func New(cfg config.Config, pool *pgxpool.Pool) http.Handler {
 	purchases.Routes(mux, wirePurchases(env), stack)
 	safety.Routes(mux, wireSafety(env), stack)
 	notifications.Routes(mux, wireNotifications(env), stack)
-	moderation.Routes(mux, wireModeration(env), stack)
+	mod := wireModeration(env)
+	moderation.Routes(mux, mod, stack)
+	moderation.StrikeRoutes(mux, mod, stack)
 	admin.Routes(mux, wireAdmin(env), stack)
 	// MVP modules added after the foundation scaffold are mounted below.
 	mountMVPModules(mux, env, stack)
