@@ -9,6 +9,7 @@ import '../application/host_calls_cubit.dart';
 import '../application/host_dashboard_cubit.dart';
 import '../application/host_earnings_cubit.dart';
 import '../application/host_gifts_cubit.dart';
+import '../application/host_payout_method_cubit.dart';
 import '../application/host_payouts_cubit.dart';
 import '../application/host_profile_setup_cubit.dart';
 import '../application/host_profile_tab_cubit.dart';
@@ -212,7 +213,10 @@ final class HostRoutes implements TabFeatureRoutes {
     ),
     GoRoute(
       path: RoutePaths.hostPayoutMethod,
-      builder: (context, state) => const HostPayoutMethodPage(),
+      builder: (context, state) => BlocProvider(
+        create: (_) => _sl<HostPayoutMethodCubit>()..load(),
+        child: const HostPayoutMethodPage(),
+      ),
     ),
     GoRoute(
       path: RoutePaths.hostSettings,

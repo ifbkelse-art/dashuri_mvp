@@ -8,6 +8,7 @@ import '../application/host_calls_cubit.dart';
 import '../application/host_dashboard_cubit.dart';
 import '../application/host_earnings_cubit.dart';
 import '../application/host_gifts_cubit.dart';
+import '../application/host_payout_method_cubit.dart';
 import '../application/host_payouts_cubit.dart';
 import '../application/host_presence_controller.dart';
 import '../application/host_profile_setup_cubit.dart';
@@ -18,6 +19,7 @@ import '../application/host_verification_cubit.dart';
 import '../application/host_withdraw_cubit.dart';
 import '../application/verified_host_cubit.dart';
 import '../data/datasources/host_beans_remote_data_source.dart';
+import '../data/datasources/host_payout_method_remote_data_source.dart';
 import '../data/datasources/host_profile_remote_data_source.dart';
 import '../data/datasources/host_remote_data_source.dart';
 import '../data/datasources/host_session_remote_data_source.dart';
@@ -165,6 +167,12 @@ void registerHostFeature(GetIt sl) {
     )
     ..registerFactory<HostPayoutsCubit>(
       () => HostPayoutsCubit(sl<ListWithdrawals>()),
+    )
+    ..registerFactory<HostPayoutMethodCubit>(
+      () => HostPayoutMethodCubit(
+        HostPayoutMethodRemoteDataSource(sl<ApiClient>()),
+        payoutsEnabled: sl.isRegistered<HostPayoutsEnabled>(),
+      ),
     )
     ..registerFactory<HostCallsCubit>(() => HostCallsCubit(sl<ListHostCalls>()))
     ..registerFactory<HostProfileTabCubit>(

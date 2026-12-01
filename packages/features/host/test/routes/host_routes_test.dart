@@ -2,12 +2,20 @@ import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:feature_host/feature_host.dart';
+// ignore: implementation_imports
+import 'package:feature_host/src/application/host_payout_method_cubit.dart';
+// ignore: implementation_imports
+import 'package:feature_host/src/data/datasources/host_payout_method_remote_data_source.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mocktail/mocktail.dart';
 
+
 import '../helpers.dart';
+
+class _NoPayoutMethodSource extends Mock
+    implements HostPayoutMethodRemoteDataSource {}
 
 void main() {
   setUpAll(registerHostFallbacks);
@@ -193,6 +201,10 @@ void _registerCubits(GetIt sl) {
     ..registerFactory(() => HostEarningsCubit(sl()))
     ..registerFactory(() => HostWithdrawCubit(sl(), sl()))
     ..registerFactory(() => HostPayoutsCubit(sl()))
+    ..registerFactory(
+      () =>
+          HostPayoutMethodCubit(_NoPayoutMethodSource(), payoutsEnabled: false),
+    )
     ..registerFactory(() => HostCallsCubit(sl()))
     ..registerFactory(
       () => HostProfileTabCubit(sl(), sl(), sl(), sl<HostPresenceController>()),

@@ -57,7 +57,14 @@ final class ApiClient {
     String path, {
     required Decoder<T> decode,
     JsonMap? body,
-  }) => _send('PUT', path, decode: decode, body: body);
+    IdempotencyKey? idempotencyKey,
+  }) => _send(
+    'PUT',
+    path,
+    decode: decode,
+    body: body,
+    idempotencyKey: idempotencyKey,
+  );
 
   Future<Result<T>> patch<T>(
     String path, {

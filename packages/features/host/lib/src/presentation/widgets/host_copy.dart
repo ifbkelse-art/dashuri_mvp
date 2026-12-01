@@ -37,6 +37,15 @@ String hostFailureMessage(Failure failure) => switch (failure.code) {
     "You don't have that many withdrawable Beans. We've refreshed your balance.",
   'kyc_required' => 'Finish identity verification before withdrawing.',
   'payout_method_missing' => 'Add a payout method before withdrawing.',
+  'upi_only' => 'Payouts go to a UPI ID for now. Add your UPI ID.',
+  'payout_method_in_use' =>
+    'This UPI ID is already used by another account. Use a UPI ID in your own name.',
+  'payout_method_rejected' =>
+    "We couldn't use that UPI ID. Check it and try again.",
+  'withdrawal_in_progress' =>
+    'You can change your UPI ID after your current withdrawal is paid.',
+  'too_many_method_changes' =>
+    "You've changed your payout method too many times today. Try again tomorrow.",
   'account_restricted' =>
     'Your account is restricted. See Settings → Account status for details.',
   'rate_limited' => 'Too many attempts. Please wait a moment and try again.',

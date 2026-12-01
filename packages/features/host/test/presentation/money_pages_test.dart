@@ -1,11 +1,18 @@
 import 'package:dashuri_core/dashuri_core.dart';
 import 'package:feature_host/feature_host.dart';
+// ignore: implementation_imports
+import 'package:feature_host/src/application/host_payout_method_cubit.dart';
+// ignore: implementation_imports
+import 'package:feature_host/src/data/datasources/host_payout_method_remote_data_source.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers.dart';
+
+class _MockPayoutMethodSource extends Mock
+    implements HostPayoutMethodRemoteDataSource {}
 
 void main() {
   setUpAll(registerHostFallbacks);
@@ -222,10 +229,41 @@ void main() {
         expect(find.text('Failed · returned'), findsOneWidget);
       });
 
-      testWidgets('payout method page at $name has no form', (tester) async {
-        await pumpHostPage(tester, const HostPayoutMethodPage(), size: size);
-        expect(find.text('Available after payouts launch'), findsOneWidget);
-        expect(find.byType(TextField), findsNothing);
+      testWidgets(
+        'payout method page at $name has no form before payouts open',
+        (tester) async {
+          await pumpHostPage(
+            tester,
+            BlocProvider(
+              create: (_) => HostPayoutMethodCubit(
+                _MockPayoutMethodSource(),
+                payoutsEnabled: false,
+              )..load(),
+              child: const HostPayoutMethodPage(),
+            ),
+            size: size,
+          );
+          expect(find.text('Available after payouts launch'), findsOneWidget);
+          expect(find.byType(TextField), findsNothing);
+        },
+      );
+
+      testWidgets('payout method page at $name adds a UPI ID', (tester) async {
+        final source = _MockPayoutMethodSource();
+        when(source.get).thenAnswer((_) async => const Success(null));
+        await pumpHostPage(
+          tester,
+          BlocProvider(
+            create: (_) => HostPayoutMethodCubit(source)..load(),
+            child: const HostPayoutMethodPage(),
+          ),
+          size: size,
+        );
+        expect(find.text('Add your UPI ID'), findsOneWidget);
+        await tester.tap(find.text('Add UPI ID'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsNWidgets(2));
+        expect(find.text('Save UPI ID'), findsOneWidget);
       });
     }
 

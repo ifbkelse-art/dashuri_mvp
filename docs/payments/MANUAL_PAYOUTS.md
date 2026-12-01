@@ -57,8 +57,9 @@ Finance role, `Idempotency-Key` required, audited
 
 - **TDS**: the CA must decide the section and rate (e.g. 194-O / 194J).
   Withdrawals currently carry `tds_paise = 0`.
-- **Host app**: the app has the withdrawal screen but no screen to add a UPI
-  id yet; add it before enabling `PAYOUTS_ENABLED` and `DASHURI_PAYOUTS_ENABLED`.
+- **Host app**: Earnings → Payout method lets the host add or change a UPI
+  id (shown only when the build has `DASHURI_PAYOUTS_ENABLED`). Enable
+  `PAYOUTS_ENABLED` (server) and `DASHURI_PAYOUTS_ENABLED` (app) together.
 - **Bank limits and charges**: check SBI's UPI limit per transfer and per day
   on the current account, and any charges, for your weekly batch size.
 - Keep the bank statement: reconcile each week's UTRs against it.
