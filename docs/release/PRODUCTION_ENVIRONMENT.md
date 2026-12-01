@@ -27,7 +27,7 @@ To make room on Supabase's free plan, the unrelated project `youarenotalone-stag
 - [x] Artifact Registry repository `dashuri` created.
 - [x] Supabase project `dashuri-prod` created.
 - [x] Database: 26 migrations, `api_service` login, `database-url` secret (1 Dec 2026; security advisor clean).
-- [ ] Supabase Auth settings (founder, in the dashboard), see below.
+- [x] Supabase Auth: sign-ups off, email off, phone on (placeholder Twilio), anonymous off; secret key `dashuri_api` stored as `supabase-secret-key`. Verified 1 Dec: admin create + password sign-in OK, public signup 422.
 - [ ] Firebase on `dashuri-prod` (founder, in the console), see below.
 - [ ] Stream production app (founder), see below.
 - [ ] Secrets (founder, with `scripts/prod-secret.sh`), see below.
@@ -56,8 +56,8 @@ Paste the **database password** when asked; nothing is shown as you type. The sc
 - **Authentication → Sign In / Providers:**
   - **Phone:** enabled. Users sign in with phone and a one-time password that the API sets, so the SMS provider fields can stay empty or use dummy values.
   - **Email:** disabled, so sign-up is phone only (#13).
-  - **Allow new users to sign up:** on. The API creates users through the admin API.
-- **Project Settings → API Keys:** create or copy a **secret key** (`sb_secret_…`) and store it:
+  - **Allow new users to sign up:** OFF. The API creates users through the admin API, which works with sign-ups off; public sign-up is blocked.
+- **Project Settings → API Keys:** create a **secret key** named `dashuri_api` (lowercase and underscores only) and store it:
 
 ```bash
 scripts/prod-secret.sh supabase-secret-key
