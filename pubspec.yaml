@@ -47,7 +47,8 @@ melos:
         concurrency: 4
     format:check:
       description: Fail if any Dart file is not formatted.
-      run: dart format --output=none --set-exit-if-changed apps packages tool
+      # Tracked files only: local build output (e.g. iOS SourcePackages) is not ours.
+      run: git ls-files -z -- 'apps/*.dart' 'packages/*.dart' 'tool/*.dart' | xargs -0 dart format --output=none --set-exit-if-changed
     test:
       description: All tests — pure-Dart packages with `dart test`, Flutter packages with `flutter test`.
       run: melos run test:dart && melos run test:flutter

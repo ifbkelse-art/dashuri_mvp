@@ -8,6 +8,10 @@ import 'package:feature_host/src/application/host_payout_method_cubit.dart';
 import 'package:feature_host/src/data/datasources/host_payout_method_remote_data_source.dart';
 // ignore: implementation_imports
 import 'package:feature_host/src/domain/entities/payout_method.dart';
+// ignore: implementation_imports
+import 'package:feature_host/src/domain/usecases/get_payout_method.dart';
+// ignore: implementation_imports
+import 'package:feature_host/src/domain/usecases/set_upi_payout_method.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final class _Tokens implements AccessTokenProvider {
@@ -81,21 +85,31 @@ void main() {
   });
 
   test('no method yet (404) shows the add state', () async {
-    final cubit = HostPayoutMethodCubit(source);
+    final cubit = HostPayoutMethodCubit(
+      GetPayoutMethod(source),
+      SetUpiPayoutMethod(source),
+    );
     await cubit.load();
     expect(cubit.state.phase, PayoutMethodPhase.viewing);
     expect(cubit.state.method, isNull);
   });
 
   test('before withdrawals open nothing is requested', () async {
-    final cubit = HostPayoutMethodCubit(source, payoutsEnabled: false);
+    final cubit = HostPayoutMethodCubit(
+      GetPayoutMethod(source),
+      SetUpiPayoutMethod(source),
+      payoutsEnabled: false,
+    );
     await cubit.load();
     expect(cubit.state.phase, PayoutMethodPhase.disabled);
     expect(server.requests, isEmpty);
   });
 
   test('invalid input is caught before any request', () async {
-    final cubit = HostPayoutMethodCubit(source)..edit();
+    final cubit = HostPayoutMethodCubit(
+      GetPayoutMethod(source),
+      SetUpiPayoutMethod(source),
+    )..edit();
     await cubit.save(holderName: '1', vpa: 'not-a-upi-id');
     expect(cubit.state.phase, PayoutMethodPhase.editing);
     expect(cubit.state.nameError && cubit.state.vpaError, isTrue);
@@ -104,7 +118,10 @@ void main() {
 
   test('saving sends a normalized UPI id with an idempotency key', () async {
     server.routes['PUT /v1/host/payout-method'] = (200, _saved);
-    final cubit = HostPayoutMethodCubit(source)..edit();
+    final cubit = HostPayoutMethodCubit(
+      GetPayoutMethod(source),
+      SetUpiPayoutMethod(source),
+    )..edit();
     await cubit.save(holderName: '  Rita   Sharma ', vpa: ' Rita.S@OkSBI ');
     expect(cubit.state.phase, PayoutMethodPhase.viewing);
     expect(cubit.state.justSaved, isTrue);
@@ -125,7 +142,10 @@ void main() {
       409,
       {'code': 'business_rule', 'rule': 'payout_method_in_use', 'detail': 'x'},
     );
-    final cubit = HostPayoutMethodCubit(source)..edit();
+    final cubit = HostPayoutMethodCubit(
+      GetPayoutMethod(source),
+      SetUpiPayoutMethod(source),
+    )..edit();
     await cubit.save(holderName: 'Rita Sharma', vpa: 'shared@oksbi');
     expect(cubit.state.phase, PayoutMethodPhase.editing);
     expect(cubit.state.failure?.code, 'payout_method_in_use');
@@ -146,7 +166,10 @@ void main() {
         ],
       },
     );
-    final cubit = HostPayoutMethodCubit(source)..edit();
+    final cubit = HostPayoutMethodCubit(
+      GetPayoutMethod(source),
+      SetUpiPayoutMethod(source),
+    )..edit();
     await cubit.save(holderName: 'Rita Sharma', vpa: 'rita@oksbi');
     expect(cubit.state.vpaError, isTrue);
     expect(cubit.state.nameError, isFalse);

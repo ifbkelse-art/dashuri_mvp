@@ -2,8 +2,9 @@ import 'package:bloc/bloc.dart';
 import 'package:dashuri_core/dashuri_core.dart';
 import 'package:equatable/equatable.dart';
 
-import '../data/datasources/host_payout_method_remote_data_source.dart';
 import '../domain/entities/payout_method.dart';
+import '../domain/usecases/get_payout_method.dart';
+import '../domain/usecases/set_upi_payout_method.dart';
 
 enum PayoutMethodPhase {
   loading,
@@ -67,10 +68,11 @@ final class HostPayoutMethodState extends Equatable {
 /// H20 payout method: the host adds the UPI id payouts go to. One
 /// idempotency key per entered UPI id, reused on retry.
 final class HostPayoutMethodCubit extends Cubit<HostPayoutMethodState> {
-  HostPayoutMethodCubit(this._source, {this.payoutsEnabled = true})
+  HostPayoutMethodCubit(this._get, this._setUpi, {this.payoutsEnabled = true})
     : super(const HostPayoutMethodState());
 
-  final HostPayoutMethodRemoteDataSource _source;
+  final GetPayoutMethod _get;
+  final SetUpiPayoutMethod _setUpi;
   final bool payoutsEnabled;
   IdempotencyKey? _key;
   String? _keyFor;
@@ -81,7 +83,7 @@ final class HostPayoutMethodCubit extends Cubit<HostPayoutMethodState> {
       return;
     }
     emit(const HostPayoutMethodState());
-    final r = await _source.get();
+    final r = await _get(const NoInput());
     if (isClosed) return;
     emit(switch (r) {
       Success(:final value) => HostPayoutMethodState(
@@ -121,11 +123,11 @@ final class HostPayoutMethodCubit extends Cubit<HostPayoutMethodState> {
       _keyFor = intent;
     }
     emit(state.copyWith(phase: PayoutMethodPhase.saving));
-    final r = await _source.setUpi(
+    final r = await _setUpi((
       holderName: holderName,
       vpa: vpa,
       idempotencyKey: _key!,
-    );
+    ));
     if (isClosed) return;
     switch (r) {
       case Success(:final value):

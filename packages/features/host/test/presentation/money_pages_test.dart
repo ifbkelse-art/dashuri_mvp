@@ -4,6 +4,10 @@ import 'package:feature_host/feature_host.dart';
 import 'package:feature_host/src/application/host_payout_method_cubit.dart';
 // ignore: implementation_imports
 import 'package:feature_host/src/data/datasources/host_payout_method_remote_data_source.dart';
+// ignore: implementation_imports
+import 'package:feature_host/src/domain/usecases/get_payout_method.dart';
+// ignore: implementation_imports
+import 'package:feature_host/src/domain/usecases/set_upi_payout_method.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -236,7 +240,8 @@ void main() {
             tester,
             BlocProvider(
               create: (_) => HostPayoutMethodCubit(
-                _MockPayoutMethodSource(),
+                GetPayoutMethod(_MockPayoutMethodSource()),
+                SetUpiPayoutMethod(_MockPayoutMethodSource()),
                 payoutsEnabled: false,
               )..load(),
               child: const HostPayoutMethodPage(),
@@ -254,7 +259,10 @@ void main() {
         await pumpHostPage(
           tester,
           BlocProvider(
-            create: (_) => HostPayoutMethodCubit(source)..load(),
+            create: (_) => HostPayoutMethodCubit(
+              GetPayoutMethod(source),
+              SetUpiPayoutMethod(source),
+            )..load(),
             child: const HostPayoutMethodPage(),
           ),
           size: size,

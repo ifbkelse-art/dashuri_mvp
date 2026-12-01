@@ -38,6 +38,11 @@ final class _Platform implements PushPlatform {
 
   @override
   Future<Map<String, String>?> initialOpened() async => initial;
+
+  Future<void> close() async {
+    await refresh.close();
+    await opened.close();
+  }
 }
 
 final class _Repo implements NotificationsRepository {
@@ -83,7 +88,11 @@ void main() {
     );
   });
 
-  tearDown(() => binding.dispose());
+  tearDown(() async {
+    await binding.dispose();
+    await platform.close();
+    unawaited(session.close()); // never listened to in some tests
+  });
 
   test('chat notifications open the conversation, others the inbox', () {
     expect(

@@ -34,11 +34,13 @@ import '../domain/repositories/host_beans_repository.dart';
 import '../domain/repositories/host_repository.dart';
 import '../domain/repositories/host_session_repository.dart';
 import '../domain/repositories/host_verification_repository.dart';
+import '../domain/repositories/payout_method_repository.dart';
 import '../domain/usecases/apply_as_host.dart';
 import '../domain/usecases/beans_usecases.dart';
 import '../domain/usecases/get_earnings.dart';
 import '../domain/usecases/get_host_status.dart';
 import '../domain/usecases/get_my_host_profile.dart';
+import '../domain/usecases/get_payout_method.dart';
 import '../domain/usecases/list_host_calls.dart';
 import '../domain/usecases/list_withdrawals.dart';
 import '../domain/usecases/request_withdrawal.dart';
@@ -47,6 +49,7 @@ import '../domain/usecases/session_usecases.dart';
 import '../domain/usecases/set_availability.dart';
 import '../domain/usecases/set_free_call_opt_in.dart';
 import '../domain/usecases/set_rate.dart';
+import '../domain/usecases/set_upi_payout_method.dart';
 import '../domain/usecases/start_kyc.dart';
 import '../domain/usecases/update_host_profile.dart';
 import '../domain/usecases/upload_host_photo.dart';
@@ -168,9 +171,13 @@ void registerHostFeature(GetIt sl) {
     ..registerFactory<HostPayoutsCubit>(
       () => HostPayoutsCubit(sl<ListWithdrawals>()),
     )
+    ..registerLazySingleton<PayoutMethodRepository>(
+      () => HostPayoutMethodRemoteDataSource(sl<ApiClient>()),
+    )
     ..registerFactory<HostPayoutMethodCubit>(
       () => HostPayoutMethodCubit(
-        HostPayoutMethodRemoteDataSource(sl<ApiClient>()),
+        GetPayoutMethod(sl<PayoutMethodRepository>()),
+        SetUpiPayoutMethod(sl<PayoutMethodRepository>()),
         payoutsEnabled: sl.isRegistered<HostPayoutsEnabled>(),
       ),
     )
