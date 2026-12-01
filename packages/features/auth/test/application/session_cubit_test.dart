@@ -78,6 +78,27 @@ void main() {
     ],
   );
 
+  // QA 2 Dec 2026: a session left in the keychain by an earlier install made
+  // GET /v1/me return 401 and the app stuck on "Try again" with no way to the
+  // login screen. A rejected session must be cleared and shown as signed out.
+  blocTest<SessionCubit, SessionState>(
+    'a session the backend rejects (401) is signed out, not stuck on the splash',
+    setUp: () => when(
+      () => getAccount(any()),
+    ).thenAnswer((_) async => const Err(UnauthenticatedFailure())),
+    build: () {
+      final signOut = MockSignOut();
+      when(() => signOut(any())).thenAnswer((_) async => const Success(null));
+      return SessionCubit(watch, getAccount, signOut);
+    },
+    act: (c) async {
+      c.start();
+      sessions.add(session);
+      await Future<void>.delayed(Duration.zero);
+    },
+    expect: () => [const SessionSignedOut()],
+  );
+
   blocTest<SessionCubit, SessionState>(
     'applyAccount replaces the account without a round trip',
     build: () => SessionCubit(watch, getAccount),

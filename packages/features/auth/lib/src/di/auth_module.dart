@@ -57,7 +57,11 @@ void registerAuthFeature(GetIt sl) {
       () => OpenAppSettings(sl<DevicePermissionsRepository>()),
     )
     ..registerLazySingleton<SessionCubit>(
-      () => SessionCubit(sl<WatchSession>(), sl<GetAccountStatus>()),
+      () => SessionCubit(
+        sl<WatchSession>(),
+        sl<GetAccountStatus>(),
+        sl<SignOut>(),
+      ),
     )
     ..registerLazySingleton<AccountStatusRefresher>(() => sl<SessionCubit>())
     ..registerFactory<SignInCubit>(

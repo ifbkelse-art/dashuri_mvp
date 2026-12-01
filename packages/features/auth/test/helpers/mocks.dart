@@ -11,6 +11,8 @@ class MockWatchSession extends Mock implements WatchSession {}
 
 class MockGetAccountStatus extends Mock implements GetAccountStatus {}
 
+class MockSignOut extends Mock implements SignOut {}
+
 class MockAcceptCommunityRules extends Mock implements AcceptCommunityRules {}
 
 class MockGetDevicePermissions extends Mock implements GetDevicePermissions {}

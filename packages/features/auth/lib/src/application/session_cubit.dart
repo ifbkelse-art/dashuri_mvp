@@ -6,6 +6,7 @@ import 'package:equatable/equatable.dart';
 
 import '../domain/entities/account_status.dart';
 import '../domain/usecases/get_account_status.dart';
+import '../domain/usecases/sign_out.dart';
 import '../domain/usecases/watch_session.dart';
 
 part 'session_state.dart';
@@ -14,11 +15,15 @@ part 'session_state.dart';
 /// reads it to decide redirects through the onboarding flow (FL01).
 class SessionCubit extends Cubit<SessionState>
     implements AccountStatusRefresher {
-  SessionCubit(this._watchSession, this._getAccountStatus)
+  SessionCubit(this._watchSession, this._getAccountStatus, [this._signOut])
     : super(const SessionUnknown());
 
   final WatchSession _watchSession;
   final GetAccountStatus _getAccountStatus;
+
+  /// Clears a session the backend rejects (revoked, expired, or left over
+  /// from another install), so the user lands on login, not a dead end.
+  final SignOut? _signOut;
   StreamSubscription<AuthSession?>? _subscription;
 
   void start() {
@@ -65,6 +70,11 @@ class SessionCubit extends Cubit<SessionState>
     if (session == null) return emit(const SessionSignedOut());
     final result = await _getAccountStatus(const NoInput());
     if (isClosed) return;
+    if (result case Err(failure: UnauthenticatedFailure())) {
+      await _signOut?.call(const NoInput());
+      if (isClosed) return;
+      return emit(const SessionSignedOut());
+    }
     emit(switch (result) {
       Success(:final value) => SessionSignedIn(
         session: session,
