@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:feature_auth/feature_auth.dart';
 import 'package:feature_host/feature_host.dart';
+import 'package:feature_notifications/feature_notifications.dart';
 import 'package:feature_purchases/feature_purchases.dart';
 import 'package:feature_video_call/feature_video_call.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'di/injector.dart';
 import 'experience/app_experience_controller.dart';
+import 'platform/push_notifications.dart';
 import 'purchases/purchase_recovery_binding.dart';
 import 'router/app_router.dart';
 
@@ -50,11 +53,23 @@ class _DashuriAppState extends State<DashuriApp> {
       ? PurchaseRecoveryBinding(sl<PurchaseRecovery>().run)
       : null;
 
+  /// Message notifications: token registration at sign-in, and a tapped
+  /// notification opens its chat. Null when the build has no Firebase.
+  late final PushNotificationsBinding? _push = sl.isRegistered<PushPlatform>()
+      ? PushNotificationsBinding(
+          platform: sl<PushPlatform>(),
+          register: sl<RegisterDevice>(),
+          open: (location) => unawaited(_router.push(location)),
+          logger: sl<AppLogger>(),
+        )
+      : null;
+
   @override
   void initState() {
     super.initState();
     _experience.bind(_session);
     _purchaseRecovery?.bind(_session.stream, _session.state);
+    _push?.bind(_session.stream, _session.state);
     _session.start();
     _lifecycle; // start listening
   }
@@ -62,6 +77,7 @@ class _DashuriAppState extends State<DashuriApp> {
   @override
   void dispose() {
     unawaited(_purchaseRecovery?.dispose());
+    unawaited(_push?.dispose());
     _lifecycle.dispose();
     _router.dispose();
     super.dispose();

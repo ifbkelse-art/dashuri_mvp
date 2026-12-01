@@ -126,3 +126,45 @@ func TestNotConfigured(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestSendWithMetadataServerToken(t *testing.T) {
+	var metaCalls, sendCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/token":
+			metaCalls.Add(1)
+			if r.Header.Get("Metadata-Flavor") != "Google" || !strings.Contains(r.URL.RawQuery, "firebase.messaging") {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			_, _ = w.Write([]byte(`{"access_token":"meta-token","expires_in":3599,"token_type":"Bearer"}`))
+		case r.URL.Path == "/v1/projects/dashuri-dev/messages:send":
+			sendCalls.Add(1)
+			if r.Header.Get("Authorization") != "Bearer meta-token" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = w.Write([]byte(`{"name":"x"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	s, ok := New("dashuri-dev", Metadata, srv.Client()).(*Client)
+	if !ok {
+		t.Fatal("metadata credentials should build a Client")
+	}
+	s.Endpoint, s.MetadataURL = srv.URL, srv.URL+"/token"
+	for i := 0; i < 2; i++ {
+		if err := s.Send(context.Background(), "device", notifications.Push{Kind: "message", Title: "t", Body: "b"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if metaCalls.Load() != 1 || sendCalls.Load() != 2 {
+		t.Fatalf("metadata calls %d (want 1, cached), sends %d", metaCalls.Load(), sendCalls.Load())
+	}
+	if _, disabled := New("", Metadata, nil).(Disabled); !disabled {
+		t.Fatal("metadata without a project id must be disabled")
+	}
+}

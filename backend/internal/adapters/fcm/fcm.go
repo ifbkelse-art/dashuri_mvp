@@ -31,13 +31,26 @@ const (
 	defaultEndpoint = "https://fcm.googleapis.com"
 )
 
-// New returns a PushSender. Without a credentials file it returns Disabled,
-// which logs at debug level and skips the push.
-func New(projectID, credentialsFile string, client *http.Client) notifications.PushSender {
-	if credentialsFile == "" {
+// Metadata is the credentials value that makes the client use the runtime
+// service account of Cloud Run (metadata server): no key file needed.
+const Metadata = "metadata"
+
+// DefaultMetadataURL is the Cloud Run / GCE metadata token endpoint.
+const DefaultMetadataURL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+
+// New returns a PushSender. credentials is a service-account key file, or
+// Metadata for the runtime service account (then projectID is required).
+// Without credentials it returns Disabled, which logs at debug level and
+// skips the push.
+func New(projectID, credentials string, client *http.Client) notifications.PushSender {
+	switch {
+	case credentials == "":
+		return Disabled{}
+	case credentials == Metadata && projectID == "":
+		slog.Warn("FCM_CREDENTIALS=metadata needs FCM_PROJECT_ID; push disabled")
 		return Disabled{}
 	}
-	return &Client{ProjectID: projectID, CredentialsFile: credentialsFile, HTTP: client}
+	return &Client{ProjectID: projectID, CredentialsFile: credentials, HTTP: client}
 }
 
 // Disabled is the PushSender used when FCM is not configured.
@@ -54,6 +67,7 @@ type Client struct {
 	CredentialsFile string
 	HTTP            *http.Client
 	Endpoint        string           // tests; default https://fcm.googleapis.com
+	MetadataURL     string           // tests; default DefaultMetadataURL
 	Now             func() time.Time // tests
 
 	mu      sync.Mutex
@@ -110,6 +124,9 @@ func (c *Client) loadAccount() (*serviceAccount, error) {
 func (c *Client) accessToken(ctx context.Context, force bool) (string, string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.CredentialsFile == Metadata {
+		return c.metadataToken(ctx, force)
+	}
 	sa, err := c.loadAccount()
 	if err != nil {
 		return "", "", err
@@ -164,6 +181,41 @@ func (c *Client) accessToken(ctx context.Context, force bool) (string, string, e
 	}
 	c.token, c.expiry = out.AccessToken, now.Add(time.Duration(out.ExpiresIn)*time.Second)
 	return c.token, project, nil
+}
+
+// metadataToken gets an access token for the runtime service account from
+// the metadata server (Cloud Run). Called with c.mu held.
+func (c *Client) metadataToken(ctx context.Context, force bool) (string, string, error) {
+	if !force && c.token != "" && c.now().Before(c.expiry.Add(-60*time.Second)) {
+		return c.token, c.ProjectID, nil
+	}
+	u := c.MetadataURL
+	if u == "" {
+		u = DefaultMetadataURL
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u+"?scopes="+url.QueryEscape(scope), nil)
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Metadata-Flavor", "Google")
+	res, err := c.httpClient().Do(req)
+	if err != nil {
+		return "", "", fmt.Errorf("fcm: metadata token: %w", err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
+	if res.StatusCode != http.StatusOK {
+		return "", "", fmt.Errorf("fcm: metadata token status %d", res.StatusCode)
+	}
+	var out struct {
+		AccessToken string `json:"access_token"`
+		ExpiresIn   int64  `json:"expires_in"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil || out.AccessToken == "" {
+		return "", "", errors.New("fcm: invalid metadata token response")
+	}
+	c.token, c.expiry = out.AccessToken, c.now().Add(time.Duration(out.ExpiresIn)*time.Second)
+	return c.token, c.ProjectID, nil
 }
 
 type message struct {

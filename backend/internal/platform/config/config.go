@@ -108,6 +108,10 @@ type Config struct {
 
 	// Push (FCM HTTP v1). Uses GoogleCredentialsFile for auth.
 	FCMProjectID string
+	// FCMCredentials: "metadata" sends with the Cloud Run runtime service
+	// account (no key file; needs FCM_PROJECT_ID). Empty: the key file in
+	// GOOGLE_APPLICATION_CREDENTIALS, as before.
+	FCMCredentials string
 
 	// DiscoveryVerifiedBoostXP is the Verified Host ranking signal in the
 	// "recommended" discovery sort, as an XP-equivalent bonus (0 = off).
@@ -226,6 +230,7 @@ func Load() (Config, error) {
 		SightengineUser:        os.Getenv("SIGHTENGINE_API_USER"),
 		SightengineSecret:      os.Getenv("SIGHTENGINE_API_SECRET"),
 		FCMProjectID:           os.Getenv("FCM_PROJECT_ID"),
+		FCMCredentials:         strings.TrimSpace(os.Getenv("FCM_CREDENTIALS")),
 		StorageServiceKey:      os.Getenv("SUPABASE_STORAGE_SERVICE_KEY"),
 
 		ReelsEnabled:             getBool("REELS_ENABLED", false),

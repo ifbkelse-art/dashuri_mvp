@@ -24,6 +24,7 @@ import '../platform/device_photo_pickers.dart';
 import '../platform/device_video_picker.dart';
 import '../platform/firebase_setup.dart';
 import '../platform/in_app_arrival_camera.dart';
+import '../platform/push_notifications.dart';
 import '../router/app_router.dart' show appNavigatorKey;
 import 'in_call_chat_adapter.dart';
 import 'unconfigured_backend.dart';
@@ -66,11 +67,17 @@ Future<void> configureDependencies(AppConfig config, AppLogger logger) async {
   backendConfigured = config.validate().isEmpty;
   if (backendConfigured) {
     final client = await initSupabase(config);
+    final firebase = await initFirebase(config.firebase);
     final session = SupabaseSessionGateway(
       client,
       api: () => sl<ApiClient>(),
-      otp: await firebasePhoneOtp(config.firebase),
+      otp: firebasePhoneOtp(firebase),
     );
+    // Message notifications (FCM). Calls are never pushed: hosts take calls
+    // with the app open (founder decision, 1 Dec 2026).
+    if (firebase != null) {
+      sl.registerSingleton<PushPlatform>(FirebasePushPlatform(firebase));
+    }
     sl
       ..registerSingleton<SessionGateway>(session)
       ..registerSingleton<AccessTokenProvider>(session)
