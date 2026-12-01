@@ -36,8 +36,9 @@ To make room on Supabase's free plan, the unrelated project `youarenotalone-stag
 - [x] Scheduler: `dashuri-jobs-tick` (every minute); a manual run completed all 22 jobs OK.
 - [x] FCM push: `FCM_CREDENTIALS=metadata`, `FCM_PROJECT_ID=dashuri-prod`.
 - [x] Production app config `apps/mobile/config/production.json` (git-ignored; real API URL, Supabase, Firebase values).
-- [ ] Play RTDN: service account `dashuri-rtdn-push@dashuri-prod` and a push subscription to the production URL.
-- [ ] Stream webhook URL (production app) and the #4 security review, #8 alerts, #20 Razorpay live.
+- [x] Play RTDN (2 Dec 2026): Play allows one topic per app, so a second push subscription `play-rtdn-push-prod` on the dev topic `play-rtdn` delivers to the production URL (OIDC as `dashuri-rtdn-push@dashuri-dev`, which is `PLAY_RTDN_SERVICE_ACCOUNT` in production, revision `00002-ngt`). Test notification returned 204; no-token request returns 401. Production also receives dev-app notifications; unknown purchases are ignored.
+- [x] Stream webhook (2 Dec 2026): set through the API as an event hook on the production app: `https://dashuri-api-72063431127.asia-south1.run.app/v1/webhooks/video/stream` for participant joined/left and call ended/session ended. Stream does not offer track events to webhooks.
+- [ ] #4 security review, #8 alerts, #20 Razorpay live.
 - Launch flags currently **off** in production: gifts, arrival photos, in-call chat, Reels (decision #28 open). Moderation is **on** (Stream).
 
 ## Founder steps
