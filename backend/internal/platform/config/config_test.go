@@ -104,3 +104,21 @@ func TestUserChoiceBillingNeedsTaxRateAndPlayCredentials(t *testing.T) {
 		t.Fatalf("want credentials required, got %v", err)
 	}
 }
+
+// 1 Dec 2026: call-frame checks can use Stream AI Moderation, which needs no
+// Sightengine keys (the Stream key and secret are already required).
+func TestModerationProvider(t *testing.T) {
+	c := validProduction()
+	c.ModerationEnabled = true
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "SIGHTENGINE") {
+		t.Fatalf("sightengine (default) needs its keys, got %v", err)
+	}
+	c.ModerationProvider = "stream"
+	if err := c.Validate(); err != nil {
+		t.Fatalf("stream needs no Sightengine keys: %v", err)
+	}
+	c.ModerationProvider = "streem"
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "MODERATION_PROVIDER") {
+		t.Fatalf("a misspelled provider must be refused, got %v", err)
+	}
+}

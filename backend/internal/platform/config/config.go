@@ -105,6 +105,13 @@ type Config struct {
 	ModerationEnabled bool
 	SightengineUser   string // secret
 	SightengineSecret string // secret
+	// ModerationProvider for call frames: "stream" (Stream AI Moderation,
+	// uses STREAM_API_KEY/SECRET and the STREAM_MODERATION_CONFIG policy) or
+	// "sightengine" (default, for existing deployments).
+	ModerationProvider string
+	// StreamModerationConfig is the Stream moderation policy key
+	// (default dashuri_call_frames).
+	StreamModerationConfig string
 
 	// Push (FCM HTTP v1). Uses GoogleCredentialsFile for auth.
 	FCMProjectID string
@@ -229,6 +236,8 @@ func Load() (Config, error) {
 		ModerationEnabled:      getBool("MODERATION_ENABLED", true),
 		SightengineUser:        os.Getenv("SIGHTENGINE_API_USER"),
 		SightengineSecret:      os.Getenv("SIGHTENGINE_API_SECRET"),
+		ModerationProvider:     get("MODERATION_PROVIDER", "sightengine"),
+		StreamModerationConfig: get("STREAM_MODERATION_CONFIG", "dashuri_call_frames"),
 		FCMProjectID:           os.Getenv("FCM_PROJECT_ID"),
 		FCMCredentials:         strings.TrimSpace(os.Getenv("FCM_CREDENTIALS")),
 		StorageServiceKey:      os.Getenv("SUPABASE_STORAGE_SERVICE_KEY"),
@@ -271,6 +280,9 @@ func Load() (Config, error) {
 func (c Config) Validate() error {
 	if c.Env != "development" && c.Env != "staging" && c.Env != "production" {
 		return fmt.Errorf("config: DASHURI_ENV must be development, staging or production, got %q", c.Env)
+	}
+	if c.ModerationProvider != "" && c.ModerationProvider != "stream" && c.ModerationProvider != "sightengine" {
+		return fmt.Errorf("config: MODERATION_PROVIDER must be stream or sightengine, got %q", c.ModerationProvider)
 	}
 	if c.CashfreeEnv != "sandbox" && c.CashfreeEnv != "production" {
 		return fmt.Errorf("config: CASHFREE_ENV must be sandbox or production")
@@ -348,7 +360,7 @@ func (c Config) Validate() error {
 		required["CASHFREE_CLIENT_ID"] = c.CashfreeClientID
 		required["CASHFREE_CLIENT_SECRET"] = c.CashfreeClientSecret
 	}
-	if c.ModerationEnabled {
+	if c.ModerationEnabled && c.ModerationProvider != "stream" {
 		required["SIGHTENGINE_API_USER"] = c.SightengineUser
 		required["SIGHTENGINE_API_SECRET"] = c.SightengineSecret
 	}
