@@ -1,0 +1,2 @@
+# local cleanup 2026-12-02T16:52:51.318Z
+PASS  HBC delete isolated test users — expected 0 left, got deleted 3, left 0

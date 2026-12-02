@@ -1,0 +1,8 @@
+    deviam_test.go:138: real dev token verified with signature + revocation check (SA with users.get only)
+    deviam_test.go:144: SA write attempt → denied: unexpected http response with status: 400
+    deviam_test.go:165: plain VerifyIDToken after revoke → ACCEPTED (production SDK does not check revocation; always use …AndCheckRevoked)
+    deviam_test.go:183: disabled user → rejected by CheckRevoked
+    deviam_test.go:120: cleanup: delete test user phase0-revocation-1796220295-b → HTTP 200 <nil>
+    deviam_test.go:120: cleanup: delete test user phase0-revocation-1796220295 → HTTP 200 <nil>
+--- PASS: TestDEV02_RevocationCheckWithLeastPrivilege (9.97s)
+ok  	dashuri/spikes/authphase0	10.371s

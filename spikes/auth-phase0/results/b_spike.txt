@@ -1,0 +1,31 @@
+# phase main (2026-12-02T16:44:55.634Z) — LOCAL stack
+PASS  B01 mint for existing phone-only user, no password touched — expected 200, password still empty, got 200, emptyBefore=t emptyAfter=t (31 ms incl. email set)
+PASS  B02 token is Supabase-issued authenticated — expected role=authenticated, sub=A, Supabase kid, session_id, got role=authenticated aud=authenticated sub=A alg=ES256 supabaseKid=true session_id=true amr=["otp"] exp-iat=3600s
+PASS  B03 mint latency, 10 sequential (local stack) — expected measured, got median 6 ms, max 9 ms
+PASS  B04 own user channel (A → user:A) — expected joined + delivered, got SUBSCRIBED+delivered
+PASS  B05 other user's channel (A → user:B) — expected nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user:22222222-2222-4222-8222-22222]
+PASS  B06 call channel, participant B — expected joined + delivered, got SUBSCRIBED+delivered
+PASS  B07 call channel, non-participant C — expected nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: call:aaaaaaaa-aaaa-4aaa-8aaa-aaaaa]
+PASS  B08 user sets metadata role=service_role then refreshes — expected refreshed role stays authenticated, got update 403; refresh 200; role=authenticated user_metadata.role=undefined app_metadata.role=unset
+PASS  B09 refreshed token after escalation attempt → user:B — expected nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user:22222222-2222-4222-8222-22222]
+PASS  B10 user token on Auth admin API — expected 401/403, got 403
+PASS  B11 user token lists Storage buckets — expected no buckets beyond RLS (empty / denied), got 200 0 buckets
+PASS  B12 user sets own password, then password grant (bypasses Go) — expected FINDING if 200, got set 200; password grant 200  [FINDING]
+PASS  B13 refresh after Go deletes the Supabase session — expected 4xx, got 400 refresh_token_not_found
+PASS  B14 NEW join with revoked session access token (default policy) — expected joined + delivered, got SUBSCRIBED+delivered
+PASS  B15 already-subscribed socket after revocation — expected still delivered (until exp), got delivered
+PASS  B16 NEW join with revoked session (policy checks auth.sessions) — expected nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user:11111111-1111-4111-8111-11111]
+PASS  B17 NEW join with live session (policy checks auth.sessions) — expected joined + delivered, got SUBSCRIBED+delivered
+PASS  B18 subscribed socket after its session is deleted (strict policy) — expected measured, got still delivered 
+# phase ratelimit (2026-12-02T16:45:12.593Z) — LOCAL stack
+PASS  B19 40 mints from one IP within a minute — expected measure 429s, got {"200":40}
+# phase hook (2026-12-02T16:46:27.424Z) — LOCAL stack
+PASS  B20 mint WITHOUT a Go grant (hook on) — expected 403, got 403 {"code":403,"error_code":"unknown","msg":"session not issued by Dashuri (otp)"}
+PASS  B21 mint WITH a Go grant (hook on) — expected 200, session recorded, got 200, recorded=1, 11 ms
+PASS  B22 grant is single-use (second mint, no new grant) — expected 403, got 403
+PASS  B23 hook-issued token → own channel — expected joined + delivered, got SUBSCRIBED+delivered
+PASS  B24 hook-issued token → user:B — expected nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user:22222222-2222-4222-8222-22222]
+PASS  B25 metadata role=service_role, then refresh (Go session live) — expected refresh 200, role authenticated, got update 200; refresh 200; role=authenticated user_metadata.role=service_role
+PASS  B26 self-set password, then password grant (hook on) — expected grant refused 4xx, got set 200; grant 403 session not issued by Dashuri (password)
+PASS  B27 user changes email to their own address — expected not applied without confirming both addresses, got update 200; email now unchanged (synthetic)
+PASS  B28 refresh after Go revokes (hook on) — expected 4xx, got 403 session not issued by Dashuri (token_refresh)

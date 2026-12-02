@@ -1,0 +1,26 @@
+=== login
+  E2E: scenario=login
+  E2E: timing send_code_ms=1537
+  E2E: step permissions skipped
+  E2E: step experience done
+  E2E: PASS existing account logged in
+  RESULT login: ok
+=== persist_signed_in
+  E2E: scenario=persist_signed_in
+  E2E: PASS session restored after app restart
+  RESULT persist_signed_in: ok
+=== refresh
+  E2E: scenario=refresh
+  E2E: PASS refresh rotated access + refresh token for the same user
+  E2E: PASS API calls succeed after refresh
+  E2E: INFO old refresh token reused immediately → accepted (reuse interval)
+  RESULT refresh: ok
+=== logout
+  E2E: scenario=logout
+  E2E: PASS logout returns to Welcome and clears the session
+  E2E: PASS refresh token revoked server-side after logout (Invalid Refresh Token: Refresh Token Not Found)
+  RESULT logout: ok
+=== persist_signed_out
+  E2E: scenario=persist_signed_out
+  E2E: PASS signed-out state survives restart
+  RESULT persist_signed_out: ok

@@ -1,0 +1,2 @@
+# dev hookcheck 2026-12-02T17:13:23.027Z
+PASS  HBH hook removed: test-domain mint without grant — expected 200 (hook no longer consulted), got 200 

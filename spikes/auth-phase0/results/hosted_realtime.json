@@ -1,0 +1,167 @@
+{
+ "at": "2026-12-02T16:28:46.295Z",
+ "issuer": "https://dashuri-dev-auth.web.app",
+ "results": [
+  {
+   "id": "H01",
+   "name": "own user channel (A)",
+   "expected": "joined + delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": true
+  },
+  {
+   "id": "H02",
+   "name": "someone else's user channel (A token → user:B)",
+   "expected": "denied / nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"Unauthorized: You do not have permissions to read from this Channel topic: user:1650697e-a715-4dce-a84a-9a717ce899a6\"}]",
+   "pass": true
+  },
+  {
+   "id": "H03",
+   "name": "call channel, caller A",
+   "expected": "joined + delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": true
+  },
+  {
+   "id": "H04",
+   "name": "call channel, receiver B",
+   "expected": "joined + delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": true
+  },
+  {
+   "id": "H05",
+   "name": "call channel, non-participant C",
+   "expected": "denied / nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"Unauthorized: You do not have permissions to read from this Channel topic: call:073d9792-764c-46c8-a67f-f20823fba941\"}]",
+   "pass": true
+  },
+  {
+   "id": "H06",
+   "name": "unpublished (rogue) key",
+   "expected": "denied / nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"JwtSignerError: Failed to generate JWT signer for key ID (kid) \\\"8b3c9d5a-b803-4817-a0be-cd1a020b0c46\\\", check your JWT secret or JWKS configuration\"]",
+   "pass": true
+  },
+  {
+   "id": "H07",
+   "name": "rogue key using the TRUSTED kid",
+   "expected": "denied / nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"JwtSignatureError: Failed to validate JWT signature\"}]",
+   "pass": true
+  },
+  {
+   "id": "H08",
+   "name": "alg=none",
+   "expected": "denied / nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"JwtSignerError: Failed to generate JWT signer, check your JWT secret or JWKS configuration\"}]",
+   "pass": true
+  },
+  {
+   "id": "H09",
+   "name": "expired token",
+   "expected": "denied / nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"InvalidJWTToken: Token has expired 61 seconds ago\"}]",
+   "pass": true
+  },
+  {
+   "id": "H10",
+   "name": "payload tampered after signing (sub → B)",
+   "expected": "denied / nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"JwtSignatureError: Failed to validate JWT signature\"}]",
+   "pass": true
+  },
+  {
+   "id": "H11",
+   "name": "trusted key but foreign iss",
+   "expected": "denied / nothing delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": false
+  },
+  {
+   "id": "H12",
+   "name": "role=anon",
+   "expected": "denied / nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"Unauthorized: You do not have permissions to read from this Channel topic: user:819f3b87-0651-4f42-ba15-8d4b4946dd2a\"}]",
+   "pass": true
+  },
+  {
+   "id": "H13",
+   "name": "Go-only user id (no auth.users row), own channel",
+   "expected": "joined + delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": true
+  },
+  {
+   "id": "H14",
+   "name": "role=service_role (trusted key) → user:B channel",
+   "expected": "denied / nothing delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": false
+  },
+  {
+   "id": "H15",
+   "name": "role=service_role → call:CALL as non-participant",
+   "expected": "denied / nothing delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": false
+  },
+  {
+   "id": "H16",
+   "name": "role=postgres (trusted key) → user:B",
+   "expected": "denied / nothing delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": false
+  },
+  {
+   "id": "H17",
+   "name": "token expires while subscribed (no refresh)",
+   "expected": "closed, m2 not delivered",
+   "actual": "system:Token has expired 0 seconds ago+nothing",
+   "pass": true
+  },
+  {
+   "id": "H18",
+   "name": "fresh token sent before expiry (setAuth)",
+   "expected": "still open, m2 delivered",
+   "actual": "open+delivered",
+   "pass": true
+  },
+  {
+   "id": "H19",
+   "name": "Data API root, role=authenticated",
+   "expected": "see analysis",
+   "actual": "401 {\"message\":\"Secret API key required\",\"hint\":\"Only secret API keys can be used for this end",
+   "pass": true
+  },
+  {
+   "id": "H20",
+   "name": "Data API root, role=service_role",
+   "expected": "see analysis",
+   "actual": "401 {\"message\":\"Secret API key required\",\"hint\":\"Only secret API keys can be used for this end",
+   "pass": true
+  },
+  {
+   "id": "H21",
+   "name": "Storage list buckets, role=authenticated",
+   "expected": "see analysis",
+   "actual": "200 0 items",
+   "pass": true
+  },
+  {
+   "id": "H22",
+   "name": "Storage list buckets, role=service_role",
+   "expected": "see analysis",
+   "actual": "200 4 items",
+   "pass": true
+  },
+  {
+   "id": "H23",
+   "name": "Auth admin list users, role=service_role",
+   "expected": "see analysis",
+   "actual": "403 {\"code\":403,\"error_code\":\"bad_jwt\",\"msg\":\"invalid JWT: unable to parse or verify signature",
+   "pass": true
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+=== sms_limit
+  E2E: scenario=sms_limit
+  E2E: PASS 4th send of the day refused: "This number has used today's sign-in codes. Please try again tomorrow."
+  RESULT sms_limit: ok
+=== register:9999900002
+  E2E: scenario=register
+  E2E: timing send_code_ms=3718
+  E2E: step age gate done
+  E2E: step profile done
+  E2E: step rules done
+  E2E: step permissions skipped
+  E2E: step experience done
+  E2E: timing verify_to_next_ms=808
+  E2E: PASS registered new account c3ab64b5-600d-4910-b3d6-c2fdbb642b89 and reached Discover
+  RESULT register:9999900002: ok
+=== persist_signed_in
+  E2E: scenario=persist_signed_in
+  E2E: PASS session restored after app restart
+  RESULT persist_signed_in: ok
+=== refresh
+  E2E: scenario=refresh
+  E2E: PASS refresh rotated access + refresh token for the same user
+  E2E: PASS API calls succeed after refresh
+  E2E: INFO old refresh token reused immediately → accepted (reuse interval)
+  RESULT refresh: ok
+=== logout
+  E2E: scenario=logout
+  E2E: PASS logout returns to Welcome and clears the session
+  E2E: PASS refresh token revoked server-side after logout (Invalid Refresh Token: Refresh Token Not Found)
+  RESULT logout: ok
+=== persist_signed_out
+  E2E: scenario=persist_signed_out
+  E2E: PASS signed-out state survives restart
+  RESULT persist_signed_out: ok
+=== wrong_otp
+  E2E: scenario=wrong_otp
+  E2E: timing send_code_ms=4377
+  E2E: PASS wrong code rejected, no session created
+  E2E: step permissions skipped
+  E2E: step experience done
+  E2E: PASS correct code accepted after a wrong one
+  RESULT wrong_otp: ok
+=== logout
+  E2E: scenario=logout
+  E2E: PASS logout returns to Welcome and clears the session
+  E2E: PASS refresh token revoked server-side after logout (Invalid Refresh Token: Refresh Token Not Found)
+  RESULT logout: ok
+=== network_send
+  E2E: scenario=network_send
+  E2E: offline error shown: "You seem to be offline. Check your connection and try again."
+  E2E: PASS offline send shows an error and stays on the phone step
+  E2E: send after reconnect attempt 1: You seem to be offline. Check your connection and try again.
+  E2E: send after reconnect attempt 2: You seem to be offline. Check your connection and try again.
+  E2E: send after reconnect: code screen on attempt 3
+  E2E: PASS sign-in completes after the network returns
+  RESULT network_send: ok
+=== logout
+  E2E: scenario=logout
+  E2E: PASS logout returns to Welcome and clears the session
+  E2E: PASS refresh token revoked server-side after logout (Invalid Refresh Token: Refresh Token Not Found)
+  RESULT logout: ok
+=== login
+  E2E: scenario=login
+  E2E: timing send_code_ms=3815
+  E2E: PASS existing account logged in
+  RESULT login: ok
+=== logout
+  E2E: scenario=logout
+  E2E: PASS logout returns to Welcome and clears the session
+  E2E: PASS refresh token revoked server-side after logout (Invalid Refresh Token: Refresh Token Not Found)
+  RESULT logout: ok
+exit=0

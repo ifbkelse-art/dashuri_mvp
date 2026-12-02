@@ -1,0 +1,16 @@
+# dev test 2026-12-02T17:11:01.210Z
+PASS  HB00 isolated test users ready — expected 3 users, test domain only, got 3 users (ok)
+PASS  HB01 mint WITHOUT a Go grant (scoped hook on) — expected 403, got 403 session not issued by Dashuri (otp)
+PASS  HB02 mint WITH a Go grant: token shape — expected authenticated, sub=U1, Supabase kid, session_id, got role=authenticated aud=authenticated sub=U1 alg=ES256 supabaseKid=true session_id=true amr=["otp"] lifetime=3600s 223 ms
+PASS  HB03 mint latency, 8 sequential (this Mac → hosted dev) — expected measured, got median 158 ms, max 209 ms
+PASS  HB04 own user channel (U1 → user:U1) — expected joined + delivered, got SUBSCRIBED+delivered (publish 202)
+PASS  HB05 other test user's channel (U1 → user:U2) — expected nothing delivered, got CHANNEL_ERROR+nothing (publish 202) [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user]
+PASS  HB06 call channel as non-participant (U3 → call:<random id>) — expected nothing delivered, got CHANNEL_ERROR+nothing (publish 202) [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: call]
+PASS  HB07 user sets metadata role=service_role, then refresh — expected refresh 200, role authenticated, got update 200; refresh 200; role=authenticated
+PASS  HB08 refreshed token after escalation attempt → user:U2 — expected nothing delivered, got CHANNEL_ERROR+nothing (publish 202) [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user]
+PASS  HB09 user token on Auth admin API — expected 401/403, got 403
+PASS  HB10 user token lists Storage buckets — expected 0 buckets or denied, got 200 0 buckets
+PASS  HB11 self-set password, then password grant (B12 side door) — expected grant refused (403), got set 200; grant 403 session not issued by Dashuri (password)
+PASS  HB12 user changes own email — expected email unchanged, got update 400; email unchanged
+PASS  HB13 refresh after Go revokes the session — expected 403, got 403 session not issued by Dashuri (token_refresh)
+PASS  HB14 grant is single-use (mint again, no new grant) — expected 403, got 403

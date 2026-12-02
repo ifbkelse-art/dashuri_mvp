@@ -1,0 +1,110 @@
+=== RUN   TestC01_TwoSimultaneousRefreshes
+--- PASS: TestC01_TwoSimultaneousRefreshes (0.06s)
+=== RUN   TestC02_TwentySimultaneousRefreshes
+    concurrency_test.go:81: 20 parallel refreshes → 1 new token handed to all 20; session alive
+--- PASS: TestC02_TwentySimultaneousRefreshes (0.06s)
+=== RUN   TestC03_LostResponseThenRetry
+--- PASS: TestC03_LostResponseThenRetry (0.02s)
+=== RUN   TestC04_DuplicateRequests
+--- PASS: TestC04_DuplicateRequests (0.01s)
+=== RUN   TestC05_DelayedDuplicateAfterChildAlreadyRotated
+--- PASS: TestC05_DelayedDuplicateAfterChildAlreadyRotated (0.01s)
+=== RUN   TestC06_RetryOutsideGraceWindowIsReuse
+--- PASS: TestC06_RetryOutsideGraceWindowIsReuse (0.01s)
+=== RUN   TestC07_CrossDeviceReuseWithinGrace
+--- PASS: TestC07_CrossDeviceReuseWithinGrace (0.01s)
+=== RUN   TestC08_CrossDeviceUnusedTokenIsTheft
+--- PASS: TestC08_CrossDeviceUnusedTokenIsTheft (0.01s)
+=== RUN   TestC09_RevokedSessionRefresh
+--- PASS: TestC09_RevokedSessionRefresh (0.03s)
+=== RUN   TestC10_ParallelBurstAfterGraceStillSafe
+--- PASS: TestC10_ParallelBurstAfterGraceStillSafe (0.04s)
+=== RUN   TestDEV01_WithoutRoleRevocationCheckIsDenied
+    deviam_test.go:81: set DEVIAM_PHASE=before
+--- SKIP: TestDEV01_WithoutRoleRevocationCheckIsDenied (0.00s)
+=== RUN   TestDEV02_RevocationCheckWithLeastPrivilege
+    deviam_test.go:124: set DEVIAM_PHASE=after
+--- SKIP: TestDEV02_RevocationCheckWithLeastPrivilege (0.00s)
+=== RUN   TestF01_AdminSDKVerifiesPhoneToken
+--- PASS: TestF01_AdminSDKVerifiesPhoneToken (0.02s)
+=== RUN   TestF02_WrongCodeRejectedByFirebase
+    firebase_test.go:143: wrong code → HTTP 400 map[code:400 errors:[map[domain:global message:INVALID_CODE reason:invalid]] message:INVALID_CODE]
+--- PASS: TestF02_WrongCodeRejectedByFirebase (0.00s)
+=== RUN   TestF03_CodeReuseObserved
+    firebase_test.go:154: second use of the same sessionInfo+code → HTTP 400 map[code:400 errors:[map[domain:global message:INVALID_SESSION_INFO reason:invalid]] message:INVALID_SESSION_INFO]
+--- PASS: TestF03_CodeReuseObserved (0.00s)
+=== RUN   TestF04_RevocationOnlyCaughtWithCheckRevoked
+    firebase_test.go:171: plain VerifyIDToken after revoke (emulator) → ID token has been revoked
+--- PASS: TestF04_RevocationOnlyCaughtWithCheckRevoked (1.11s)
+=== RUN   TestF05_DisabledUserRejected
+    firebase_test.go:189: disabled user → user has been disabled (IsUserDisabled=true)
+--- PASS: TestF05_DisabledUserRejected (0.01s)
+=== RUN   TestF06_TokenForAnotherProjectRejected
+    firebase_test.go:200: other project → ID token has invalid 'aud' (audience) claim; expected "demo-other" but got "demo-dashuri"; make sure the ID token comes from the same Firebase project as the credential used to authenticate this SDK; see https://firebase.google.com/docs/auth/admin/verify-id-tokens for details on how to retrieve a valid ID token
+--- PASS: TestF06_TokenForAnotherProjectRejected (0.00s)
+=== RUN   TestF07_ConcurrentVerificationsThenOneSession
+    firebase_test.go:249: 25 concurrent verify+exchange in 56ms: sessions=1 rejected=24
+--- PASS: TestF07_ConcurrentVerificationsThenOneSession (0.06s)
+=== RUN   TestF08_EmulatorTokenRejectedInProductionMode
+    firebase_test.go:290: unsigned (alg none) token → ID token has no 'kid' header; see https://firebase.google.com/docs/auth/admin/verify-id-tokens for details on how to retrieve a valid ID token
+--- PASS: TestF08_EmulatorTokenRejectedInProductionMode (0.01s)
+=== RUN   TestF09_ForgedSignatureRejectedInProductionMode
+    firebase_test.go:306: forged (unknown kid) → failed to verify token signature
+    firebase_test.go:306: forged (empty kid) → ID token has no 'kid' header; see https://firebase.google.com/docs/auth/admin/verify-id-tokens for details on how to retrieve a valid ID token
+--- PASS: TestF09_ForgedSignatureRejectedInProductionMode (0.19s)
+=== RUN   TestF10_ExpiredAndWrongAudienceRejectedInProductionMode
+    firebase_test.go:329: expired → ID token has expired at: 1796220153
+    firebase_test.go:329: wrong audience → ID token has invalid 'aud' (audience) claim
+--- PASS: TestF10_ExpiredAndWrongAudienceRejectedInProductionMode (0.17s)
+=== RUN   TestS01_RealtimeTokenHasExactlyTheFixedClaims
+--- PASS: TestS01_RealtimeTokenHasExactlyTheFixedClaims (0.02s)
+=== RUN   TestS02_GuardRejectsServiceRoleAndOtherRoles
+--- PASS: TestS02_GuardRejectsServiceRoleAndOtherRoles (0.00s)
+=== RUN   TestS03_GuardRejectsExtraOrAlteredClaims
+--- PASS: TestS03_GuardRejectsExtraOrAlteredClaims (0.00s)
+=== RUN   TestS04_SuspendedBannedOrRevokedCannotGetRealtime
+--- PASS: TestS04_SuspendedBannedOrRevokedCannotGetRealtime (0.02s)
+=== RUN   TestS05_RealtimeAndAPITokensAreNotInterchangeable
+--- PASS: TestS05_RealtimeAndAPITokensAreNotInterchangeable (0.01s)
+=== RUN   TestS06_HTTPBodyCannotChooseRoleOrUser
+--- PASS: TestS06_HTTPBodyCannotChooseRoleOrUser (0.01s)
+=== RUN   TestS07_HTTPRejectsForgedOrWrongTokens
+--- PASS: TestS07_HTTPRejectsForgedOrWrongTokens (0.01s)
+=== RUN   TestS08_EveryIssuanceAndRefusalIsAudited
+--- PASS: TestS08_EveryIssuanceAndRefusalIsAudited (0.01s)
+=== RUN   TestS09_SignerFailureIssuesNothing
+--- PASS: TestS09_SignerFailureIssuesNothing (0.01s)
+=== RUN   TestS10_DERToJOSEIsStrict
+--- PASS: TestS10_DERToJOSEIsStrict (0.00s)
+=== RUN   TestP01_PostgresRateLimitExactUnderConcurrency
+--- PASS: TestP01_PostgresRateLimitExactUnderConcurrency (0.10s)
+=== RUN   TestP02_RedisRateLimitExactUnderConcurrency
+--- PASS: TestP02_RedisRateLimitExactUnderConcurrency (0.01s)
+=== RUN   TestP03_RateWindowsAreIndependent
+--- PASS: TestP03_RateWindowsAreIndependent (0.01s)
+=== RUN   TestP04_RedisOnceClaimExactlyOnce
+--- PASS: TestP04_RedisOnceClaimExactlyOnce (0.01s)
+=== RUN   TestP05_RotationChain
+--- PASS: TestP05_RotationChain (0.02s)
+=== RUN   TestP06_ReuseRevokesWholeSession
+--- PASS: TestP06_ReuseRevokesWholeSession (0.01s)
+=== RUN   TestP08_RefreshCannotExceedAbsoluteExpiry
+--- PASS: TestP08_RefreshCannotExceedAbsoluteExpiry (0.01s)
+=== RUN   TestP09_IdleExpiry
+--- PASS: TestP09_IdleExpiry (0.01s)
+=== RUN   TestP10_RotationRollsBackOnFailure
+--- PASS: TestP10_RotationRollsBackOnFailure (0.01s)
+=== RUN   TestP11_RevokeOneDeviceAndAll
+--- PASS: TestP11_RevokeOneDeviceAndAll (0.01s)
+=== RUN   TestP12_ExchangeIsOneTimeAndPreservesUUID
+--- PASS: TestP12_ExchangeIsOneTimeAndPreservesUUID (0.01s)
+=== RUN   TestP13_RetryAfterLostResponseGetsSameSession
+--- PASS: TestP13_RetryAfterLostResponseGetsSameSession (0.01s)
+=== RUN   TestP14_ConcurrentDuplicateExchanges
+    store_test.go:373: sameKey=true: sessions=map[b15e58e4-af05-49ae-8c39-e5ede8bb6f6d:30] rejected=0
+    store_test.go:373: sameKey=false: sessions=map[8bf533f9-2fd3-41b3-8331-9e9b97b3b276:1] rejected=29
+--- PASS: TestP14_ConcurrentDuplicateExchanges (0.06s)
+=== RUN   TestP15_StaleFirebaseSignInRejected
+--- PASS: TestP15_StaleFirebaseSignInRejected (0.00s)
+PASS
+ok  	dashuri/spikes/authphase0	3.937s

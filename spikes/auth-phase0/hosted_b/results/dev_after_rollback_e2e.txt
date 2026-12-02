@@ -1,0 +1,29 @@
+=== persist_signed_out
+I/flutter ( 9172): 00:14 +2: All tests passed!
+All tests passed.
+  E2E: scenario=persist_signed_out
+  E2E: PASS signed-out state survives restart
+  RESULT persist_signed_out: ok
+=== login
+All tests passed.
+I/flutter ( 9469): 00:33 +2: All tests passed!
+  E2E: scenario=login
+  E2E: timing send_code_ms=8461
+  E2E: PASS existing account logged in
+  RESULT login: ok
+=== refresh
+All tests passed.
+I/flutter ( 9788): 00:23 +2: All tests passed!
+  E2E: scenario=refresh
+  E2E: PASS refresh rotated access + refresh token for the same user
+  E2E: PASS API calls succeed after refresh
+  E2E: INFO old refresh token reused immediately → accepted (reuse interval)
+  RESULT refresh: ok
+=== logout
+I/flutter (10096): 00:36 +2: All tests passed!
+All tests passed.
+  E2E: scenario=logout
+  E2E: PASS logout returns to Welcome and clears the session
+  E2E: PASS refresh token revoked server-side after logout (Invalid Refresh Token: Refresh Token Not Found)
+  RESULT logout: ok
+exit 0

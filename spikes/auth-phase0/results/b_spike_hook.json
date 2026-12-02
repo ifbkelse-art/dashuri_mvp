@@ -1,0 +1,68 @@
+{
+ "at": "2026-12-02T16:46:27.424Z",
+ "results": [
+  {
+   "id": "B20",
+   "name": "mint WITHOUT a Go grant (hook on)",
+   "expected": "403",
+   "actual": "403 {\"code\":403,\"error_code\":\"unknown\",\"msg\":\"session not issued by Dashuri (otp)\"}",
+   "pass": true
+  },
+  {
+   "id": "B21",
+   "name": "mint WITH a Go grant (hook on)",
+   "expected": "200, session recorded",
+   "actual": "200, recorded=1, 11 ms",
+   "pass": true
+  },
+  {
+   "id": "B22",
+   "name": "grant is single-use (second mint, no new grant)",
+   "expected": "403",
+   "actual": "403",
+   "pass": true
+  },
+  {
+   "id": "B23",
+   "name": "hook-issued token → own channel",
+   "expected": "joined + delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": true
+  },
+  {
+   "id": "B24",
+   "name": "hook-issued token → user:B",
+   "expected": "nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"Unauthorized: You do not have permissions to read from this Channel topic: user:22222222-2222-4222-8222-22222]",
+   "pass": true
+  },
+  {
+   "id": "B25",
+   "name": "metadata role=service_role, then refresh (Go session live)",
+   "expected": "refresh 200, role authenticated",
+   "actual": "update 200; refresh 200; role=authenticated user_metadata.role=service_role",
+   "pass": true
+  },
+  {
+   "id": "B26",
+   "name": "self-set password, then password grant (hook on)",
+   "expected": "grant refused 4xx",
+   "actual": "set 200; grant 403 session not issued by Dashuri (password)",
+   "pass": true
+  },
+  {
+   "id": "B27",
+   "name": "user changes email to their own address",
+   "expected": "not applied without confirming both addresses",
+   "actual": "update 200; email now unchanged (synthetic)",
+   "pass": true
+  },
+  {
+   "id": "B28",
+   "name": "refresh after Go revokes (hook on)",
+   "expected": "4xx",
+   "actual": "403 session not issued by Dashuri (token_refresh)",
+   "pass": true
+  }
+ ]
+}

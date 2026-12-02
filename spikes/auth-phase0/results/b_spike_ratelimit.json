@@ -1,0 +1,12 @@
+{
+ "at": "2026-12-02T16:45:12.593Z",
+ "results": [
+  {
+   "id": "B19",
+   "name": "40 mints from one IP within a minute",
+   "expected": "measure 429s",
+   "actual": "{\"200\":40}",
+   "pass": true
+  }
+ ]
+}

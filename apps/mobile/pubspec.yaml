@@ -67,6 +67,11 @@ dev_dependencies:
     path: ../../packages/lints
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
+  # Test-only: the emulator E2E checks the Supabase session refresh directly.
+  # App code still imports Supabase only through dashuri_supabase.
+  supabase_flutter: ^2.16.0
 
 flutter:
   uses-material-design: true

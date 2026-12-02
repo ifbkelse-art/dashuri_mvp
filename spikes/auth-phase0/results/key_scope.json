@@ -1,0 +1,20 @@
+[
+  {
+    "id": "R22",
+    "name": "service_role claim via PostgREST (public.spike_sessions)",
+    "status": 200,
+    "body": "[{\"id\":\"5e5e5e5e-0000-4000-8000-000000000002\",\"revoked\":true}, {\"id\":\"5e5e5e5e-0000-4000-8"
+  },
+  {
+    "id": "R23",
+    "name": "service_role claim via Storage (list buckets)",
+    "status": 200,
+    "body": "[{\"id\":\"profile-photos\",\"name\":\"profile-photos\",\"owner\":\"\",\"public\":false,\"type\":\"STANDARD"
+  },
+  {
+    "id": "R24",
+    "name": "authenticated claim via Storage (list buckets)",
+    "status": 200,
+    "body": "[]"
+  }
+]

@@ -1,0 +1,133 @@
+{
+ "at": "2026-12-02T16:52:40.767Z",
+ "results": [
+  {
+   "id": "B01",
+   "name": "mint for existing phone-only user, no password touched",
+   "expected": "200, password still empty",
+   "actual": "200, emptyBefore=t emptyAfter=t (28 ms incl. email set)",
+   "pass": true
+  },
+  {
+   "id": "B02",
+   "name": "token is Supabase-issued authenticated",
+   "expected": "role=authenticated, sub=A, Supabase kid, session_id",
+   "actual": "role=authenticated aud=authenticated sub=A alg=ES256 supabaseKid=true session_id=true amr=[\"otp\"] exp-iat=3600s",
+   "pass": true
+  },
+  {
+   "id": "B03",
+   "name": "mint latency, 10 sequential (local stack)",
+   "expected": "measured",
+   "actual": "median 6 ms, max 9 ms",
+   "pass": true
+  },
+  {
+   "id": "B04",
+   "name": "own user channel (A → user:A)",
+   "expected": "joined + delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": true
+  },
+  {
+   "id": "B05",
+   "name": "other user's channel (A → user:B)",
+   "expected": "nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"Unauthorized: You do not have permissions to read from this Channel topic: user:22222222-2222-4222-8222-22222]",
+   "pass": true
+  },
+  {
+   "id": "B06",
+   "name": "call channel, participant B",
+   "expected": "joined + delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": true
+  },
+  {
+   "id": "B07",
+   "name": "call channel, non-participant C",
+   "expected": "nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"Unauthorized: You do not have permissions to read from this Channel topic: call:aaaaaaaa-aaaa-4aaa-8aaa-aaaaa]",
+   "pass": true
+  },
+  {
+   "id": "B08",
+   "name": "user sets metadata role=service_role then refreshes",
+   "expected": "refreshed role stays authenticated",
+   "actual": "update 403; refresh 200; role=authenticated user_metadata.role=service_role app_metadata.role=unset",
+   "pass": true
+  },
+  {
+   "id": "B09",
+   "name": "refreshed token after escalation attempt → user:B",
+   "expected": "nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"Unauthorized: You do not have permissions to read from this Channel topic: user:22222222-2222-4222-8222-22222]",
+   "pass": true
+  },
+  {
+   "id": "B10",
+   "name": "user token on Auth admin API",
+   "expected": "401/403",
+   "actual": "403",
+   "pass": true
+  },
+  {
+   "id": "B11",
+   "name": "user token lists Storage buckets",
+   "expected": "no buckets beyond RLS (empty / denied)",
+   "actual": "200 0 buckets",
+   "pass": true
+  },
+  {
+   "id": "B12",
+   "name": "user sets own password, then password grant (bypasses Go)",
+   "expected": "FINDING if 200",
+   "actual": "set 200; password grant 200",
+   "pass": true,
+   "finding": true
+  },
+  {
+   "id": "B13",
+   "name": "refresh after Go deletes the Supabase session",
+   "expected": "4xx",
+   "actual": "400 refresh_token_not_found",
+   "pass": true
+  },
+  {
+   "id": "B14",
+   "name": "NEW join with revoked session access token (default policy)",
+   "expected": "joined + delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"Unauthorized: You do not have permissions to read from this Channel topic: user:11111111-1111-4111-8111-11111]",
+   "pass": false,
+   "note": "expected: Realtime only checks signature + exp, so the token works until exp"
+  },
+  {
+   "id": "B15",
+   "name": "already-subscribed socket after revocation",
+   "expected": "still delivered (until exp)",
+   "actual": "delivered",
+   "pass": true
+  },
+  {
+   "id": "B16",
+   "name": "NEW join with revoked session (policy checks auth.sessions)",
+   "expected": "nothing delivered",
+   "actual": "CHANNEL_ERROR+nothing [{\"reason\":\"Unauthorized: You do not have permissions to read from this Channel topic: user:11111111-1111-4111-8111-11111]",
+   "pass": true
+  },
+  {
+   "id": "B17",
+   "name": "NEW join with live session (policy checks auth.sessions)",
+   "expected": "joined + delivered",
+   "actual": "SUBSCRIBED+delivered",
+   "pass": true
+  },
+  {
+   "id": "B18",
+   "name": "subscribed socket after its session is deleted (strict policy)",
+   "expected": "measured",
+   "actual": "still delivered ",
+   "pass": true
+  }
+ ]
+}

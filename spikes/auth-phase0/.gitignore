@@ -1,0 +1,4 @@
+keys/
+supabase/.temp/
+supabase/.branches/
+node_modules/

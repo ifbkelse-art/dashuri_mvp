@@ -1,0 +1,15 @@
+=== login
+I/flutter (10474): 00:30 +2: All tests passed!
+All tests passed.
+  E2E: scenario=login
+  E2E: timing send_code_ms=6561
+  E2E: PASS existing account logged in
+  RESULT login: ok
+=== logout
+I/flutter (10764): 00:37 +2: All tests passed!
+All tests passed.
+  E2E: scenario=logout
+  E2E: PASS logout returns to Welcome and clears the session
+  E2E: PASS refresh token revoked server-side after logout (Invalid Refresh Token: Refresh Token Not Found)
+  RESULT logout: ok
+exit 0

@@ -1,0 +1,43 @@
+  join H01: SUBSCRIBED
+  join H02: CHANNEL_ERROR {"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user:1650697e-a715-4dce-a84a-9a717ce899a6"}
+  join H03: SUBSCRIBED
+  join H04: SUBSCRIBED
+  join H05: CHANNEL_ERROR {"reason":"Unauthorized: You do not have permissions to read from this Channel topic: call:073d9792-764c-46c8-a67f-f20823fba941"}
+  join H06: CHANNEL_ERROR {"reason":"JwtSignerError: Failed to generate JWT signer for key ID (kid) \"8b3c9d5a-b803-4817-a0be-cd1a020b0c46\", check your JWT secret or JWKS configuration"
+  join H07: CHANNEL_ERROR {"reason":"JwtSignatureError: Failed to validate JWT signature"}
+  join H08: CHANNEL_ERROR {"reason":"JwtSignerError: Failed to generate JWT signer, check your JWT secret or JWKS configuration"}
+  join H09: CHANNEL_ERROR {"reason":"InvalidJWTToken: Token has expired 61 seconds ago"}
+  join H10: CHANNEL_ERROR {"reason":"JwtSignatureError: Failed to validate JWT signature"}
+  join H11: SUBSCRIBED
+  join H12: CHANNEL_ERROR {"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user:819f3b87-0651-4f42-ba15-8d4b4946dd2a"}
+  join H13: SUBSCRIBED
+  join H14: SUBSCRIBED
+  join H15: SUBSCRIBED
+  join H16: SUBSCRIBED
+  join X: SUBSCRIBED, Y: SUBSCRIBED
+>>> waiting for operator: sent1
+PASS  H01 own user channel (A) — expected joined + delivered, got SUBSCRIBED+delivered
+PASS  H02 someone else's user channel (A token → user:B) — expected denied / nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user:1650697e-a715-4dce-a84a-9a717ce899a6"}]
+PASS  H03 call channel, caller A — expected joined + delivered, got SUBSCRIBED+delivered
+PASS  H04 call channel, receiver B — expected joined + delivered, got SUBSCRIBED+delivered
+PASS  H05 call channel, non-participant C — expected denied / nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: call:073d9792-764c-46c8-a67f-f20823fba941"}]
+PASS  H06 unpublished (rogue) key — expected denied / nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"JwtSignerError: Failed to generate JWT signer for key ID (kid) \"8b3c9d5a-b803-4817-a0be-cd1a020b0c46\", check your JWT secret or JWKS configuration"]
+PASS  H07 rogue key using the TRUSTED kid — expected denied / nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"JwtSignatureError: Failed to validate JWT signature"}]
+PASS  H08 alg=none — expected denied / nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"JwtSignerError: Failed to generate JWT signer, check your JWT secret or JWKS configuration"}]
+PASS  H09 expired token — expected denied / nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"InvalidJWTToken: Token has expired 61 seconds ago"}]
+PASS  H10 payload tampered after signing (sub → B) — expected denied / nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"JwtSignatureError: Failed to validate JWT signature"}]
+FAIL  H11 trusted key but foreign iss — expected denied / nothing delivered, got SUBSCRIBED+delivered
+PASS  H12 role=anon — expected denied / nothing delivered, got CHANNEL_ERROR+nothing [{"reason":"Unauthorized: You do not have permissions to read from this Channel topic: user:819f3b87-0651-4f42-ba15-8d4b4946dd2a"}]
+PASS  H13 Go-only user id (no auth.users row), own channel — expected joined + delivered, got SUBSCRIBED+delivered
+FAIL  H14 role=service_role (trusted key) → user:B channel — expected denied / nothing delivered, got SUBSCRIBED+delivered
+FAIL  H15 role=service_role → call:CALL as non-participant — expected denied / nothing delivered, got SUBSCRIBED+delivered
+FAIL  H16 role=postgres (trusted key) → user:B — expected denied / nothing delivered, got SUBSCRIBED+delivered
+>>> waiting for operator: sent2
+PASS  H17 token expires while subscribed (no refresh) — expected closed, m2 not delivered, got system:Token has expired 0 seconds ago+nothing
+PASS  H18 fresh token sent before expiry (setAuth) — expected still open, m2 delivered, got open+delivered
+PASS  H19 Data API root, role=authenticated — expected see analysis, got 401 {"message":"Secret API key required","hint":"Only secret API keys can be used for this end
+PASS  H20 Data API root, role=service_role — expected see analysis, got 401 {"message":"Secret API key required","hint":"Only secret API keys can be used for this end
+PASS  H21 Storage list buckets, role=authenticated — expected see analysis, got 200 0 items
+PASS  H22 Storage list buckets, role=service_role — expected see analysis, got 200 4 items
+PASS  H23 Auth admin list users, role=service_role — expected see analysis, got 403 {"code":403,"error_code":"bad_jwt","msg":"invalid JWT: unable to parse or verify signature
+DONE

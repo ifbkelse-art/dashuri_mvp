@@ -1,0 +1,5 @@
+H24 authenticated identity.accounts 406 Invalid schema: identity
+H25 service_role identity.accounts 406 Invalid schema: identity
+H26 service_role public.x 404 Could not find the table 'public.x' in the schema cache
+H27 authenticated storage.buckets 406 Invalid schema: storage
+H28 service_role storage.buckets 406 Invalid schema: storage

@@ -1,0 +1,6 @@
+2026-12-02T16:32:51.430Z authenticated realtime(user:819f3b8…): SUBSCRIBED | storage: 200 0 buckets
+2026-12-02T16:32:51.712Z service_role  realtime(user:1650697…): SUBSCRIBED | storage: 200 4 buckets
+2026-12-02T16:32:51.984Z postgres      realtime(user:1650697…): SUBSCRIBED | storage: 400 permission denied to set role "postgres"
+2026-12-02T16:34:06.996Z authenticated realtime(user:819f3b8…): REJECTED {"reason":"JwtSignerError: Failed to generate JWT signer for key ID (kid) \"aec5cbc6-7b10-4d4c-8056-c4183345c6 | storage: 400 Key for the ES256 algorithm must be one of type CryptoKey, K
+2026-12-02T16:34:09.466Z service_role  realtime(user:1650697…): REJECTED {"reason":"JwtSignerError: Failed to generate JWT signer for key ID (kid) \"aec5cbc6-7b10-4d4c-8056-c4183345c6 | storage: 400 Key for the ES256 algorithm must be one of type CryptoKey, K
+2026-12-02T16:34:12.224Z postgres      realtime(user:1650697…): REJECTED {"reason":"JwtSignerError: Failed to generate JWT signer for key ID (kid) \"aec5cbc6-7b10-4d4c-8056-c4183345c6 | storage: 400 Key for the ES256 algorithm must be one of type CryptoKey, K
