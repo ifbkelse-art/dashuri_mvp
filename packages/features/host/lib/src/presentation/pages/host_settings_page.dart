@@ -43,7 +43,7 @@ class HostSettingsPage extends StatelessWidget {
               HostLinkTile(
                 icon: Icons.description_outlined,
                 title: 'Host agreement',
-                subtitle: 'Draft — pending legal review',
+                subtitle: 'Version 1.1',
                 onTap: () => push(
                   '${RoutePaths.hostAgreement}?${HostPaths.viewParam}=1',
                 ),

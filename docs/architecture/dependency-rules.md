@@ -15,7 +15,7 @@ flowchart TD
 
 | Rule | Statement |
 |---|---|
-| R1 | Only `packages/supabase` may depend on `supabase_flutter`. |
+| R1 | Only `packages/supabase` may depend on `supabase_flutter`. Exception: `apps/mobile` `dev_dependencies` (test-only, never shipped; used by the emulator E2E to read the session). |
 | R2 | A feature never depends on another feature. Cross-feature navigation uses `RoutePaths`; shared types belong in `dashuri_core`. |
 | R3 | `domain/` is pure Dart: no Flutter, no `dashuri_network`, no `data/` imports. |
 | R4 | `application/` (BLoCs) uses use cases only, never data sources or `ApiClient`. |

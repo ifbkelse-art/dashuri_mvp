@@ -223,12 +223,13 @@ void main() {
   });
 
   group('LegalPage (S08)', () {
-    testResponsive('list marked as draft', (tester, size, scale) async {
+    testResponsive('list shows the policy version', (
+      tester,
+      size,
+      scale,
+    ) async {
       await pumpPage(tester, const LegalPage(), size: size, textScale: scale);
-      expect(
-        find.textContaining('Draft — pending legal review'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Version 1.1'), findsOneWidget);
       expect(find.text('Terms of Service'), findsOneWidget);
       expect(find.text('Grievance Officer'), findsOneWidget);
     });
@@ -241,10 +242,7 @@ void main() {
         textScale: scale,
       );
       expect(find.text('Privacy Policy'), findsOneWidget);
-      expect(
-        find.textContaining('Draft — pending legal review'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Version 1.1'), findsOneWidget);
       expect(find.text('Location'), findsOneWidget);
     });
   });

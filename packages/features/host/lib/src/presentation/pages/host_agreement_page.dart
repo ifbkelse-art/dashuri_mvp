@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../widgets/host_widgets.dart';
 
-/// H06 host agreement (RoutePaths.hostAgreement). The wording is a draft
-/// pending legal review (D-12). The API has no agreement-acceptance endpoint
-/// yet, so acceptance gates the flow on this device only.
+/// H06 host agreement (RoutePaths.hostAgreement): a summary of version 1.1;
+/// the website holds the governing text. The API has no agreement-acceptance
+/// endpoint yet, so acceptance gates the flow on this device only.
 class HostAgreementPage extends StatefulWidget {
   const HostAgreementPage({super.key, this.readOnly = false});
 
@@ -75,10 +75,11 @@ class _HostAgreementPageState extends State<HostAgreementPage> {
             const SizedBox(height: DashuriTokens.space4),
           ],
           const HostNotice(
-            icon: Icons.edit_note_rounded,
-            tone: StatusTone.warning,
+            icon: Icons.description_outlined,
+            tone: StatusTone.info,
             message:
-                'Draft — pending legal review. This summary may change before launch.',
+                'Summary of the Host Agreement, version 1.1. The full, '
+                'governing text is at dashuri.netlify.app/host-agreement.',
           ),
           const SizedBox(height: DashuriTokens.space4),
           for (final (icon, title, body) in _points)

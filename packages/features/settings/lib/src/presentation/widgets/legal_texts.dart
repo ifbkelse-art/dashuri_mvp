@@ -1,5 +1,6 @@
-/// Legal documents shown in S08. ALL TEXT IS A DRAFT pending legal review
-/// (decision D-12); it must be replaced by reviewed copy before launch.
+/// Legal documents shown in S08: short summaries of policy version 1.1
+/// (effective 1 December 2026). The website is the full, governing version
+/// (apps/website/src/legal.mjs). Change both together and bump the version.
 final class LegalDocument {
   const LegalDocument({
     required this.id,
@@ -14,7 +15,10 @@ final class LegalDocument {
   final List<(String, String)> sections;
 }
 
-const legalDraftNotice = 'Draft — pending legal review';
+const legalVersionNotice = 'Version 1.1 · effective 1 December 2026';
+
+/// Where the full, governing policies are published.
+const legalWebsite = 'dashuri.netlify.app';
 
 const legalDocuments = <LegalDocument>[
   LegalDocument(
@@ -154,9 +158,12 @@ const legalDocuments = <LegalDocument>[
       ),
       (
         'Grievance Officer',
-        'The Grievance Officer’s name and contact details will be published '
-            'here before launch. Until then, use Help & support › Raise a '
-            'complaint, which reaches the same team.',
+        'Balakumaaran Bharathiyar, Founder & Chief Executive Officer, '
+            'BK Enterprises, 12G22C, Dindigul Palani Main Road, Ayakudi, '
+            'Dindigul, Tamil Nadu 624613, India. Email '
+            'contact.dashuri@gmail.com, phone 04545-295 719. You can also '
+            'use Help & support › Raise a complaint, which reaches the same '
+            'team.',
       ),
     ],
   ),

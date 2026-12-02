@@ -102,12 +102,9 @@ void main() {
 
   group('H06 agreement', () {
     for (final MapEntry(key: name, value: size) in testSizes.entries) {
-      testWidgets('draft marker and gated accept at $name', (tester) async {
+      testWidgets('version notice and gated accept at $name', (tester) async {
         await pumpHostPage(tester, const HostAgreementPage(), size: size);
-        expect(
-          find.textContaining('Draft — pending legal review'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('version 1.1'), findsOneWidget);
         final button = find.widgetWithText(FilledButton, 'Accept and continue');
         expect(tester.widget<FilledButton>(button).onPressed, isNull);
         await tester.tap(find.byType(Checkbox));

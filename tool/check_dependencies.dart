@@ -10,14 +10,28 @@ void main() {
     '${root.path}/packages/features',
   ).listSync().whereType<Directory>();
 
-  // R1: only packages/supabase may depend on or import supabase_flutter.
+  // R1: only packages/supabase may depend on or import supabase_flutter
+  // (exception: apps/mobile dev_dependencies, for the emulator E2E).
   for (final pubspec in _pubspecs(root)) {
     final text = pubspec.readAsStringSync();
     final isSupabaseAdapter = pubspec.path.endsWith(
       'packages/supabase/pubspec.yaml',
     );
+    // The app's dev_dependencies are test-only (the emulator E2E reads the
+    // session directly) and never ship, so they are exempt; everything the
+    // app ships is still covered.
+    final shipped = pubspec.path.endsWith('apps/mobile/pubspec.yaml')
+        ? text.replaceFirst(
+            RegExp(
+              r'^dev_dependencies:.*?(?=^\S|\z)',
+              multiLine: true,
+              dotAll: true,
+            ),
+            '',
+          )
+        : text;
     if (!isSupabaseAdapter &&
-        RegExp(r'^\s+supabase_flutter:', multiLine: true).hasMatch(text)) {
+        RegExp(r'^\s+supabase_flutter:', multiLine: true).hasMatch(shipped)) {
       violations.add(
         'R1 ${_rel(pubspec)} depends on supabase_flutter (only packages/supabase may).',
       );

@@ -7,7 +7,7 @@ import '../widgets/settings_list.dart';
 
 /// S08 legal list, or one document when `?doc=<id>` is given
 /// (terms, privacy, community, child_safety, refunds, grievance).
-/// Every document is marked as a draft pending legal review (D-12).
+/// Each document is a summary; the website holds the full, governing text.
 class LegalPage extends StatelessWidget {
   const LegalPage({super.key, this.docId});
 
@@ -32,7 +32,7 @@ class LegalPage extends StatelessWidget {
       body: SettingsList(
         children: [
           const SizedBox(height: DashuriTokens.space4),
-          const _DraftBanner(),
+          const _VersionBanner(),
           const SizedBox(height: DashuriTokens.space2),
           SettingsGroup(
             children: [
@@ -74,16 +74,16 @@ class LegalPage extends StatelessWidget {
   }
 }
 
-class _DraftBanner extends StatelessWidget {
-  const _DraftBanner();
+class _VersionBanner extends StatelessWidget {
+  const _VersionBanner();
 
   @override
   Widget build(BuildContext context) => const InfoBanner(
-    tone: InfoBannerTone.warning,
-    icon: Icons.edit_note,
+    tone: InfoBannerTone.info,
+    icon: Icons.description_outlined,
     message:
-        '$legalDraftNotice. These documents are placeholders and are not '
-        'yet legally binding.',
+        '$legalVersionNotice. These are summaries; the full, governing '
+        'text is at $legalWebsite.',
   );
 }
 
@@ -100,7 +100,7 @@ class _DocumentView extends StatelessWidget {
       body: SettingsList(
         children: [
           const SizedBox(height: DashuriTokens.space4),
-          const _DraftBanner(),
+          const _VersionBanner(),
           for (final (heading, body) in doc.sections) ...[
             const SizedBox(height: DashuriTokens.space5),
             Semantics(
