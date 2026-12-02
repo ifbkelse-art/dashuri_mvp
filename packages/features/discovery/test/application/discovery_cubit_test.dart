@@ -131,6 +131,20 @@ void main() {
     },
   );
 
+  test('a response that lands after the cubit is closed is ignored', () async {
+    final pending = Completer<Result<Page<HostCard>>>();
+    when(() => useCase(any())).thenAnswer((_) => pending.future);
+    final cubit = DiscoveryCubit(useCase);
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      final load = cubit.load();
+      await cubit.close();
+      pending.complete(const Err<Page<HostCard>>(NetworkFailure()));
+      await load;
+    }, (e, _) => errors.add(e));
+    expect(errors, isEmpty);
+  });
+
   test('a stale response for an old filter is dropped', () async {
     final slow = Completer<Result<Page<HostCard>>>();
     when(

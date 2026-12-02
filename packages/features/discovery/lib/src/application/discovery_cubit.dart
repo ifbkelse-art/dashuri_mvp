@@ -28,7 +28,8 @@ class DiscoveryCubit extends Cubit<DiscoveryState> {
       page: PageRequest(limit: pageSize),
       filter: f,
     ));
-    if (gen != _generation) return;
+    // A response can land after the page was disposed mid-load.
+    if (isClosed || gen != _generation) return;
     emit(switch (result) {
       Success(:final value) => DiscoveryStateLoaded(value, f),
       Err(:final failure) => DiscoveryStateFailed(failure, f),
@@ -44,7 +45,8 @@ class DiscoveryCubit extends Cubit<DiscoveryState> {
       page: PageRequest(limit: pageSize),
       filter: s.filter,
     ));
-    if (gen != _generation) return;
+    // A response can land after the page was disposed mid-load.
+    if (isClosed || gen != _generation) return;
     emit(switch (result) {
       Success(:final value) => DiscoveryStateLoaded(value, s.filter),
       Err(:final failure) => DiscoveryStateFailed(failure, s.filter),
@@ -62,7 +64,8 @@ class DiscoveryCubit extends Cubit<DiscoveryState> {
       page: PageRequest(cursor: s.data.nextCursor, limit: pageSize),
       filter: s.filter,
     ));
-    if (gen != _generation) return;
+    // A response can land after the page was disposed mid-load.
+    if (isClosed || gen != _generation) return;
     emit(switch (result) {
       Success(:final value) => DiscoveryStateLoaded(
         Page(
