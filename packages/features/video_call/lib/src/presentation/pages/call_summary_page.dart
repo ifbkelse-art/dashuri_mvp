@@ -30,6 +30,11 @@ class CallSummaryPage extends StatelessWidget {
       appBar: AppBar(leading: CloseButton(onPressed: () => _done(context, s))),
       body: switch (s) {
         CallSummaryLoading() => const LoadingView(),
+        CallSummaryFinalising() => const LoadingView(
+          message:
+              'Finalising your bill…\n'
+              'This finishes once your phone is back online.',
+        ),
         CallSummaryFailed(:final failure) => ErrorStateView(
           title: "Couldn't load this call",
           message: callFailureMessage(failure),
@@ -48,7 +53,12 @@ class CallSummaryPage extends StatelessWidget {
 }
 
 void _done(BuildContext context, CallSummaryState s) {
-  final host = s is CallSummaryLoaded && s.session.role == CallRole.receiver;
+  final role = switch (s) {
+    CallSummaryLoaded(:final session) => session.role,
+    CallSummaryFinalising(:final session) => session.role,
+    _ => null,
+  };
+  final host = role == CallRole.receiver;
   // A host goes back to Host Home (it shows offline if the session
   // ended meanwhile).
   context.go(

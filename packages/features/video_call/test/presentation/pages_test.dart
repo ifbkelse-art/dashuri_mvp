@@ -421,6 +421,18 @@ void main() {
           );
         }
 
+        testWidgets('shows no bill while the server has the call open', (
+          t,
+        ) async {
+          await pump(
+            t,
+            CallSummaryFinalising(session(phase: CallPhase.active)),
+          );
+          await t.pump();
+          expect(find.textContaining('Finalising your bill'), findsOneWidget);
+          expect(find.text('Billed time'), findsNothing);
+        });
+
         testWidgets('V09 customer summary has no rating', (t) async {
           await pump(
             t,

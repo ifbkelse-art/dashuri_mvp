@@ -49,14 +49,24 @@ final class SupabaseSessionGateway
     if (api == null || otp == null) {
       return _guard(() => _client.auth.signInWithOtp(phone: e164Phone));
     }
+    final watch = Stopwatch()..start();
     final allowance = await api().post<void>(
       '/v1/auth/phone/allowance',
       body: {'phone': e164Phone},
       decode: (_) {},
     );
+    final allowanceMs = watch.elapsedMilliseconds;
     if (allowance case Err(:final failure)) return Err(failure);
-    return otp.sendCode(e164Phone);
+    final sent = await otp.sendCode(e164Phone);
+    _sendTiming = 'al$allowanceMs.sc${watch.elapsedMilliseconds - allowanceMs}';
+    return sent;
   }
+
+  /// Sign-in step timings in milliseconds, sent as the `t` query parameter
+  /// of the session exchange so Cloud Run's request log shows where sign-in
+  /// time goes (`al` allowance, `sc` Firebase send, `vf` Firebase verify).
+  /// Numbers only, nothing personal.
+  String? _sendTiming;
 
   @override
   Future<Result<AuthSession>> verifyPhoneOtp({
@@ -93,14 +103,17 @@ final class SupabaseSessionGateway
     String code,
   ) async {
     final String idToken;
+    final watch = Stopwatch()..start();
     switch (await otp.verifyCode(e164Phone: e164Phone, code: code)) {
       case Err(:final failure):
         return Err(failure);
       case Success(:final value):
         idToken = value;
     }
+    final timing = [?_sendTiming, 'vf${watch.elapsedMilliseconds}'].join('.');
     final exchanged = await api.post<String>(
       '/v1/auth/phone/session',
+      query: {'t': timing},
       body: {'id_token': idToken},
       decode: (json) =>
           (json! as Map<String, Object?>)['refresh_token']! as String,

@@ -45,12 +45,14 @@ final class ApiClient {
     required Decoder<T> decode,
     JsonMap? body,
     IdempotencyKey? idempotencyKey,
+    Map<String, String>? query,
   }) => _send(
     'POST',
     path,
     decode: decode,
     body: body,
     idempotencyKey: idempotencyKey,
+    query: query,
   );
 
   Future<Result<T>> put<T>(

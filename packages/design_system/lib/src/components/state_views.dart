@@ -17,7 +17,11 @@ class LoadingView extends StatelessWidget {
         const CircularProgressIndicator(),
         if (message != null) ...[
           const SizedBox(height: DashuriTokens.space4),
-          Text(message!, style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            message!,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
         ],
       ],
     ),

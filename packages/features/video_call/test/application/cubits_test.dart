@@ -163,6 +163,32 @@ void main() {
         CallSummaryFailed(NetworkFailure()),
       ],
     );
+
+    blocTest<CallSummaryCubit, CallSummaryState>(
+      'waits while the server still has the call open (offline hang-up)',
+      build: () {
+        final get = _Get(), bal = _Balance();
+        final answers = <Result<CallSession>>[
+          Success(session(phase: CallPhase.active)),
+          const Err(NetworkFailure()),
+          Success(session(phase: CallPhase.ended)),
+        ];
+        when(() => get('c1')).thenAnswer((_) async => answers.removeAt(0));
+        when(() => bal(any())).thenAnswer((_) async => const Success(3823));
+        return CallSummaryCubit(
+          getCall: get,
+          getBalance: bal,
+          recheckDelays: const [Duration(milliseconds: 1)],
+        );
+      },
+      act: (c) => c.load('c1'),
+      wait: const Duration(milliseconds: 50),
+      expect: () => [
+        const CallSummaryLoading(),
+        CallSummaryFinalising(session(phase: CallPhase.active)),
+        CallSummaryLoaded(session(phase: CallPhase.ended), balance: 3823),
+      ],
+    );
   });
 
   group('CallHistoryCubit', () {

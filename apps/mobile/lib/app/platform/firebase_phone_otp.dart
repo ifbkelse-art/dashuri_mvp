@@ -83,7 +83,9 @@ final class FirebasePhoneOtpProvider implements PhoneOtpProvider {
     }
     try {
       final result = await _auth.signInWithCredential(credential);
-      final token = await result.user?.getIdToken(true);
+      // Just signed in, so the cached token is fresh: no forced refresh
+      // (that was one more round trip on every sign-in).
+      final token = await result.user?.getIdToken();
       if (token == null) {
         return const Err(
           ServerFailure(
