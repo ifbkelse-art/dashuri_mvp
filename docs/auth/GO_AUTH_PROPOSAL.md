@@ -1123,3 +1123,9 @@ Results are in `spikes/auth-phase0/hosted_b/results/dev_*`.
    - the per-IP `/verify` limit (optional probe not run);
    - `jwt_expiry` shortening (not changed);
    - the `realtime.messages` session-check policy on hosted (local only, B16).
+
+### 14.11 Close-out actions (2 Dec 2026, founder-approved)
+- **Dev redeploy of current `main` (`eef2199`):** revision `dashuri-api-00050-puf`, built from a clean `git archive` export (so `backend/.env` could not be uploaded), deployed with `--no-traffic` and tag `e2e-eef2199`. **Live traffic is unchanged: 100 % still on `00048-zay`.** Not promoted, because `main` contains the call-presence code and migration `20261205000100`, which is applied to prod only; promoting needs that migration on dev (hosted migration: your approval).
+- **Suspension E2E now passes** (emulator, hosted dev, against the tagged revision): login, persist, **suspended** (held on the account-status page), **unsuspended**, logout — all pass. This closes A13 and risk 3. The shared dev account was set to `suspended` and restored to `active` (verified). Results: `spikes/auth-phase0/results/redeploy_00050_e2e.txt`.
+- **Issuer site `dashuri-dev-auth` deleted** (Firebase Hosting, dev). The default `dashuri-dev` site is untouched. `https://dashuri-dev-auth.web.app/jwks.json` now returns 404. The Supabase trust was already deleted earlier.
+- **App fix:** DiscoveryCubit emit-after-close fixed with a regression test (`10097f8`).

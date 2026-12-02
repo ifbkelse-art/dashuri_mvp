@@ -1,0 +1,9 @@
+=== unsuspended
+  E2E: scenario=unsuspended
+  E2E: PASS access returns once the suspension is lifted
+  RESULT unsuspended: ok
+=== logout
+  E2E: scenario=logout
+  E2E: PASS logout returns to Welcome and clears the session
+  E2E: PASS refresh token revoked server-side after logout (Invalid Refresh Token: Refresh Token Not Found)
+  RESULT logout: ok
