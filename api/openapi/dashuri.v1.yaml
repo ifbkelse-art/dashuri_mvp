@@ -6,8 +6,10 @@ info:
   version: 1.0.0-draft
   description: "Contract between the Dashuri mobile app and the Go backend. Draft scaffold: endpoints return 501 until implemented. All money and virtual-currency amounts are integers (Diamonds, Beans, INR paise). Value-moving and create operations require an Idempotency-Key. The client never submits call durations or Diamond amounts for calls."
 servers:
-  - url: "https://api.dashuri.invalid"
-    description: "TODO: real hostnames per environment"
+  - url: "https://dashuri-api-72063431127.asia-south1.run.app"
+    description: Production
+  - url: "https://dashuri-api-725481537590.asia-south1.run.app"
+    description: Development
 security:
   - bearerAuth: []
 tags:
@@ -7856,6 +7858,8 @@ components:
       properties:
         type:
           type: string
+          description: "URN `urn:dashuri:problem:<code>`. Informational only: switch on `code`."
+          example: "urn:dashuri:problem:not_found"
         title:
           type: string
         status:

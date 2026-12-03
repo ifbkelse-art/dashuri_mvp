@@ -12,6 +12,10 @@ import (
 	"dashuri/backend/internal/platform/apperr"
 )
 
+// ProblemType is the RFC 9457 `type` for a problem code. It is a URN, not a
+// web page: there are no public problem docs, and clients switch on `code`.
+func ProblemType(code string) string { return "urn:dashuri:problem:" + code }
+
 // Problem is an RFC 9457 problem detail. `code` is the stable contract field
 // clients switch on; for business rules `rule` repeats it.
 type Problem struct {
@@ -62,7 +66,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	status := statusFor(e.Kind)
 	p := Problem{
-		Type:      "https://docs.dashuri.invalid/problems/" + e.Code, // TODO: real docs URL
+		Type:      ProblemType(e.Code),
 		Title:     http.StatusText(status),
 		Status:    status,
 		Code:      e.Code,

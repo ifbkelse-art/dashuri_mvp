@@ -42,7 +42,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		}
 		p := rejectedProblem{
 			Problem: httpx.Problem{
-				Type:   "https://docs.dashuri.invalid/problems/message_rejected",
+				Type:   httpx.ProblemType("message_rejected"),
 				Title:  http.StatusText(http.StatusConflict),
 				Status: http.StatusConflict, Code: "business_rule", Rule: e.Code, Detail: e.Detail,
 				Errors:    []httpx.FieldError{{Field: "body", Reason: reason}},
