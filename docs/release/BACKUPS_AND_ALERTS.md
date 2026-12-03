@@ -41,7 +41,7 @@ Live on 3 Dec 2026 (production):
 
 The drill found that production's migration history differs from the repo. Three migrations were applied with tool-generated version numbers: `20261201190707` moderation_strikes, `20261201190721` moderation_terms_seed, `20261201233201` call_presence. The repo has `20261204000100`, `20261204000200` and `20261205000100`. The restore therefore compares migrations by **name** and keeps the target's own history.
 
-**Open item:** `supabase db push` and `scripts/prod-db-setup.sh` both match migrations by version, so against production they would try to re-apply those three. Before the next production migration, either rename the three history rows to the repo versions (needs approval), or apply new migrations one by one.
+**Fixed 3 Dec 2026:** the three history rows were renamed to the repo versions (founder approved), in the same transaction as the free-call removal (`supabase/prod-fixes/20261203_history_and_free_call_removal.sql`). Production's history now matches `supabase/migrations` exactly.
 
 Not yet tested: a restore into a real hosted Supabase project.
 

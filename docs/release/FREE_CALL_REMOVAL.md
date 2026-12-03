@@ -24,6 +24,13 @@ Testers on build 13 must not break when the new API ships:
 
 ## Production rollout (each step needs the founder's OK)
 
+**Status, 3 Dec 2026:** steps 1–3 done (founder approved).
+- 1: `FREE_CALL_ENABLED=false` on revision `dashuri-api-00006-bhr`.
+- 2: revision `dashuri-api-00007-neh` (image `prod-13a1b76`) serving 100 %. Before the switch it was tested untrafficked under tag `nofree`.
+- 3: `supabase/prod-fixes/20261203_history_and_free_call_removal.sql` applied as one transaction. It was first tested on the local stack, set to production's exact history. Production's migration history now matches the repo, and the free-call schema and columns are gone.
+- 4 (app 0.1.0+14) is still to do.
+
+
 1. **Optional, now:** set `FREE_CALL_ENABLED=false` on Cloud Run `dashuri-api`. This turns the feature off for build 13 testers before anything else ships.
 2. Deploy the new API revision. It no longer reads the dropped columns.
 3. Apply `20261206000100_remove_free_call.sql` to `dashuri-prod`, **by hand, after step 2 is serving**. Don't use `db push` or `prod-db-setup.sh` yet: production's migration history has 3 mismatched versions (see `BACKUPS_AND_ALERTS.md`).
