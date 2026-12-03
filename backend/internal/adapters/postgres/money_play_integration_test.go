@@ -341,3 +341,75 @@ func TestPlayReplayRetriesFailedConsumeWithoutRecrediting(t *testing.T) {
 		t.Fatalf("%d credit entries", n)
 	}
 }
+
+// Checklist #25: a refund that arrives while the customer is in a paid call
+// leaves the Diamonds held for that call. The call still settles, no balance
+// goes negative, and the ledger reconciles afterwards.
+func TestVoidedPurchaseDuringLiveCallKeepsReservedDiamonds(t *testing.T) {
+	api, admin := pgtest.Pools(t)
+	m := newMoneyEnv(t, api, admin)
+	ctx := context.Background()
+	user := pgtest.NewUser(t, admin, true)
+	host := pgtest.NewUser(t, admin, true, "customer", "host")
+	token := "tok" + pgtest.UUID()[:8]
+	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
+	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	callID := pgtest.UUID()
+	if _, err := admin.Exec(ctx, `insert into ledger.diamond_reservations (user_id, call_id, amount) values ($1, $2, 1500)`, user, callID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := m.rtdn(t, pgtest.UUID(), map[string]any{"voidedPurchaseNotification": map[string]any{
+		"purchaseToken": token, "orderId": "GPA." + token, "productType": 2, "refundType": 1}}); err != nil {
+		t.Fatal(err)
+	}
+	var removed, unrecovered int64
+	if err := admin.QueryRow(ctx, `select reversed_diamonds, unrecovered_diamonds from commerce.purchases where id = $1`, res.PurchaseId).
+		Scan(&removed, &unrecovered); err != nil {
+		t.Fatal(err)
+	}
+	if removed != 2500 || unrecovered != 1500 {
+		t.Fatalf("removed=%d unrecovered=%d, want 2500/1500", removed, unrecovered)
+	}
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 1500 {
+		t.Fatalf("balance during call %d, want 1500 (held for the call)", b)
+	}
+
+	// The call ends and settles from the held Diamonds.
+	settle, _ := ledger.CallSettlement(ledger.CallCharge{CallID: callID, CustomerID: user, HostID: host, FromPurchased: 1500,
+		HostBeans: 899, RuleSetVersion: "2026-11-17-founder", At: time.Now()})
+	if _, _, err := (postgres.LedgerStore{Pool: api}).Post(ctx, settle); err != nil {
+		t.Fatalf("settlement after refund: %v", err)
+	}
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 0 {
+		t.Fatalf("balance after settlement %d, want 0", b)
+	}
+
+	// Ledger check, as the nightly reconcile does: every account of both
+	// users matches its postings, no entry is unbalanced, nothing negative.
+	if n := count(t, admin, `
+		select count(*) from ledger.accounts a
+		  left join ledger.balances b on b.account_id = a.id
+		  left join (select account_id, sum(amount)::bigint total from ledger.postings group by account_id) p on p.account_id = a.id
+		 where a.owner_user_id in ($1, $2) and coalesce(b.balance, 0) <> coalesce(p.total, 0)`, user, host); n != 0 {
+		t.Fatalf("%d drifted accounts", n)
+	}
+	if n := count(t, admin, `
+		select count(*) from (
+		  select p.entry_id from ledger.postings p
+		    join ledger.accounts a on a.id = p.account_id
+		   where a.owner_user_id in ($1, $2)
+		   group by p.entry_id) mine
+		 where exists (select 1 from ledger.postings q where q.entry_id = mine.entry_id
+		                group by q.entry_id, q.currency having sum(q.amount) <> 0)`, user, host); n != 0 {
+		t.Fatalf("%d unbalanced entries", n)
+	}
+	if n := count(t, admin, `
+		select count(*) from ledger.balances b join ledger.accounts a on a.id = b.account_id
+		 where a.owner_user_id in ($1, $2) and b.balance < 0`, user, host); n != 0 {
+		t.Fatalf("%d negative balances", n)
+	}
+}
