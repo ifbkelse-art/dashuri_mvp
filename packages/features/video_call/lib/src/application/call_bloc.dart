@@ -7,6 +7,7 @@ import 'package:equatable/equatable.dart';
 import '../domain/entities/call_event.dart';
 import '../domain/entities/call_session.dart';
 import '../domain/entities/media_event.dart';
+import '../domain/ports/call_hold_notice.dart';
 import '../domain/ports/video_engine.dart';
 import '../domain/usecases/accept_call.dart';
 import '../domain/usecases/decline_call.dart';
@@ -37,6 +38,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     GetCall? getCall,
     ModerationFrameScheduler? moderation,
     SendCallPresence? sendPresence,
+    CallHoldNotice? holdNotice,
     Duration presenceInterval = const Duration(seconds: 5),
     Duration refreshInterval = const Duration(seconds: 5),
     List<Duration> endRetryDelays = defaultEndRetryDelays,
@@ -50,6 +52,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
        _getCall = getCall,
        _moderation = moderation,
        _sendPresence = sendPresence,
+       _holdNotice = holdNotice,
        _presenceInterval = presenceInterval,
        _refreshInterval = refreshInterval,
        _endRetryDelays = endRetryDelays,
@@ -77,6 +80,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
   final GetCall? _getCall;
   final ModerationFrameScheduler? _moderation;
   final SendCallPresence? _sendPresence;
+  final CallHoldNotice? _holdNotice;
   final Duration _presenceInterval;
   final Duration _refreshInterval;
   final List<Duration> _endRetryDelays;
@@ -364,10 +368,53 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     unawaited(_checkIn());
   }
 
-  void _onLifecycle(CallAppLifecycleChanged e, Emitter<CallState> emit) {
+  /// How long the app may stay in the background during a live call before
+  /// the server ends it (calls.AwayTimeout on the server, checklist #27).
+  static const awayTimeout = Duration(seconds: 45);
+
+  /// Checklist #27 (founder, 3 Dec 2026): leaving the app during a live call
+  /// puts it on hold. The microphone is muted and the camera stopped (the
+  /// other person sees a frozen picture), the server is told at once (billing
+  /// pauses), and a notification shows the call until [awayTimeout], when
+  /// the server ends and settles the call. Back in the app, the microphone
+  /// and camera return to what the person had chosen.
+  Future<void> _onLifecycle(
+    CallAppLifecycleChanged e,
+    Emitter<CallState> emit,
+  ) async {
     if (_foreground == e.foreground) return;
     _foreground = e.foreground;
-    unawaited(_checkIn());
+    final live = _presenceTimer != null;
+    if (!live) return;
+    if (!e.foreground) {
+      unawaited(_checkIn());
+      await _media(microphone: false, camera: false);
+      unawaited(
+        _quietly(
+          _holdNotice?.show(
+            peerName: state.session?.peerName ?? '',
+            timeout: awayTimeout,
+          ),
+        ),
+      );
+    } else {
+      unawaited(_quietly(_holdNotice?.cancel()));
+      await _media(microphone: state.microphoneOn, camera: state.cameraOn);
+      unawaited(_checkIn());
+    }
+  }
+
+  Future<void> _media({required bool microphone, required bool camera}) async {
+    await _quietly(_engine.setMicrophoneEnabled(enabled: microphone));
+    await _quietly(_engine.setCameraEnabled(enabled: camera));
+  }
+
+  static Future<void> _quietly(Future<void>? f) async {
+    try {
+      await f;
+    } on Object {
+      // Best effort: the server enforces the hold either way.
+    }
   }
 
   /// Starts the billing check-ins once this device is in the call's media.
@@ -388,6 +435,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     final result = await send((
       callId: callId,
       videoOn: _foreground && state.cameraOn,
+      away: !_foreground,
     ));
     if (result case Err(
       :final failure,
@@ -432,6 +480,9 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
 
   void _stopBackground() {
     _moderation?.stop();
+    if (_presenceTimer != null && !_foreground) {
+      unawaited(_quietly(_holdNotice?.cancel()));
+    }
     _presenceTimer?.cancel();
     _presenceTimer = null;
     _refreshTimer?.cancel();

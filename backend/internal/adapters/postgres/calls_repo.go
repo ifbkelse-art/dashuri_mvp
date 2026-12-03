@@ -124,12 +124,12 @@ func (r CallsRepo) MediaEvents(ctx context.Context, callID string) ([]calls.Medi
 
 // TouchPresence upserts the participant's check-in and returns the previous
 // one. The row is locked first, so two check-ins of one person are ordered.
-func (r CallsRepo) TouchPresence(ctx context.Context, callID, userID string, videoOn bool, at time.Time) (*calls.Presence, error) {
+func (r CallsRepo) TouchPresence(ctx context.Context, callID, userID string, videoOn, away bool, at time.Time) (*calls.Presence, error) {
 	var prev *calls.Presence
 	err := pgx.BeginTxFunc(ctx, r.Pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		var p calls.Presence
-		err := tx.QueryRow(ctx, `select user_id::text, last_seen_at, video_on from calls.participant_presence
-			where call_id = $1 and user_id = $2 for update`, callID, userID).Scan(&p.UserID, &p.LastSeenAt, &p.VideoOn)
+		err := tx.QueryRow(ctx, `select user_id::text, last_seen_at, video_on, away_since from calls.participant_presence
+			where call_id = $1 and user_id = $2 for update`, callID, userID).Scan(&p.UserID, &p.LastSeenAt, &p.VideoOn, &p.AwaySince)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 		case err != nil:
@@ -137,10 +137,12 @@ func (r CallsRepo) TouchPresence(ctx context.Context, callID, userID string, vid
 		default:
 			prev = &p
 		}
-		_, err = tx.Exec(ctx, `insert into calls.participant_presence (call_id, user_id, last_seen_at, video_on)
-			values ($1, $2, $3, $4)
-			on conflict (call_id, user_id) do update set last_seen_at = excluded.last_seen_at, video_on = excluded.video_on`,
-			callID, userID, at, videoOn)
+		// away_since keeps the start of the current away spell.
+		_, err = tx.Exec(ctx, `insert into calls.participant_presence (call_id, user_id, last_seen_at, video_on, away_since)
+			values ($1, $2, $3, $4, case when $5 then $3::timestamptz end)
+			on conflict (call_id, user_id) do update set last_seen_at = excluded.last_seen_at, video_on = excluded.video_on,
+			       away_since = case when $5 then coalesce(calls.participant_presence.away_since, $3::timestamptz) end`,
+			callID, userID, at, videoOn, away)
 		return err
 	})
 	return prev, err
@@ -302,7 +304,7 @@ func (t callsTx) MediaEvents(callID string) ([]calls.MediaEvent, error) {
 }
 
 func (t callsTx) Presence(callID string) ([]calls.Presence, error) {
-	rows, err := t.tx.Query(t.ctx, `select user_id::text, last_seen_at, video_on
+	rows, err := t.tx.Query(t.ctx, `select user_id::text, last_seen_at, video_on, away_since
 		from calls.participant_presence where call_id = $1`, callID)
 	if err != nil {
 		return nil, err
@@ -311,7 +313,7 @@ func (t callsTx) Presence(callID string) ([]calls.Presence, error) {
 	var out []calls.Presence
 	for rows.Next() {
 		var p calls.Presence
-		if err := rows.Scan(&p.UserID, &p.LastSeenAt, &p.VideoOn); err != nil {
+		if err := rows.Scan(&p.UserID, &p.LastSeenAt, &p.VideoOn, &p.AwaySince); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

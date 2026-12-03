@@ -149,7 +149,7 @@ type Repository interface {
 	LiveCalls(ctx context.Context, limit int) ([]Call, error)
 	// TouchPresence records a participant's check-in and returns the
 	// previous one (nil for the first).
-	TouchPresence(ctx context.Context, callID, userID string, videoOn bool, at time.Time) (*Presence, error)
+	TouchPresence(ctx context.Context, callID, userID string, videoOn, away bool, at time.Time) (*Presence, error)
 }
 
 // Tx is the set of operations available inside one database transaction.

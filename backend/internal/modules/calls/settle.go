@@ -76,7 +76,7 @@ func (s *Service) settleTx(tx Tx, c Call, to Phase, reason string, now time.Time
 	r := s.deps.Rules
 	var billable int64
 	if to == Ended {
-		events, err := timelineEvents(tx, c.ID, now)
+		events, _, err := timelineEvents(tx, c.ID, now)
 		if err != nil {
 			return c, err
 		}
@@ -145,16 +145,16 @@ func (s *Service) settleTx(tx Tx, c Call, to Phase, reason string, now time.Time
 
 // timelineEvents is the call's stored media events plus a presence-lost
 // event for each participant whose app has stopped checking in.
-func timelineEvents(tx Tx, callID string, now time.Time) ([]MediaEvent, error) {
+func timelineEvents(tx Tx, callID string, now time.Time) ([]MediaEvent, []Presence, error) {
 	events, err := tx.MediaEvents(callID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ps, err := tx.Presence(callID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return append(events, StalePresence(ps, now)...), nil
+	return append(events, StalePresence(ps, now)...), ps, nil
 }
 
 // evaluate recomputes a live call from its provider timeline: connecting →
@@ -177,7 +177,7 @@ func (s *Service) evaluate(ctx context.Context, id string, now time.Time) error 
 		if Terminal(c.Phase) {
 			return nil
 		}
-		events, err := timelineEvents(tx, c.ID, now)
+		events, presence, err := timelineEvents(tx, c.ID, now)
 		if err != nil {
 			return err
 		}
@@ -220,6 +220,10 @@ func (s *Service) evaluate(ctx context.Context, id string, now time.Time) error 
 			return nil
 		}
 		billable := BillableSeconds(changes, now, r.InterruptionThreshold)
+		if AwayExpired(presence, now) {
+			endReason = EndParticipantAway
+			return nil
+		}
 		if !live {
 			last := since
 			if c.LastEventAt != nil && c.LastEventAt.After(last) {

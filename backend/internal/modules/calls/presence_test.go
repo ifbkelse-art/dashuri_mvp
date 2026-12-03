@@ -72,21 +72,21 @@ func TestNoCheckInsKeepsTheProviderOnlyRule(t *testing.T) {
 
 func TestHeartbeatEvents(t *testing.T) {
 	now := at(100)
-	first := HeartbeatEvents("c1", "u1", nil, true, now)
+	first := HeartbeatEvents("c1", "u1", nil, true, false, now)
 	if len(first) != 1 || first[0].Kind != EventVideoPublished || !first[0].At.Equal(now) {
 		t.Fatalf("first check-in: %+v", first)
 	}
 	// Regular check-in, nothing changed: no events.
-	if got := HeartbeatEvents("c1", "u1", &Presence{LastSeenAt: at(95), VideoOn: true}, true, now); len(got) != 0 {
+	if got := HeartbeatEvents("c1", "u1", &Presence{LastSeenAt: at(95), VideoOn: true}, true, false, now); len(got) != 0 {
 		t.Fatalf("steady: %+v", got)
 	}
 	// Camera turned off.
-	got := HeartbeatEvents("c1", "u1", &Presence{LastSeenAt: at(95), VideoOn: true}, false, now)
+	got := HeartbeatEvents("c1", "u1", &Presence{LastSeenAt: at(95), VideoOn: true}, false, false, now)
 	if len(got) != 1 || got[0].Kind != EventVideoUnpublished {
 		t.Fatalf("camera off: %+v", got)
 	}
 	// Back after a 40 s gap: lost at last check-in + timeout, back now.
-	got = HeartbeatEvents("c1", "u1", &Presence{LastSeenAt: at(60), VideoOn: true}, true, now)
+	got = HeartbeatEvents("c1", "u1", &Presence{LastSeenAt: at(60), VideoOn: true}, true, false, now)
 	if len(got) != 2 || got[0].Kind != EventPresenceLost || !got[0].At.Equal(at(75)) ||
 		got[1].Kind != EventPresenceOK || !got[1].At.Equal(now) {
 		t.Fatalf("gap: %+v", got)
@@ -105,5 +105,61 @@ func TestStalePresence(t *testing.T) {
 	got := StalePresence(ps, at(100))
 	if len(got) != 1 || got[0].UserID != "gone" || got[0].Kind != EventPresenceLost || !got[0].At.Equal(at(75)) {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// Checklist #27: the app goes to the background.
+func TestHeartbeatAway(t *testing.T) {
+	now := at(100)
+	away := at(90)
+	kinds := func(es []ProviderEvent) (out []string) {
+		for _, e := range es {
+			out = append(out, e.Kind+"@"+e.At.Format("05"))
+		}
+		return out
+	}
+	// Going away: presence lost now and the camera reported off.
+	got := kinds(HeartbeatEvents("c1", "u1", &Presence{LastSeenAt: at(97), VideoOn: true}, false, true, now))
+	if len(got) != 2 || got[0] != EventPresenceLost+"@40" || got[1] != EventVideoUnpublished+"@40" {
+		t.Fatalf("going away: %v", got)
+	}
+	// Still away (a late check-in, even after a gap): nothing new.
+	if got := HeartbeatEvents("c1", "u1", &Presence{LastSeenAt: at(60), AwaySince: &away}, false, true, now); len(got) != 0 {
+		t.Fatalf("still away: %+v", got)
+	}
+	// Back: presence back now (and the camera on again).
+	got = kinds(HeartbeatEvents("c1", "u1", &Presence{LastSeenAt: at(92), AwaySince: &away}, true, false, now))
+	if len(got) != 2 || got[0] != EventPresenceOK+"@40" || got[1] != EventVideoPublished+"@40" {
+		t.Fatalf("back: %v", got)
+	}
+	// First check-in already away.
+	got = kinds(HeartbeatEvents("c1", "u1", nil, false, true, now))
+	if len(got) != 2 || got[1] != EventPresenceLost+"@40" {
+		t.Fatalf("first away: %v", got)
+	}
+	// An away participant is not reported stale again.
+	if got := StalePresence([]Presence{{UserID: "u1", LastSeenAt: at(10), AwaySince: &away}}, now); len(got) != 0 {
+		t.Fatalf("stale while away: %+v", got)
+	}
+}
+
+func TestAwayExpired(t *testing.T) {
+	now := at(100)
+	since := func(s int) *time.Time { t := at(s); return &t }
+	cases := []struct {
+		name string
+		ps   []Presence
+		want bool
+	}{
+		{"no check-ins (older app)", nil, false},
+		{"both present", []Presence{{LastSeenAt: at(98)}, {LastSeenAt: at(97)}}, false},
+		{"away 44 s", []Presence{{LastSeenAt: at(98)}, {LastSeenAt: at(99), AwaySince: since(56)}}, false},
+		{"away 45 s", []Presence{{LastSeenAt: at(98)}, {LastSeenAt: at(99), AwaySince: since(55)}}, true},
+		{"silent 60 s (network): StaleTimeout instead", []Presence{{LastSeenAt: at(98)}, {LastSeenAt: at(40)}}, false},
+	}
+	for _, c := range cases {
+		if got := AwayExpired(c.ps, now); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
 	}
 }

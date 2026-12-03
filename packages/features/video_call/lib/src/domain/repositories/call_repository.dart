@@ -39,8 +39,13 @@ abstract interface class CallRepository {
   /// server's `accepted` flag (false when moderation is switched off).
   /// POST /v1/calls/{callId}/presence: this app is still in the call;
   /// [videoOn] = app in the foreground and camera on. Billing counts a
-  /// participant only while these check-ins are recent.
-  Future<Result<void>> sendPresence(String callId, {required bool videoOn});
+  /// participant only while these check-ins are recent. [away]: the app is
+  /// in the background; the server ends the call after 45 s away (#27).
+  Future<Result<void>> sendPresence(
+    String callId, {
+    required bool videoOn,
+    bool away = false,
+  });
 
   Future<Result<bool>> submitModerationFrame({
     required String callId,

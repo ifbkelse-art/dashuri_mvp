@@ -50,13 +50,17 @@ class CallRemoteDataSource {
     decode: objectDecoder(callCredentialsFromJson),
   );
 
-  /// POST /v1/calls/{callId}/presence (204).
-  Future<Result<void>> presence(String callId, {required bool videoOn}) =>
-      _api.post(
-        '/v1/calls/$callId/presence',
-        decode: (_) {},
-        body: {'video_on': videoOn},
-      );
+  /// POST /v1/calls/{callId}/presence (204). [away]: the app is in the
+  /// background; the server ends the call after 45 s away (#27).
+  Future<Result<void>> presence(
+    String callId, {
+    required bool videoOn,
+    bool away = false,
+  }) => _api.post(
+    '/v1/calls/$callId/presence',
+    decode: (_) {},
+    body: {'video_on': videoOn, if (away) 'away': true},
+  );
 
   Future<Result<bool>> moderationFrame(
     String callId,

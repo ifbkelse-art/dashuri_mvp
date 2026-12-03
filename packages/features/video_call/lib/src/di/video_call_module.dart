@@ -18,6 +18,7 @@ import '../data/providers/stream/stream_video_engine.dart';
 import '../data/providers/stream/stream_video_views.dart';
 import '../data/repositories/call_repository_impl.dart';
 import '../data/repositories/gift_repository_impl.dart';
+import '../domain/ports/call_hold_notice.dart';
 import '../domain/ports/moderation_frame_source.dart';
 import '../domain/ports/video_engine.dart';
 import '../domain/repositories/call_repository.dart';
@@ -156,6 +157,7 @@ CallBloc createCallBloc(GetIt sl, CallMediaKit kit) => CallBloc(
   sendPresence: sl.isRegistered<SendCallPresence>()
       ? sl<SendCallPresence>()
       : null,
+  holdNotice: sl.isRegistered<CallHoldNotice>() ? sl<CallHoldNotice>() : null,
   moderation: ModerationFrameScheduler(
     capture: CaptureModerationFrame(kit.frames),
     submit: sl<SubmitModerationFrame>(),

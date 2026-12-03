@@ -1,5 +1,40 @@
 # Calls when the app goes to the background (checklist #27)
 
+## Decision and what was built (3 Dec 2026)
+
+The founder chose: **leaving the app during a call puts it on hold for up to
+45 seconds** — the call stays in the notifications with the picture frozen and
+the microphone muted. If the person does not return within 45 seconds, the
+call is hung up and the bill is settled.
+
+| Time | What happens | Billing |
+|---|---|---|
+| App leaves the foreground (Home, another app, screen locked) | The app mutes the mic and stops the camera (the other person sees a frozen picture and the "connection lost / billing paused" banner), tells the server `away = true` at once, and shows an Android notification "Call on hold" with a 45 s countdown. | Paused for both from that moment. |
+| Back within 45 s (tap the notification or open the app) | The call screen reopens; mic and camera return to what the person had chosen; the notification goes. | Resumes. |
+| Still away at 45 s | The server ends the call (`end_reason = participant_away`) on the next check-in or scheduler tick (at most about a minute later on an idle call) and settles it. The notification removes itself. Both summaries say "one of you left the app for more than 45 seconds. Time away wasn't charged." | Only the time both were present is charged. |
+| App killed, or the away check-in never reached the server (network lost) | Unchanged: billing pauses after 15 s without check-ins and the call ends after 90 s with nobody live. | Same. |
+
+The 45 s is enforced by the **server** (`calls.AwayTimeout`, column
+`calls.participant_presence.away_since`, migration `20261207000300`), because
+Android may freeze a background app. Older app builds never send `away` and
+keep the old behaviour.
+
+Code: `backend/internal/modules/calls/presence.go` (`AwayExpired`,
+`HeartbeatEvents`), `settle.go` (`evaluate`); app `CallBloc._onLifecycle`,
+port `CallHoldNotice`, adapter
+`apps/mobile/lib/app/platform/call_hold_notifications.dart`
+(`flutter_local_notifications` 22.3.3, core library desugaring on).
+
+Tests: Go unit (`TestHeartbeatAway`, `TestAwayExpired`), integration
+(`TestBackgroundAwayEndsTheCallAfter45Seconds`: 18 s away then back, then 45 s
+away ends the call, 44 s billed), Flutter bloc tests (mute/camera/notify,
+restore, mic kept muted if the person had muted it, notification removed when
+the call ends). **Not yet tested on a phone.**
+
+---
+
+The analysis below was written before the decision.
+
 Written 3 Dec 2026. This comes from reading the code (app, Android manifest, server billing rules). Nothing was tested on a phone.
 
 ## What happens today
@@ -31,4 +66,4 @@ So if either person leaves the app during a call (presses Home, switches to anot
 2. **Right after launch: B.** It covers the common case without new Play declarations.
 3. **Later, only if testers ask to talk with the screen off: C.** Do it as a separate release so a declaration problem can't block other updates.
 
-This is the founder's choice. The code stays as it is until then.
+Superseded by the decision at the top (founder, 3 Dec 2026). Picture-in-picture (B) can still be added later.

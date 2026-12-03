@@ -1,7 +1,7 @@
 name: dashuri_mobile
 description: Dashuri Android app (iOS-ready). Composition root only — features live in packages/features.
 publish_to: none
-version: 0.1.0+13
+version: 0.1.0+14
 resolution: workspace
 
 environment:
@@ -55,6 +55,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.1
+  flutter_local_notifications: ^22.3.3
   get_it: ^9.2.1
   image_picker: ^1.2.4
   permission_handler: ^12.0.3

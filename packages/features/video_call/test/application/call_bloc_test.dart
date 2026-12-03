@@ -30,6 +30,8 @@ class _Submit extends Mock implements SubmitModerationFrame {}
 
 class _Presence extends Mock implements SendCallPresence {}
 
+class _Hold extends Mock implements CallHoldNotice {}
+
 const _ringing = CallSession(
   callId: 'c1',
   role: CallRole.caller,
@@ -85,7 +87,8 @@ void main() {
     ));
     registerFallbackValue(_creds);
     registerFallbackValue(const NoInput());
-    registerFallbackValue((callId: '', videoOn: false));
+    registerFallbackValue((callId: '', videoOn: false, away: false));
+    registerFallbackValue(Duration.zero);
   });
   setUp(() {
     request = _Request();
@@ -321,6 +324,8 @@ void main() {
   group('presence check-ins', () {
     late _Presence presence;
     late List<bool> sent;
+    late List<bool> away;
+    late _Hold hold;
 
     CallBloc withPresence() => CallBloc(
       requestCall: request,
@@ -333,19 +338,29 @@ void main() {
       getCall: get,
       moderation: moderation,
       sendPresence: presence,
+      holdNotice: hold,
       presenceInterval: const Duration(milliseconds: 20),
       refreshInterval: const Duration(hours: 1),
     );
 
     setUp(() {
       presence = _Presence();
+      hold = _Hold();
       sent = [];
+      away = [];
       when(() => presence(any())).thenAnswer((inv) async {
-        final input =
-            inv.positionalArguments.first as ({String callId, bool videoOn});
+        final input = inv.positionalArguments.first as CallPresence;
         sent.add(input.videoOn);
+        away.add(input.away);
         return const Success(null);
       });
+      when(
+        () => hold.show(
+          peerName: any(named: 'peerName'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer((_) async {});
+      when(hold.cancel).thenAnswer((_) async {});
       when(() => get('c1')).thenAnswer((_) async => Success(session()));
       when(
         () => engine.setCameraEnabled(enabled: any(named: 'enabled')),
@@ -377,19 +392,74 @@ void main() {
     test('background and camera off check in with the camera off', () async {
       final b = await joined();
       sent.clear();
+      // Latest check-in after each change (a periodic one may land first).
       b.add(const CallAppLifecycleChanged(foreground: false));
       await Future<void>.delayed(const Duration(milliseconds: 5));
-      expect(sent.first, isFalse);
-      sent.clear();
+      expect(sent.last, isFalse);
       b.add(const CallAppLifecycleChanged(foreground: true));
       await Future<void>.delayed(const Duration(milliseconds: 5));
-      expect(sent.first, isTrue);
-      sent.clear();
+      expect(sent.last, isTrue);
       b.add(const CallCameraToggled());
       await Future<void>.delayed(const Duration(milliseconds: 5));
-      expect(sent.first, isFalse);
+      expect(sent.last, isFalse);
       await b.close();
     });
+
+    // Checklist #27: leaving the app puts the call on hold for 45 s.
+    test('background mutes, stops the camera, says away and notifies; '
+        'back restores', () async {
+      final b = await joined();
+      clearInteractions(engine);
+      away.clear();
+      b.add(const CallAppLifecycleChanged(foreground: false));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(away.first, isTrue);
+      verify(() => engine.setMicrophoneEnabled(enabled: false)).called(1);
+      verify(() => engine.setCameraEnabled(enabled: false)).called(1);
+      verify(
+        () => hold.show(
+          peerName: any(named: 'peerName'),
+          timeout: CallBloc.awayTimeout,
+        ),
+      ).called(1);
+      // Periodic check-ins keep saying away while in the background.
+      await Future<void>.delayed(const Duration(milliseconds: 45));
+      expect(away.every((a) => a), isTrue);
+      b.add(const CallAppLifecycleChanged(foreground: true));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(away.last, isFalse);
+      verify(hold.cancel).called(1);
+      verify(() => engine.setMicrophoneEnabled(enabled: true)).called(1);
+      verify(() => engine.setCameraEnabled(enabled: true)).called(1);
+      await b.close();
+    });
+
+    test(
+      'back in the app keeps the mic muted if the person muted it',
+      () async {
+        final b = await joined();
+        b.add(const CallMicrophoneToggled());
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        clearInteractions(engine);
+        b
+          ..add(const CallAppLifecycleChanged(foreground: false))
+          ..add(const CallAppLifecycleChanged(foreground: true));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        verifyNever(() => engine.setMicrophoneEnabled(enabled: true));
+        await b.close();
+      },
+    );
+
+    test(
+      'the call ending in the background removes the notification',
+      () async {
+        final b = await joined();
+        b.add(const CallAppLifecycleChanged(foreground: false));
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await b.close();
+        verify(hold.cancel).called(1);
+      },
+    );
 
     test('stops when the server says the call is over', () async {
       when(() => presence(any())).thenAnswer((_) async {

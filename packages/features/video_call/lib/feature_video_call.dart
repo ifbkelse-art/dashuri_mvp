@@ -19,6 +19,7 @@ export 'src/domain/entities/gift.dart';
 export 'src/domain/entities/media_event.dart';
 export 'src/domain/entities/moderation_frame.dart';
 export 'src/domain/entities/pre_call_info.dart';
+export 'src/domain/ports/call_hold_notice.dart';
 export 'src/domain/ports/moderation_frame_source.dart';
 export 'src/domain/ports/video_engine.dart';
 export 'src/domain/repositories/call_repository.dart';

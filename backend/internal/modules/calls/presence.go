@@ -27,6 +27,16 @@ import (
 //     matters.
 const PresenceTimeout = 15 * time.Second
 
+// AwayTimeout (checklist #27, founder 3 Dec 2026): when a participant's app
+// goes to the background it checks in once with away = true. Billing pauses
+// at once (presence lost). If the participant is still away, or has stopped
+// checking in, AwayTimeout later, the call ends ("participant_away") and is
+// settled for the connected time only. Returning sooner resumes the call.
+const AwayTimeout = 45 * time.Second
+
+// EndParticipantAway is the end reason when AwayTimeout passes.
+const EndParticipantAway = "participant_away"
+
 // Presence event kinds stored in calls.media_events (synthetic, not from the
 // provider): a participant stopped / resumed checking in.
 const (
@@ -39,6 +49,22 @@ type Presence struct {
 	UserID     string
 	LastSeenAt time.Time
 	VideoOn    bool
+	// AwaySince: start of the current away spell (app in the background);
+	// nil while the app is in the foreground.
+	AwaySince *time.Time
+}
+
+// AwayExpired reports whether a participant has been away (app in the
+// background) for AwayTimeout. A participant who just goes silent (network
+// lost, or the away check-in never arrived) is not counted here: billing
+// pauses after PresenceTimeout and the call ends on StaleTimeout, as before.
+func AwayExpired(ps []Presence, now time.Time) bool {
+	for _, p := range ps {
+		if p.AwaySince != nil && now.Sub(*p.AwaySince) >= AwayTimeout {
+			return true
+		}
+	}
+	return false
 }
 
 // HeartbeatEvents returns the events a check-in adds to the call timeline,
@@ -48,7 +74,9 @@ type Presence struct {
 //   - after a gap longer than PresenceTimeout: presence lost at the moment
 //     the gap exceeded the timeout, presence back now;
 //   - a camera change: the new camera state.
-func HeartbeatEvents(callID, userID string, prev *Presence, videoOn bool, now time.Time) []ProviderEvent {
+//   - away (app in the background): presence lost now, once per away spell;
+//     back in the foreground: presence back now.
+func HeartbeatEvents(callID, userID string, prev *Presence, videoOn, away bool, now time.Time) []ProviderEvent {
 	id := func(kind string, at time.Time) string {
 		return fmt.Sprintf("presence:%s:%s:%s:%d", callID, userID, kind, at.UnixNano())
 	}
@@ -59,16 +87,33 @@ func HeartbeatEvents(callID, userID string, prev *Presence, videoOn bool, now ti
 		}
 		return ProviderEvent{EventID: id(kind, at), UserID: userID, Kind: kind, At: at}
 	}
+	lostAt := func(at time.Time) ProviderEvent {
+		return ProviderEvent{EventID: id(EventPresenceLost, at), UserID: userID, Kind: EventPresenceLost, At: at}
+	}
+	okAt := func(at time.Time) ProviderEvent {
+		return ProviderEvent{EventID: id(EventPresenceOK, at), UserID: userID, Kind: EventPresenceOK, At: at}
+	}
 	if prev == nil {
-		return []ProviderEvent{video(now)}
+		out := []ProviderEvent{video(now)}
+		if away {
+			out = append(out, lostAt(now))
+		}
+		return out
 	}
 	var out []ProviderEvent
-	if now.Sub(prev.LastSeenAt) > PresenceTimeout {
-		lost := prev.LastSeenAt.Add(PresenceTimeout)
-		out = append(out,
-			ProviderEvent{EventID: id(EventPresenceLost, lost), UserID: userID, Kind: EventPresenceLost, At: lost},
-			ProviderEvent{EventID: id(EventPresenceOK, now), UserID: userID, Kind: EventPresenceOK, At: now},
-		)
+	wasAway := prev.AwaySince != nil
+	switch {
+	case wasAway && !away:
+		out = append(out, okAt(now)) // back in the foreground
+	case wasAway:
+		// still away: already marked lost
+	case now.Sub(prev.LastSeenAt) > PresenceTimeout:
+		out = append(out, lostAt(prev.LastSeenAt.Add(PresenceTimeout)))
+		if !away {
+			out = append(out, okAt(now))
+		}
+	case away:
+		out = append(out, lostAt(now)) // just went to the background
 	}
 	if videoOn != prev.VideoOn {
 		out = append(out, video(now))
@@ -82,6 +127,9 @@ func HeartbeatEvents(callID, userID string, prev *Presence, videoOn bool, now ti
 func StalePresence(ps []Presence, now time.Time) []MediaEvent {
 	var out []MediaEvent
 	for _, p := range ps {
+		if p.AwaySince != nil {
+			continue // already marked lost when it went away
+		}
 		if now.Sub(p.LastSeenAt) > PresenceTimeout {
 			out = append(out, MediaEvent{UserID: p.UserID, Kind: EventPresenceLost, At: p.LastSeenAt.Add(PresenceTimeout)})
 		}
@@ -92,6 +140,9 @@ func StalePresence(ps []Presence, now time.Time) []MediaEvent {
 // PresenceRequest is the body of POST /v1/calls/{callId}/presence.
 type PresenceRequest struct {
 	VideoOn bool `json:"video_on"`
+	// Away: the app has gone to the background (checklist #27). Older apps
+	// never send it.
+	Away bool `json:"away"`
 }
 
 // Heartbeat: POST /v1/calls/{callId}/presence — a participant's app is still
@@ -106,11 +157,11 @@ func (s *Service) Heartbeat(ctx context.Context, p auth.Principal, callID string
 		return apperr.BusinessRule("call_not_live", "this call is not in progress")
 	}
 	now := s.now()
-	prev, err := s.deps.Repo.TouchPresence(ctx, c.ID, p.UserID, in.VideoOn, now)
+	prev, err := s.deps.Repo.TouchPresence(ctx, c.ID, p.UserID, in.VideoOn && !in.Away, in.Away, now)
 	if err != nil {
 		return mapErr(err)
 	}
-	for _, e := range HeartbeatEvents(c.ID, p.UserID, prev, in.VideoOn, now) {
+	for _, e := range HeartbeatEvents(c.ID, p.UserID, prev, in.VideoOn && !in.Away, in.Away, now) {
 		if _, err := s.deps.Repo.InsertMediaEvent(ctx, c.ID, e); err != nil {
 			return mapErr(err)
 		}

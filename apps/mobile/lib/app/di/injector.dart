@@ -15,10 +15,12 @@ import 'package:feature_safety/feature_safety.dart';
 import 'package:feature_settings/feature_settings.dart';
 import 'package:feature_video_call/feature_video_call.dart';
 import 'package:feature_wallet/feature_wallet.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../experience/app_experience_controller.dart';
+import '../platform/call_hold_notifications.dart';
 import '../platform/device_photo_pickers.dart';
 import '../platform/device_video_picker.dart';
 import '../platform/firebase_setup.dart';
@@ -177,6 +179,12 @@ Future<void> configureDependencies(AppConfig config, AppLogger logger) async {
       await sl<ExperienceController>().setMode(ExperienceMode.host);
     }),
   );
+
+  // Checklist #27: leaving the app during a call shows a "call on hold"
+  // notification with a 45 s countdown (Android only).
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    sl.registerLazySingleton<CallHoldNotice>(LocalCallHoldNotice.new);
+  }
 
   // A ring for a host is normally pushed over realtime; while the host is
   // online with the app open, the call feature also checks for ringing calls

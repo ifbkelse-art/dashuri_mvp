@@ -205,6 +205,9 @@ class _Content extends StatelessWidget {
     ];
     final notice = moderation
         ? 'This call was ended by our automated safety check.'
+        : s.endReason == 'participant_away'
+        ? 'The call ended because one of you left the app for more than '
+              "45 seconds. Time away wasn't charged."
         : null;
 
     // V18: host summary. Beans only when the server reports them.

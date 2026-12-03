@@ -1230,6 +1230,10 @@ paths:
         counts a participant only while their check-ins are recent (15 s) and,
         for the host, while video_on is true (app in the foreground and the
         camera on). Apps that never check in keep the provider-only rule.
+        When the app goes to the background it checks in once with
+        away = true: billing pauses at once, and if the participant is still
+        away 45 s later the call ends with end_reason participant_away and is
+        settled for the live time only.
       parameters:
         - name: callId
           in: path
@@ -1247,6 +1251,9 @@ paths:
               properties:
                 video_on:
                   type: boolean
+                away:
+                  type: boolean
+                  description: The app is in the background (omitted by older apps).
       responses:
         "204":
           description: Recorded
@@ -7249,6 +7256,7 @@ components:
           type:
             - string
             - "null"
+          description: "For example hangup, timeout, low_balance, participant_away (someone stayed out of the app for 45 s)."
     EndCallRequest:
       type: object
       additionalProperties: false

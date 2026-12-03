@@ -535,3 +535,64 @@ func TestPresenceCheckInsBoundBilling(t *testing.T) {
 		t.Fatalf("after end: %v", err)
 	}
 }
+
+// Checklist #27 (founder, 3 Dec 2026): when the app goes to the background
+// it checks in once with away = true. Billing pauses at once; back within
+// 45 s the call carries on; still away after 45 s, the call ends
+// ("participant_away") and is settled for the live time only.
+func TestBackgroundAwayEndsTheCallAfter45Seconds(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	host := e.host(t, 4000)
+	cust := e.customer(t, 10000)
+	t0 := time.Now().UTC().Truncate(time.Second)
+	s := e.startActiveCall(t, cust, host, t0)
+
+	beat := func(user string, sec int, away bool) {
+		t.Helper()
+		e.clock.Set(t0.Add(time.Duration(sec) * time.Second))
+		if err := e.svc.Heartbeat(ctx, principal(user), s.CallId, calls.PresenceRequest{VideoOn: true, Away: away}); err != nil {
+			t.Fatalf("heartbeat %s@%d: %v", user, sec, err)
+		}
+	}
+	phase := func(want string) {
+		t.Helper()
+		got, err := e.svc.GetCall(ctx, principal(cust), s.CallId)
+		if err != nil || got.Phase != want {
+			t.Fatalf("want %s: %+v %v", want, got, err)
+		}
+	}
+	for sec := 0; sec <= 20; sec += 5 {
+		beat(cust, sec, false)
+		beat(host, sec, false)
+	}
+	// Customer presses Home at 22 s and comes back at 40 s (18 s away).
+	beat(cust, 22, true)
+	for sec := 25; sec <= 35; sec += 5 {
+		beat(host, sec, false)
+	}
+	phase("paused")
+	beat(cust, 40, false)
+	phase("active")
+	for sec := 45; sec <= 60; sec += 5 {
+		beat(cust, sec, false)
+		beat(host, sec, false)
+	}
+	// Host locks the phone at 62 s and never returns. A late check-in from
+	// the background app at 70 s does not count as returning.
+	beat(host, 62, true)
+	beat(host, 70, true)
+	for sec := 65; sec <= 105; sec += 5 {
+		beat(cust, sec, false)
+	}
+	phase("paused") // 105 s: away 43 s
+	beat(cust, 107, false)
+	got, err := e.svc.GetCall(ctx, principal(cust), s.CallId)
+	if err != nil || got.Phase != "ended" || got.EndReason == nil || *got.EndReason != calls.EndParticipantAway {
+		t.Fatalf("want ended participant_away at 107 s: %+v %v", got, err)
+	}
+	// Live 0–22 s and 40–62 s: 44 s billed; away time is free.
+	if got.BilledSeconds != 44 {
+		t.Fatalf("billed %d, want 44", got.BilledSeconds)
+	}
+}
