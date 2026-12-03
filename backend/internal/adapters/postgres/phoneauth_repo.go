@@ -41,3 +41,12 @@ func (a SMSAllowance) Take(ctx context.Context, phoneHash string, day time.Time,
 	}
 	return int(left.Int32), true, nil
 }
+
+// Peek returns how many SMS are left today without recording one
+// (identity.peek_sms_allowance, migration 20261207000200).
+func (a SMSAllowance) Peek(ctx context.Context, phoneHash string, day time.Time, limit int) (int, error) {
+	var left int
+	err := a.Pool.QueryRow(ctx, `select identity.peek_sms_allowance($1, $2::date, $3)`,
+		phoneHash, day.Format("2006-01-02"), limit).Scan(&left)
+	return left, err
+}

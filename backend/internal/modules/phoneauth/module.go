@@ -5,18 +5,22 @@
 // Flow:
 //
 //	POST /v1/auth/phone/allowance {phone}   → may this number get another SMS
-//	                                           today? (counts it; 429 after the
-//	                                           daily limit, default 3)
+//	                                           today? 429 after the daily limit
+//	                                           (default 3). Counts the SMS,
+//	                                           unless the hook below is enforced.
 //	client → Firebase: send code, check code → Firebase ID token
+//	Firebase → beforeSmsSent function → POST /internal/auth/before-sms {phone}
+//	                                           the hard limit: counts the SMS
+//	                                           and refuses it after the limit.
+//	                                           A modified client can't skip it.
 //	POST /v1/auth/phone/session {id_token}  → API verifies the token with
 //	                                           Google, reads the verified phone
 //	                                           number, returns a Supabase session
 //
 // Firebase sends and checks the code; the API never sees it. The session is
 // an ordinary Supabase session (access + refresh token), so everything after
-// sign-in is unchanged. The allowance check runs in our API: a modified
-// client could skip it, so a Firebase-side "before SMS" blocking function is
-// the hard limit to add before launch (docs/auth/PHONE_OTP.md).
+// sign-in is unchanged. Without the hook, the allowance check is the only
+// limit and a modified client could skip it (docs/auth/PHONE_OTP.md).
 package phoneauth
 
 import (
@@ -48,8 +52,16 @@ type SessionIssuer interface {
 // AllowanceStore counts SMS per phone per day. Take records one more SMS and
 // returns how many are left today, or ok=false when the limit is reached
 // (nothing is recorded then).
+// Peek returns how many are left without recording one.
 type AllowanceStore interface {
 	Take(ctx context.Context, phoneHash string, day time.Time, limit int) (remaining int, ok bool, err error)
+	Peek(ctx context.Context, phoneHash string, day time.Time, limit int) (remaining int, err error)
+}
+
+// HookAuth verifies the Google OIDC token the beforeSmsSent function sends
+// (googleplay.PushVerifier with the hook's audience and service account).
+type HookAuth interface {
+	VerifyPush(ctx context.Context, authorization string) error
 }
 
 // Limiter is ratelimit.Limiter (kept local to avoid an import cycle).
@@ -78,5 +90,13 @@ type Deps struct {
 	Unlimited map[string]bool
 	// PerIP limits allowance requests per caller IP (in memory, per instance).
 	PerIP Limiter
-	Now   func() time.Time
+	// Hook authenticates POST /internal/auth/before-sms. nil: the endpoint
+	// is not registered (SMS_HOOK_AUDIENCE / SMS_HOOK_SERVICE_ACCOUNT).
+	Hook HookAuth
+	// HookEnforced (SMS_HOOK_ENFORCED): the hook counts each SMS and refuses
+	// it after the limit; the app's allowance check only looks. Turn it on
+	// only after Firebase calls the hook, or nothing counts. While off, the
+	// hook only looks and logs, so it can be tested safely.
+	HookEnforced bool
+	Now          func() time.Time
 }

@@ -29,10 +29,10 @@ App/Web ──POST /v1/auth/phone/session {id_token}▶ Go API: verify token wit
   IST day; `identity.take_sms_allowance` increments atomically and refuses the
   4th. Numbers in `OTP_UNLIMITED_NUMBERS` (Firebase test numbers, no real SMS)
   are not counted. A per-IP limit (in memory) also applies.
-- **Known gap:** the limit is enforced by our API, which the official app and
-  web always call first. A modified client could call Firebase directly. The
-  hard limit is a Firebase/Identity Platform **"before SMS sent" blocking
-  function** that calls the same counter — add it before public launch.
+- **Hard limit (checklist #17, built 3 Dec, not deployed):** see *Hard limit*
+  below. Until it is live, the limit is enforced by our API, which the
+  official app and web always call first; a modified client could call
+  Firebase directly.
 - **Session:** the API verifies the Firebase ID token (RS256, Google's
   securetoken keys, `aud` and `iss` = Firebase project id, `sign_in_provider`
   = phone, `phone_number` present), accepts only +91 mobiles, then uses the
@@ -46,6 +46,38 @@ Code: `backend/internal/modules/phoneauth`, `backend/internal/adapters/firebase`
 `apps/mobile/lib/app/platform/firebase_phone_otp.dart`,
 `packages/supabase/lib/src/supabase_session_gateway.dart`; web
 `apps/web/src/auth/firebasePhone.ts`, `apps/web/src/auth/AuthContext.tsx`.
+
+## Hard limit: Firebase "before SMS sent" blocking function (#17)
+
+Firebase calls the function `beforesmssent`
+(`infrastructure/firebase-functions/`, Node 22, asia-south1) before every
+sign-in SMS. The function calls `POST /internal/auth/before-sms {phone}` on
+the API with a Google ID token for its own service account; the API checks
+the token (audience + service-account email, same as the scheduler tick) and
+answers 204 (send) or 429 `otp_daily_limit` (refuse). The function then
+blocks the SMS with `resource-exhausted`.
+
+- **One counter, never twice.** With `SMS_HOOK_ENFORCED=true` the hook counts
+  each SMS and `/v1/auth/phone/allowance` only looks (`peek_sms_allowance`,
+  migration `20261207000200`), so the app still shows "N left today" and old
+  builds still work. With it false the hook only looks and logs, and the
+  allowance endpoint counts as before.
+- **Fails open.** If the API is down or slow (Firebase allows 7 s; the
+  function waits 4 s), the SMS is sent and an error is logged. Firebase's
+  project SMS quota and the India-only region policy are the backstop.
+- Only sign-in/sign-up SMS are checked (not MFA).
+
+| Where | Setting |
+|---|---|
+| API | `SMS_HOOK_AUDIENCE` (the API URL), `SMS_HOOK_SERVICE_ACCOUNT` (the function's service account email), `SMS_HOOK_ENFORCED` (default false). Audience and account must be set together. |
+| Function | params `DASHURI_API_URL`, `SMS_HOOK_SERVICE_ACCOUNT` (`.env.<project>` at deploy) |
+
+Rollout (each step needs approval): migration → API with audience + account
+(not enforced) → create the service account and deploy the function →
+register it under Authentication → Settings → Blocking functions → *Before
+SMS sent* → confirm "before-sms hook (not enforced)" log lines for real sign-ins
+→ set `SMS_HOOK_ENFORCED=true`. Cost: Cloud Functions 2nd gen free tier (2M
+invocations/month); one call per SMS.
 
 ## Error codes
 

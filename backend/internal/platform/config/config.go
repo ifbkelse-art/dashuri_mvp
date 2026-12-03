@@ -42,6 +42,15 @@ type Config struct {
 	// Both empty = tick endpoint off (404).
 	JobsTickAudience       string
 	JobsTickServiceAccount string
+
+	// Firebase "before SMS" hook (checklist #17). SMSHookAudience /
+	// SMSHookServiceAccount: OIDC audience and the function's service account
+	// allowed to call POST /internal/auth/before-sms (both empty = endpoint
+	// off). SMSHookEnforced: the hook counts SMS and the app's allowance
+	// check only looks; turn on only after Firebase calls the hook.
+	SMSHookAudience       string
+	SMSHookServiceAccount string
+	SMSHookEnforced       bool
 	// JobsRequestSweep runs the call/host sweeps (at most every 5 s) while API
 	// traffic is flowing, so ring timeouts and in-call balance checks stay
 	// timely between ticks. Default on; JOBS_REQUEST_SWEEP=false turns it off.
@@ -206,6 +215,9 @@ func Load() (Config, error) {
 		PlayRTDNServiceAccount: os.Getenv("PLAY_RTDN_SERVICE_ACCOUNT"),
 		JobsTickAudience:       strings.TrimSpace(os.Getenv("JOBS_TICK_AUDIENCE")),
 		JobsTickServiceAccount: strings.TrimSpace(os.Getenv("JOBS_TICK_SERVICE_ACCOUNT")),
+		SMSHookAudience:        strings.TrimSpace(os.Getenv("SMS_HOOK_AUDIENCE")),
+		SMSHookServiceAccount:  strings.TrimSpace(os.Getenv("SMS_HOOK_SERVICE_ACCOUNT")),
+		SMSHookEnforced:        getBool("SMS_HOOK_ENFORCED", false),
 		JobsRequestSweep:       os.Getenv("JOBS_REQUEST_SWEEP") != "false",
 		PlayAltBillingEnabled:  getBool("PLAY_ALT_BILLING_ENABLED", false),
 		PlayAltBillingTaxBPS:   getNonNegativeInt64("PLAY_ALT_BILLING_TAX_BPS", 0),
@@ -322,6 +334,12 @@ func (c Config) Validate() error {
 		if c.GoogleCredentialsFile == "" || c.PlayPackageName == "" {
 			return fmt.Errorf("config: PLAY_ALT_BILLING_ENABLED needs GOOGLE_APPLICATION_CREDENTIALS and PLAY_PACKAGE_NAME (reporting to Google Play)")
 		}
+	}
+	if (c.SMSHookAudience == "") != (c.SMSHookServiceAccount == "") {
+		return fmt.Errorf("config: set both SMS_HOOK_AUDIENCE and SMS_HOOK_SERVICE_ACCOUNT, or neither")
+	}
+	if c.SMSHookEnforced && c.SMSHookAudience == "" {
+		return fmt.Errorf("config: SMS_HOOK_ENFORCED needs SMS_HOOK_AUDIENCE and SMS_HOOK_SERVICE_ACCOUNT (otherwise no SMS would be counted)")
 	}
 	if c.GiftsEnabled && !c.ChatMessageContextEnabled {
 		return fmt.Errorf("config: GIFTS_ENABLED requires CHAT_MESSAGE_CONTEXT_ENABLED (gift lines are call-session chat messages)")

@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"dashuri/backend/internal/adapters/firebase"
+	"dashuri/backend/internal/adapters/googleplay"
 	"dashuri/backend/internal/adapters/postgres"
 	"dashuri/backend/internal/adapters/supabase"
 	"dashuri/backend/internal/modules/phoneauth"
@@ -24,6 +25,10 @@ func wirePhoneauth(env wiring.Env) *phoneauth.Service {
 	}
 	for _, n := range cfg.OTPUnlimitedNumbers {
 		d.Unlimited[n] = true
+	}
+	if cfg.SMSHookAudience != "" {
+		d.Hook = &googleplay.PushVerifier{Audience: cfg.SMSHookAudience, Email: cfg.SMSHookServiceAccount}
+		d.HookEnforced = cfg.SMSHookEnforced
 	}
 	if cfg.FirebaseProjectID != "" {
 		d.Tokens = &firebase.IDTokenVerifier{ProjectID: cfg.FirebaseProjectID}

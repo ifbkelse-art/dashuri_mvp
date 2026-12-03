@@ -27,6 +27,13 @@ func (m *memAllowance) Take(_ context.Context, hash string, day time.Time, limit
 	return limit - m.counts[k], true, nil
 }
 
+func (m *memAllowance) Peek(_ context.Context, hash string, day time.Time, limit int) (int, error) {
+	if m.err != nil {
+		return 0, m.err
+	}
+	return max(limit-m.counts[hash+"|"+day.Format("2006-01-02")], 0), nil
+}
+
 type fakeTokens struct {
 	phone string
 	err   error
@@ -150,4 +157,58 @@ func TestSessionFromFirebase(t *testing.T) {
 			t.Errorf("%s: got %v want %s", name, err, tc.want)
 		}
 	}
+}
+
+// Checklist #17: once the Firebase hook is enforced, the hook counts every
+// SMS and the app's allowance check only looks. Not enforced, the hook only
+// looks. Unlimited (test) numbers always pass.
+func TestBeforeSMSHook(t *testing.T) {
+	now := time.Date(2026, 12, 3, 10, 0, 0, 0, ist)
+	ctx := context.Background()
+
+	t.Run("not enforced: hook looks, allowance counts", func(t *testing.T) {
+		store := &memAllowance{counts: map[string]int{}}
+		svc := NewService(Deps{Allowance: store, Now: func() time.Time { return now }})
+		for range 5 {
+			if err := svc.BeforeSMS(ctx, "9876543210"); err != nil {
+				t.Fatalf("hook refused while not enforced: %v", err)
+			}
+		}
+		if res, err := svc.Allowance(ctx, "9876543210", "ip"); err != nil || res.RemainingToday != 2 {
+			t.Fatalf("allowance after hook calls: %+v %v (hook must not count)", res, err)
+		}
+	})
+
+	t.Run("enforced: hook counts, allowance looks", func(t *testing.T) {
+		store := &memAllowance{counts: map[string]int{}}
+		svc := NewService(Deps{Allowance: store, HookEnforced: true, Now: func() time.Time { return now },
+			Unlimited: map[string]bool{"+919999900099": true}})
+		for i := range 3 {
+			if res, err := svc.Allowance(ctx, "9876543210", "ip"); err != nil || res.RemainingToday != 3-i {
+				t.Fatalf("allowance %d: %+v %v", i, res, err)
+			}
+			if err := svc.BeforeSMS(ctx, "+91 98765 43210"); err != nil {
+				t.Fatalf("hook %d: %v", i, err)
+			}
+		}
+		if err := svc.BeforeSMS(ctx, "9876543210"); code(err) != "otp_daily_limit" {
+			t.Fatalf("4th SMS: %v, want otp_daily_limit", err)
+		}
+		if _, err := svc.Allowance(ctx, "9876543210", "ip"); code(err) != "otp_daily_limit" {
+			t.Fatalf("allowance after limit: %v", err)
+		}
+		// Next day (IST) starts again.
+		svc.d.Now = func() time.Time { return now.Add(24 * time.Hour) }
+		if err := svc.BeforeSMS(ctx, "9876543210"); err != nil {
+			t.Fatalf("next day: %v", err)
+		}
+		for range 5 {
+			if err := svc.BeforeSMS(ctx, "+919999900099"); err != nil {
+				t.Fatalf("unlimited test number: %v", err)
+			}
+		}
+		if err := svc.BeforeSMS(ctx, "+14155550100"); err == nil {
+			t.Fatal("non-Indian number accepted")
+		}
+	})
 }

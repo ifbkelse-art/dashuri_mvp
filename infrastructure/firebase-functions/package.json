@@ -1,0 +1,13 @@
+{
+  "name": "dashuri-auth-hooks",
+  "private": true,
+  "description": "Firebase Auth blocking function: hard daily SMS limit (checklist #17).",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": { "test": "node --test" },
+  "dependencies": {
+    "firebase-admin": "14.5.1",
+    "firebase-functions": "7.4.0",
+    "google-auth-library": "11.3.4"
+  }
+}
