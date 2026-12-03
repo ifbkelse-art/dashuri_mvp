@@ -819,7 +819,7 @@ func (r ReelsRepo) Analytics(ctx context.Context, from, to time.Time, windowMin 
 	      from calls.calls c
 	      join reels.feed_events e on e.event = 'host_call_cta_clicked' and e.user_id = c.caller_id and e.creator_id = c.receiver_id
 	       and c.created_at between e.created_at and e.created_at + make_interval(mins => $3)
-	     where c.created_at >= $1 and c.created_at < $2 and not c.is_free_call
+	     where c.created_at >= $1 and c.created_at < $2
 	       and not exists (select 1 from calls.calls p where p.caller_id = c.caller_id and p.receiver_id = c.receiver_id
 	                        and p.phase = 'ended' and coalesce(p.billed_seconds, 0) > 0
 	                        and p.ended_at < e.created_at and p.ended_at > e.created_at - interval '30 days')

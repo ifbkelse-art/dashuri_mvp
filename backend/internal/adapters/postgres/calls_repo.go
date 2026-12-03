@@ -21,18 +21,18 @@ type CallsRepo struct {
 
 var _ calls.Repository = CallsRepo{}
 
-const callsColumns = `id, caller_id, receiver_id, phase, rate_per_minute, is_free_call, coalesce(provider_call_id, ''),
+const callsColumns = `id, caller_id, receiver_id, phase, rate_per_minute, coalesce(provider_call_id, ''),
 	rule_set_version, end_reason, billed_seconds, diamonds_charged, created_at, accepted_at, connected_at, ended_at,
-	moderation_window_ends_at, last_event_at, low_balance_notified_at, free_call_compensated,
+	moderation_window_ends_at, last_event_at, low_balance_notified_at,
 	(select st.beans_earned from calls.settlements st where st.call_id = id),
 	(select coalesce(sum(t.host_beans), 0) from gifts.transactions t where t.call_id = calls.calls.id)`
 
 func callsScanOne(row pgx.Row) (calls.Call, error) {
 	var c calls.Call
 	var phase string
-	err := row.Scan(&c.ID, &c.CallerID, &c.ReceiverID, &phase, &c.RatePerMinute, &c.IsFreeCall, &c.ProviderCallID,
+	err := row.Scan(&c.ID, &c.CallerID, &c.ReceiverID, &phase, &c.RatePerMinute, &c.ProviderCallID,
 		&c.RuleSetVersion, &c.EndReason, &c.BilledSeconds, &c.DiamondsCharged, &c.CreatedAt, &c.AcceptedAt, &c.ConnectedAt,
-		&c.EndedAt, &c.ModerationWindowEndsAt, &c.LastEventAt, &c.LowBalanceNotifiedAt, &c.FreeCallCompensated, &c.BeansEarned, &c.GiftBeansEarned)
+		&c.EndedAt, &c.ModerationWindowEndsAt, &c.LastEventAt, &c.LowBalanceNotifiedAt, &c.BeansEarned, &c.GiftBeansEarned)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, calls.ErrNotFound
 	}
@@ -259,9 +259,9 @@ func callsMapLiveViolation(err error) error {
 
 func callsInsertCall(ctx context.Context, q Querier, c calls.Call) error {
 	_, err := q.Exec(ctx, `insert into calls.calls
-		(id, caller_id, receiver_id, phase, rate_per_minute, is_free_call, provider, provider_call_id, rule_set_version, created_at)
-		values ($1, $2, $3, $4, $5, $6, 'stream', $7, $8, $9)`,
-		c.ID, c.CallerID, c.ReceiverID, string(c.Phase), c.RatePerMinute, c.IsFreeCall, c.ProviderCallID, c.RuleSetVersion, c.CreatedAt)
+		(id, caller_id, receiver_id, phase, rate_per_minute, provider, provider_call_id, rule_set_version, created_at)
+		values ($1, $2, $3, $4, $5, 'stream', $6, $7, $8)`,
+		c.ID, c.CallerID, c.ReceiverID, string(c.Phase), c.RatePerMinute, c.ProviderCallID, c.RuleSetVersion, c.CreatedAt)
 	return callsMapLiveViolation(err)
 }
 
@@ -349,31 +349,5 @@ func callsGrantXP(ctx context.Context, q Querier, userID, sourceType, sourceID s
 
 func (t callsTx) SetLowBalanceNotified(callID string, at time.Time) error {
 	_, err := t.tx.Exec(t.ctx, `update calls.calls set low_balance_notified_at = $2 where id = $1`, callID, at)
-	return err
-}
-
-func (t callsTx) MarkFreeCallCompensated(callID string) error {
-	_, err := t.tx.Exec(t.ctx, `update calls.calls set free_call_compensated = true where id = $1`, callID)
-	return err
-}
-
-func (t callsTx) ReleaseFreeCard(callID string) error {
-	var userID, hostID string
-	var day time.Time
-	err := t.tx.QueryRow(t.ctx, `
-		update freecall.requests set status = 'cancelled' where call_id = $1 and status = 'matched'
-		returning user_id, host_id, (created_at at time zone 'Asia/Kolkata')::date`, callID).Scan(&userID, &hostID, &day)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if _, err := t.tx.Exec(t.ctx, `update freecall.cards set status = 'available', used_at = null
-		where user_id = $1 and status = 'used'`, userID); err != nil {
-		return err
-	}
-	_, err = t.tx.Exec(t.ctx, `update freecall.host_daily_counts set count = count - 1
-		where host_id = $1 and day = $2 and count > 0`, hostID, day)
 	return err
 }

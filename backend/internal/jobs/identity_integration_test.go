@@ -7,10 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"dashuri/backend/internal/adapters/postgres"
 	"dashuri/backend/internal/jobs"
-	"dashuri/backend/internal/modules/ledger"
 	"dashuri/backend/internal/platform/db"
+	"dashuri/backend/internal/testsupport/identitytest"
 	"dashuri/backend/internal/testsupport/pgtest"
 	"dashuri/backend/internal/wiring"
 )
@@ -31,9 +30,7 @@ func TestExecuteAccountDeletions(t *testing.T) {
 		}
 	}
 	// Give the host Beans through a real, balanced entry.
-	if _, _, err := (postgres.LedgerStore{Pool: api}).Post(ctx, ledger.FreeCallCompensation(pgtest.UUID(), withBeans, 2000, "2026-11-17-founder", time.Now())); err != nil {
-		t.Fatal(err)
-	}
+	identitytest.HeldBeans(t, admin, withBeans, 2000, time.Now())
 
 	if err := jobs.ExecuteAccountDeletions(ctx, env); err != nil {
 		t.Fatal(err)

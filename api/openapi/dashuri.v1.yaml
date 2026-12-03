@@ -17,7 +17,6 @@ tags:
   - name: calls
   - name: chat
   - name: discovery
-  - name: free-call
   - name: gifts
     description: Virtual gifts during calls (GIFTS_ENABLED)
   - name: host
@@ -757,41 +756,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-  /v1/host/free-call-opt-in:
-    put:
-      operationId: setFreeCallOptIn
-      tags:
-        - host
-      summary: Join or leave the Free Call pool (S4).
-      x-required-roles:
-        - host
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SetFreeCallOptInRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/HostStatus"
-        "401":
-          $ref: "#/components/responses/Problem"
-        "403":
-          $ref: "#/components/responses/Problem"
-        "422":
-          $ref: "#/components/responses/Problem"
-        "429":
-          $ref: "#/components/responses/Problem"
-        "501":
-          description: Scaffolded endpoint not implemented yet
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
   /v1/host/earnings:
     get:
       operationId: getEarnings
@@ -994,109 +958,6 @@ paths:
         "401":
           $ref: "#/components/responses/Problem"
         "403":
-          $ref: "#/components/responses/Problem"
-        "422":
-          $ref: "#/components/responses/Problem"
-        "429":
-          $ref: "#/components/responses/Problem"
-        "501":
-          description: Scaffolded endpoint not implemented yet
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-  /v1/free-call/card:
-    get:
-      operationId: getFreeCallCard
-      tags:
-        - free-call
-      summary: Free Call Card status for this account/device.
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FreeCallCard"
-        "401":
-          $ref: "#/components/responses/Problem"
-        "422":
-          $ref: "#/components/responses/Problem"
-        "429":
-          $ref: "#/components/responses/Problem"
-        "501":
-          description: Scaffolded endpoint not implemented yet
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-  /v1/free-call/requests:
-    post:
-      operationId: requestFreeCall
-      tags:
-        - free-call
-      summary: "Use the card: random match with an opted-in available host (Android only)."
-      description: "Server behaviour:
-1. Verify the Play Integrity token server-side; bind the card to phone number AND device (S4: one card per phone and device).
-2. In one transaction: lock the user's free_call_cards row; refuse if used.
-3. Pick a random available host with free_call_opt_in and fewer than 20 free calls today (FreeCallMaxPerHostPerDay); lock that host's daily counter row.
-4. Create a call with is_free_call = true and a 60-second server cap; no Diamonds reserved.
-5. Host compensation (₹10 = 2,000 Beans) is posted only when the server confirms an eligible free-call minute (ledger.FreeCallCompensation)."
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/FreeCallRequestBody"
-      responses:
-        "201":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FreeCallRequest"
-        "401":
-          $ref: "#/components/responses/Problem"
-        "409":
-          description: "Business rule or conflict. `code`/`rule` one of: free_call_unavailable_on_platform, card_already_used, device_already_used, not_age_eligible, integrity_check_failed"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "422":
-          $ref: "#/components/responses/Problem"
-        "429":
-          $ref: "#/components/responses/Problem"
-        "501":
-          description: Scaffolded endpoint not implemented yet
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-  "/v1/free-call/requests/{requestId}":
-    get:
-      operationId: getFreeCallRequest
-      tags:
-        - free-call
-      summary: Match status.
-      parameters:
-        - name: requestId
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FreeCallRequest"
-        "401":
-          $ref: "#/components/responses/Problem"
-        "404":
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
@@ -6940,6 +6801,8 @@ components:
           format: int64
         free_call_opt_in:
           type: boolean
+          deprecated: true
+          description: "Always false: the Free Call Card was removed (3 Dec 2026). Kept for app builds up to 0.1.0+13."
         today_earned_beans:
           type: integer
           format: int64
@@ -7170,14 +7033,6 @@ components:
           format: int64
           minimum: 500
           maximum: 10000
-    SetFreeCallOptInRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - opt_in
-      properties:
-        opt_in:
-          type: boolean
     KycSession:
       type: object
       additionalProperties: false
@@ -7225,7 +7080,7 @@ components:
         occurred_at: {type: string, format: date-time}
         type:
           type: string
-          enum: [call, free_call, gift, release, withdrawal, payout_paid, payout_failed, reversal, adjustment, other]
+          enum: [call, gift, release, withdrawal, payout_paid, payout_failed, reversal, adjustment, other]
         title: {type: string}
         subtitle: {type: [string, "null"]}
         beans: {type: integer, format: int64}
@@ -7249,7 +7104,6 @@ components:
         - lifetime_earned
         - from_calls
         - from_gifts
-        - from_free_calls
         - call_count
         - gift_count
         - reversed
@@ -7266,7 +7120,6 @@ components:
         lifetime_earned: {type: integer, format: int64}
         from_calls: {type: integer, format: int64}
         from_gifts: {type: integer, format: int64}
-        from_free_calls: {type: integer, format: int64}
         call_count: {type: integer, format: int64}
         gift_count: {type: integer, format: int64}
         reversed: {type: integer, format: int64}
@@ -7329,55 +7182,6 @@ components:
             - string
             - "null"
           format: date-time
-    FreeCallCard:
-      type: object
-      additionalProperties: false
-      required:
-        - status
-      properties:
-        status:
-          type: string
-          enum:
-            - available
-            - used
-            - not_eligible
-            - unavailable_on_platform
-        used_at:
-          type:
-            - string
-            - "null"
-          format: date-time
-    FreeCallRequestBody:
-      type: object
-      additionalProperties: false
-      required: []
-      properties:
-        play_integrity_token:
-          type:
-            - string
-            - "null"
-    FreeCallRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - request_id
-        - status
-      properties:
-        request_id:
-          type: string
-          format: uuid
-        status:
-          type: string
-          enum:
-            - searching
-            - matched
-            - no_host_available
-            - cancelled
-        call_id:
-          type:
-            - string
-            - "null"
-          format: uuid
     CallRequestBody:
       type: object
       additionalProperties: false
@@ -7437,6 +7241,8 @@ components:
           format: int64
         is_free_call:
           type: boolean
+          deprecated: true
+          description: "Always false: the Free Call Card was removed (3 Dec 2026). Kept for app builds up to 0.1.0+13."
         end_reason:
           type:
             - string

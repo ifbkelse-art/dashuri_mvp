@@ -1,7 +1,7 @@
 //go:build integration
 
 // Package callstest holds shared fakes and fixtures for the BE-calls
-// integration tests (calls, freecall, moderation, hosts).
+// integration tests (calls, moderation, hosts).
 package callstest
 
 import (
@@ -60,13 +60,13 @@ func Calls(api *pgxpool.Pool, v *Video) *calls.Service {
 		Repo: postgres.CallsRepo{Pool: api, Tx: db.TxManager{Pool: api}}})
 }
 
-// Host creates an approved, available, free-call-opted-in host.
+// Host creates an approved, available host.
 func Host(t *testing.T, admin *pgxpool.Pool, rate int64) string {
 	t.Helper()
 	id := pgtest.NewUser(t, admin, true, "customer", "host")
 	if _, err := admin.Exec(context.Background(), `insert into hosting.hosts
-		(user_id, state, kyc_state, rate_per_minute, is_available, last_heartbeat_at, free_call_opt_in, verification_status)
-		values ($1, 'approved', 'approved', $2::bigint, true, now(), true, case when $2::bigint > 3000 then 'verified' else 'not_applied' end)`, id, rate); err != nil {
+		(user_id, state, kyc_state, rate_per_minute, is_available, last_heartbeat_at, verification_status)
+		values ($1, 'approved', 'approved', $2::bigint, true, now(), case when $2::bigint > 3000 then 'verified' else 'not_applied' end)`, id, rate); err != nil {
 		t.Fatal(err)
 	}
 	identitytest.EligibleForRate(t, admin, id, rate)

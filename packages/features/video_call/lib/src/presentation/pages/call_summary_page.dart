@@ -155,7 +155,7 @@ class _Content extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           ),
-          if (s.role == CallRole.caller && !s.isFreeCall) ...[
+          if (s.role == CallRole.caller) ...[
             const SizedBox(height: DashuriTokens.space3),
             const StatusTag(
               label: 'All Diamonds returned',
@@ -163,7 +163,7 @@ class _Content extends StatelessWidget {
             ),
           ],
           const SizedBox(height: DashuriTokens.space6),
-          if (s.role == CallRole.caller && !s.isFreeCall) ...[
+          if (s.role == CallRole.caller) ...[
             PrimaryButton(
               label: 'Try again',
               onPressed: () => context.go(
@@ -194,15 +194,14 @@ class _Content extends StatelessWidget {
         label: 'Billed time',
         value: Text(minutesSeconds(s.billedSeconds)),
       ),
-      if (!s.isFreeCall)
-        SummaryRow(
-          label: s.role == CallRole.receiver ? 'Your rate' : 'Rate',
-          value: CurrencyAmount.diamonds(
-            s.ratePerMinute,
-            suffix: ' / min',
-            style: theme.textTheme.titleSmall,
-          ),
+      SummaryRow(
+        label: s.role == CallRole.receiver ? 'Your rate' : 'Rate',
+        value: CurrencyAmount.diamonds(
+          s.ratePerMinute,
+          suffix: ' / min',
+          style: theme.textTheme.titleSmall,
         ),
+      ),
     ];
     final notice = moderation
         ? 'This call was ended by our automated safety check.'
@@ -246,10 +245,7 @@ class _Content extends StatelessWidget {
             ],
           ] else
             Text(
-              s.isFreeCall
-                  ? 'Free calls are paid only for a full connected minute. '
-                        'Any earnings for this call will appear in Earnings.'
-                  : 'Your earnings for this call will appear in Earnings.',
+              'Your earnings for this call will appear in Earnings.',
               style: theme.textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
@@ -274,9 +270,7 @@ class _Content extends StatelessWidget {
       );
     }
 
-    final ranOut =
-        _balanceReasons.contains(s.endReason) ||
-        (state.balance == 0 && !s.isFreeCall);
+    final ranOut = _balanceReasons.contains(s.endReason) || state.balance == 0;
     // V09 / V10 customer summary. No rating (D-11).
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -287,7 +281,7 @@ class _Content extends StatelessWidget {
           style: title,
           textAlign: TextAlign.center,
         ),
-        if (ranOut && !s.isFreeCall)
+        if (ranOut)
           const _Notice(
             text:
                 'Your balance ran out, so the call ended automatically. You '
@@ -296,8 +290,6 @@ class _Content extends StatelessWidget {
         if (notice != null) _Notice(text: notice),
         const SizedBox(height: DashuriTokens.space4),
         ...rows,
-        if (s.isFreeCall)
-          const SummaryRow(label: 'Free Call Card', value: Text('Used')),
         const Divider(),
         SummaryRow(
           label: 'Diamonds used',
@@ -315,11 +307,9 @@ class _Content extends StatelessWidget {
             ),
           ),
         const SizedBox(height: DashuriTokens.space6),
-        if ((ranOut || s.isFreeCall) && AppCapabilities.canBuy(context)) ...[
+        if (ranOut && AppCapabilities.canBuy(context)) ...[
           PrimaryButton(
-            label: s.isFreeCall
-                ? 'Buy Diamonds to keep talking'
-                : 'Top up Diamonds',
+            label: 'Top up Diamonds',
             icon: Icons.add_rounded,
             onPressed: () => context.push(RoutePaths.buyDiamonds),
           ),

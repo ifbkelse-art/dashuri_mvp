@@ -1,6 +1,6 @@
 # feature_host
 
-Becoming a host, verification (KYC) status, availability, rate setting, Free Call pool opt-in, earnings and withdrawal requests.
+Becoming a host, verification (KYC) status, availability, rate setting, earnings and withdrawal requests.
 
 ## Layers
 
@@ -22,7 +22,6 @@ Becoming a host, verification (KYC) status, availability, rate setting, Free Cal
 | `SetAvailability` | PUT | `/v1/host/availability` | — |
 | `SendHeartbeat` | POST | `/v1/host/availability/heartbeat` | — |
 | `SetRate` | PUT | `/v1/host/rate` | — |
-| `SetFreeCallOptIn` | PUT | `/v1/host/free-call-opt-in` | — |
 | `GetEarnings` | GET | `/v1/host/earnings` | — |
 | `RequestWithdrawal` | POST | `/v1/host/withdrawals` | required |
 | `ListWithdrawals` | GET | `/v1/host/withdrawals` | — |

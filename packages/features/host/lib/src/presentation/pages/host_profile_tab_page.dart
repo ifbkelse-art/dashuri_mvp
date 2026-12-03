@@ -141,7 +141,7 @@ class HostProfileTabPage extends StatelessWidget {
               ),
               HostLinkTile(
                 icon: Icons.tune_rounded,
-                title: 'Availability & free calls',
+                title: 'Availability',
                 onTap: () => context.go(HostPaths.availability),
               ),
               HostLinkTile(

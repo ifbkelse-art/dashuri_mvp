@@ -40,7 +40,7 @@ func callsAudit(ctx context.Context, q Querier, actor, action, target string, de
 
 func (r HostsRepo) Host(ctx context.Context, userID string) (hosts.HostRow, error) {
 	var h hosts.HostRow
-	err := r.Pool.QueryRow(ctx, `select h.state, h.kyc_state, h.is_available, h.free_call_opt_in, h.rate_per_minute,
+	err := r.Pool.QueryRow(ctx, `select h.state, h.kyc_state, h.is_available, h.rate_per_minute,
 		  case when h.kyc_state = 'rejected' then
 		    (select k.reason from hosting.kyc_sessions k where k.host_id = h.user_id and k.status = 'rejected'
 		      order by coalesce(k.completed_at, k.created_at) desc limit 1) end,
@@ -50,7 +50,7 @@ func (r HostsRepo) Host(ctx context.Context, userID string) (hosts.HostRow, erro
 		     from hosting.verification_applications va where va.host_id = h.user_id
 		    order by va.submitted_at desc limit 1),
 		  `+r.openSessionColumns()+`
-		from hosting.hosts h where h.user_id = $1`, userID).Scan(&h.State, &h.KycState, &h.IsAvailable, &h.FreeCallOptIn,
+		from hosting.hosts h where h.user_id = $1`, userID).Scan(&h.State, &h.KycState, &h.IsAvailable,
 		&h.RatePerMinute, &h.KycRejectionReason, &h.VerificationStatus, &h.VerificationNote, &h.OnlineSessionID, &h.OnlineSince)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, nil
@@ -74,7 +74,7 @@ func (r HostsRepo) Today(ctx context.Context, userID string, dayStart time.Time)
 		     join ledger.accounts a on a.id = p.account_id
 		     join ledger.journal_entries e on e.id = p.entry_id
 		    where a.owner_user_id = $1 and a.kind = 'bean_held' and p.amount > 0
-		      and e.entry_type in ('call_settlement','free_call_compensation','gift_send') and e.occurred_at >= $2),
+		      and e.entry_type in ('call_settlement','gift_send') and e.occurred_at >= $2),
 		  (select count(*) from calls.calls
 		    where receiver_id = $1 and connected_at is not null and ended_at >= $2)`, userID, dayStart).
 		Scan(&t.EarnedBeans, &t.Calls)
@@ -215,11 +215,6 @@ func capHostRate(ctx context.Context, q Querier, hostID string, from, to int64, 
 	return callsAudit(ctx, q, actor, "host.rate_capped", hostID, map[string]any{"from": from, "to": to, "reason": reason})
 }
 
-func (r HostsRepo) SetFreeCallOptIn(ctx context.Context, userID string, optIn bool) error {
-	_, err := r.Pool.Exec(ctx, `update hosting.hosts set free_call_opt_in = $2 where user_id = $1`, userID, optIn)
-	return err
-}
-
 func (r HostsRepo) DecideKyc(ctx context.Context, d hosts.KycDecision) error {
 	return r.Tx.WithTx(ctx, pgx.ReadCommitted, func(tx pgx.Tx) error {
 		var state string
@@ -315,7 +310,7 @@ func (r HostsRepo) ReleaseDueBeanHoldsFor(ctx context.Context, olderThan, at tim
 		  from ledger.postings p
 		  join ledger.accounts a on a.id = p.account_id and a.kind = 'bean_held'
 		  join ledger.journal_entries e on e.id = p.entry_id
-		 where p.amount > 0 and e.entry_type in ('call_settlement','free_call_compensation','gift_send') and e.occurred_at < $1
+		 where p.amount > 0 and e.entry_type in ('call_settlement','gift_send') and e.occurred_at < $1
 		   and not exists (select 1 from ledger.journal_entries r where r.idempotency_key = 'bean_release:' || p.entry_id::text)
 		 order by e.occurred_at limit $2`, olderThan, limit)
 	if err != nil {

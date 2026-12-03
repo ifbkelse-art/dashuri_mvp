@@ -90,7 +90,6 @@ type Transaction struct {
 // CallInfo is the call as read (share-locked) inside the send transaction.
 type CallInfo struct {
 	ID, CallerID, ReceiverID, Phase string
-	IsFreeCall                      bool
 }
 
 // Party is what the rules need about the sender or the recipient.

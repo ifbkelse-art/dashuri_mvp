@@ -18,6 +18,7 @@ import (
 	"dashuri/backend/internal/platform/auth"
 	"dashuri/backend/internal/platform/clock"
 	"dashuri/backend/internal/platform/db"
+	"dashuri/backend/internal/testsupport/identitytest"
 	"dashuri/backend/internal/testsupport/pgtest"
 )
 
@@ -47,10 +48,7 @@ func (e *payoutEnv) approvedHost(t *testing.T, beans int64) auth.Principal {
 		t.Fatal(err)
 	}
 	store := postgres.LedgerStore{Pool: e.api}
-	id, _, err := store.Post(ctx, ledger.FreeCallCompensation(pgtest.UUID(), host, beans, "2026-11-17-founder", time.Now()))
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := identitytest.HeldBeans(t, e.adm, host, beans, time.Now())
 	if _, _, err := store.Post(ctx, ledger.BeanRelease(host, id, beans, time.Now())); err != nil {
 		t.Fatal(err)
 	}

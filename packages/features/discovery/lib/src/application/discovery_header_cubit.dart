@@ -12,33 +12,24 @@ final class DiscoveryHeaderState extends Equatable {
   const DiscoveryHeaderState({
     this.home = const DiscoveryHome(),
     this.loading = true,
-    this.freeCallDismissed = false,
   });
 
   final DiscoveryHome home;
   final bool loading;
-  final bool freeCallDismissed;
-
-  bool get showFreeCall => home.freeCallAvailable && !freeCallDismissed;
 
   @override
-  List<Object?> get props => [home, loading, freeCallDismissed];
+  List<Object?> get props => [home, loading];
 }
 
-/// C01/C02 header: greeting, balance pill, "Online now · N" and the Free
-/// Call Card banner (hidden on iOS, dismissible for this session).
+/// C01 header: greeting, balance pill and "Online now · N".
 // Not final: page tests mock it.
 class DiscoveryHeaderCubit extends Cubit<DiscoveryHeaderState> {
-  DiscoveryHeaderCubit(
-    this._getHome, {
-    required this.freeCallSupported,
-    WatchBalanceChanges? watchBalance,
-  }) : _watchBalance = watchBalance,
-       super(const DiscoveryHeaderState());
+  DiscoveryHeaderCubit(this._getHome, {WatchBalanceChanges? watchBalance})
+    : _watchBalance = watchBalance,
+      super(const DiscoveryHeaderState());
 
   final GetDiscoveryHome _getHome;
   final WatchBalanceChanges? _watchBalance;
-  final bool freeCallSupported;
   StreamSubscription<void>? _balanceChanges;
 
   /// Loads the header. The page lives in an IndexedStack shell, so it is
@@ -49,34 +40,15 @@ class DiscoveryHeaderCubit extends Cubit<DiscoveryHeaderState> {
     _balanceChanges ??= _watchBalance
         ?.call(const NoInput())
         .listen((_) => unawaited(load()));
-    final result = await _getHome(freeCallSupported);
+    final result = await _getHome(const NoInput());
     if (isClosed) return;
-    if (result case Success(:final value)) {
-      emit(
-        DiscoveryHeaderState(
-          home: value,
-          loading: false,
-          freeCallDismissed: state.freeCallDismissed,
-        ),
-      );
-    } else {
-      emit(
-        DiscoveryHeaderState(
-          home: state.home,
-          loading: false,
-          freeCallDismissed: state.freeCallDismissed,
-        ),
-      );
-    }
+    emit(
+      DiscoveryHeaderState(
+        home: result is Success<DiscoveryHome> ? result.value : state.home,
+        loading: false,
+      ),
+    );
   }
-
-  void dismissFreeCall() => emit(
-    DiscoveryHeaderState(
-      home: state.home,
-      loading: state.loading,
-      freeCallDismissed: true,
-    ),
-  );
 
   @override
   Future<void> close() async {

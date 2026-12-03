@@ -43,7 +43,7 @@ apps/mobile/            Flutter app (composition root: bootstrap, DI, router; no
 apps/admin/             Staff web console (React + Vite): host approvals, Verified Host review,
                         photos, reports, appeals, finance. See apps/admin/README.md
 packages/               core, network, supabase, storage, navigation, design_system, lints
-packages/features/      auth, profile, discovery, free_call, video_call, chat, wallet,
+packages/features/      auth, profile, discovery, video_call, chat, wallet,
                         purchases, host, safety, notifications, settings
 backend/                Go modular monolith (cmd/api, cmd/worker, internal/...)
 api/openapi/            API contract (OpenAPI 3.1)

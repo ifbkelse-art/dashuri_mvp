@@ -11,7 +11,6 @@ HostStatus hostStatusFromJson(JsonMap json) => HostStatus(
   ratePerMinute: json['rate_per_minute']! as int,
   minRatePerMinute: json['min_rate_per_minute']! as int,
   maxRatePerMinute: json['max_rate_per_minute']! as int,
-  freeCallOptIn: json['free_call_opt_in']! as bool,
   todayEarnedBeans: json['today_earned_beans'] as int?,
   todayCalls: json['today_calls'] as int?,
   kycRejectionReason: json['kyc_rejection_reason'] as String?,

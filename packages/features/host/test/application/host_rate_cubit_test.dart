@@ -105,7 +105,6 @@ void main() {
           ratePerMinute: 3000,
           minRatePerMinute: 500,
           maxRatePerMinute: 4000,
-          freeCallOptIn: true,
         ),
       ),
     ),

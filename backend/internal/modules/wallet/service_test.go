@@ -14,7 +14,6 @@ func TestDescribe(t *testing.T) {
 		{"purchase_credit", "DIAMOND", 4000, "Diamonds purchased"},
 		{"call_settlement", "DIAMOND", -4333, "Video call"},
 		{"call_settlement", "BEAN", 2599, "Call earnings (on hold for 7 days)"},
-		{"free_call_compensation", "BEAN", 2000, "Free Call Card earnings (on hold for 7 days)"},
 		{"bean_release", "BEAN", 2599, "Beans released from hold"},
 		{"withdrawal_requested", "BEAN", -100000, "Withdrawal requested"},
 		{"payout_paid", "BEAN", -100000, "Withdrawal paid"},

@@ -92,9 +92,8 @@ const _summary = BeanSummary(
   available: 159,
   pendingPayout: 40,
   lifetimeEarned: 6497,
-  fromCalls: 599,
+  fromCalls: 2599,
   fromGifts: 3898,
-  fromFreeCalls: 2000,
   reversed: 100,
   paidOut: 400,
   earnedToday: 4217,
@@ -162,10 +161,7 @@ void main() {
     expect(find.text('AVAILABLE'), findsOneWidget);
     expect(find.text('IN PAYOUT'), findsOneWidget);
     expect(find.text('Lifetime 6,497 Beans'), findsOneWidget);
-    expect(
-      find.text('Calls 599 · Gifts 3,898 · Free calls 2,000'),
-      findsOneWidget,
-    );
+    expect(find.text('Calls 2,599 · Gifts 3,898'), findsOneWidget);
     expect(find.text('Paid out 400 · Reversed 100'), findsOneWidget);
   });
 

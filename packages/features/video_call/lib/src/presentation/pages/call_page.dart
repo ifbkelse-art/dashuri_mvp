@@ -17,8 +17,7 @@ import '../video/video_view_factory.dart';
 import '../widgets/call_widgets.dart';
 
 /// The call screen for both sides: V02 ringing, V03 connecting, V04/V17
-/// active, V05 low balance, V07 interrupted, V15 free minute and V16
-/// incoming. Every billing figure shown comes from the server session.
+/// active, V05 low balance, V07 interrupted and V16 incoming. Every billing figure shown comes from the server session.
 ///
 /// EXPERIMENT — with [chat], a live call gets a chat control that opens the
 /// pair's conversation in a panel over the video. The panel is plain UI on
@@ -441,10 +440,6 @@ class _IncomingView extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (session.isFreeCall) ...[
-                        const SizedBox(height: DashuriTokens.space2),
-                        const GlassPill(child: Text('Free Call Card minute')),
-                      ],
                     ],
                   ),
                   const SizedBox(height: DashuriTokens.space8),
@@ -996,9 +991,6 @@ class _TopBar extends StatelessWidget {
         final lowLeft = low == null || lowBalanceAt == null
             ? null
             : (low - now.difference(lowBalanceAt!).inSeconds).clamp(0, low);
-        final freeLeft = session.isFreeCall && started != null
-            ? (60 - now.difference(started).inSeconds).clamp(0, 60)
-            : null;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1047,7 +1039,7 @@ class _TopBar extends StatelessWidget {
                       Text(
                         session.role == CallRole.receiver
                             ? 'Customer'
-                            : (session.isFreeCall ? 'Free call' : 'Video call'),
+                            : 'Video call',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: const Color(0xE6FFFFFF),
                           shadows: _videoTextShadows,
@@ -1084,16 +1076,7 @@ class _TopBar extends StatelessWidget {
                 spacing: DashuriTokens.space2,
                 runSpacing: DashuriTokens.space2,
                 children: [
-                  if (freeLeft != null)
-                    GlassPill(
-                      // White on the brand gold is 3.1:1; on goldDark 4.9:1.
-                      color: DashuriTokens.goldDark,
-                      child: Text(
-                        'FREE MINUTE · ${DashuriFormat.duration(freeLeft)}',
-                        style: white,
-                      ),
-                    )
-                  else if (session.role == CallRole.caller)
+                  if (session.role == CallRole.caller)
                     // Only the price: the live "used" counter was dropped
                     // (founder, 2 Dec 2026); the bill is on the summary.
                     GlassPill(
@@ -1232,9 +1215,7 @@ class _WaitingOverlay extends StatelessWidget {
                   const SizedBox(height: DashuriTokens.space3),
                 ],
                 Text(
-                  session.isFreeCall
-                      ? 'Your free minute starts when you are both connected.'
-                      : session.role == CallRole.caller
+                  session.role == CallRole.caller
                       ? (ringing
                             ? 'Billing starts when you are both connected'
                             : "You haven't been charged yet")
@@ -1244,7 +1225,7 @@ class _WaitingOverlay extends StatelessWidget {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                if (ringing && !session.isFreeCall) ...[
+                if (ringing) ...[
                   const SizedBox(height: DashuriTokens.space3),
                   GlassPill(
                     child: CurrencyAmount.diamonds(

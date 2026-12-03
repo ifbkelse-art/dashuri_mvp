@@ -13,8 +13,8 @@ func TestConversionMatchesFounderDecision(t *testing.T) {
 	if b := r.MinWithdrawalBeans(); b != 100000 {
 		t.Fatalf("₹500 minimum = %d Beans, want 100,000", b)
 	}
-	if b := r.BeansForPaise(r.FreeCallHostCompPaise); b != 2000 {
-		t.Fatalf("₹10 free-call compensation = %d Beans, want 2,000", b)
+	if b := r.BeansForPaise(1000); b != 2000 {
+		t.Fatalf("₹10 = %d Beans, want 2,000", b)
 	}
 }
 

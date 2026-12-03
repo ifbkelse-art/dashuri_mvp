@@ -31,7 +31,7 @@ Prepared 2 Dec 2026. This is the first **Closed testing** release of the product
 | `OTP_DAILY_LIMIT_PER_NUMBER` | 3 | Each real number gets at most 3 codes a day (resends count) |
 | Unlimited-OTP numbers / Firebase test numbers | none | Real SMS only |
 | `MODERATION_ENABLED` / provider | true / Stream | Call frames checked in the first 180 s; chat word filter on; 5 strikes suspend |
-| `FREE_CALL_ENABLED` | true | First free call (Android) |
+| `FREE_CALL_ENABLED` | true (build 13). Removed from build 14 and the next API | The Free Call Card was removed on 3 Dec 2026 |
 | `RAZORPAY_ENABLED`, `CASHFREE_ENABLED`, `PLAY_ALT_BILLING_ENABLED` | false | **Diamonds are bought through Google Play only** |
 | `PAYOUTS_ENABLED` | false | Host withdrawals are not open |
 | `GIFTS_ENABLED`, `ARRIVAL_PHOTOS_ENABLED`, `CHAT_MESSAGE_CONTEXT_ENABLED` (in-call chat), `REELS_ENABLED` | false | Not part of v1 |

@@ -1,5 +1,5 @@
 name: feature_host
-description: "Becoming a host, verification (KYC) status, availability, rate setting, Free Call pool opt-in, earnings and withdrawal requests."
+description: "Becoming a host, verification (KYC) status, availability, rate setting, earnings and withdrawal requests."
 publish_to: none
 version: 0.1.0
 resolution: workspace

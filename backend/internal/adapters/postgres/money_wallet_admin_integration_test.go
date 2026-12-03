@@ -19,6 +19,7 @@ import (
 	"dashuri/backend/internal/platform/clock"
 	"dashuri/backend/internal/platform/config"
 	"dashuri/backend/internal/platform/db"
+	"dashuri/backend/internal/testsupport/identitytest"
 	"dashuri/backend/internal/testsupport/pgtest"
 	"dashuri/backend/internal/wiring"
 )
@@ -28,11 +29,7 @@ func TestWithdrawalRefusedWhileDisabledAndNoBeansMove(t *testing.T) {
 	ctx := context.Background()
 	host := pgtest.NewUser(t, adm, true, "customer", "host")
 	store := postgres.LedgerStore{Pool: api}
-	comp := ledger.FreeCallCompensation(pgtest.UUID(), host, 250000, "2026-11-17-founder", time.Now())
-	compID, _, err := store.Post(ctx, comp)
-	if err != nil {
-		t.Fatal(err)
-	}
+	compID := identitytest.HeldBeans(t, adm, host, 250000, time.Now())
 	if _, _, err := store.Post(ctx, ledger.BeanRelease(host, compID, 250000, time.Now())); err != nil {
 		t.Fatal(err)
 	}
@@ -100,9 +97,7 @@ func TestWalletSummaryEqualsLedger(t *testing.T) {
 	if _, _, err := store.Post(ctx, settle); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Post(ctx, ledger.FreeCallCompensation(pgtest.UUID(), user, 2000, "2026-11-17-founder", now.Add(2*time.Second))); err != nil {
-		t.Fatal(err)
-	}
+	identitytest.HeldBeans(t, adm, user, 2000, now.Add(2*time.Second))
 	if _, err := adm.Exec(ctx, `insert into ledger.diamond_reservations (user_id, call_id, amount) values ($1, $2, 8000)`, user, pgtest.UUID()); err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +116,7 @@ func TestWalletSummaryEqualsLedger(t *testing.T) {
 	if err != nil || len(page1.Items) != 2 || page1.NextCursor == nil {
 		t.Fatalf("%+v %v", page1, err)
 	}
-	if page1.Items[0].Kind != "free_call_compensation" || page1.Items[0].Amount != 2000 || page1.Items[1].Amount != -4333 || page1.Items[1].Description != "Video call" {
+	if page1.Items[0].Kind != "call_settlement" || page1.Items[0].Amount != 2000 || page1.Items[1].Amount != -4333 || page1.Items[1].Description != "Video call" {
 		t.Fatalf("page1 %+v", page1.Items)
 	}
 	page2, err := svc.ListWalletEntries(ctx, p, wallet.PageRequest{Limit: 2, Cursor: *page1.NextCursor})

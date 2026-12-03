@@ -75,19 +75,18 @@ type Posting struct {
 type EntryType string
 
 const (
-	EntryPurchaseCredit       EntryType = "purchase_credit"
-	EntryPromoGrant           EntryType = "promo_grant"
-	EntryCallSettlement       EntryType = "call_settlement"
-	EntryFreeCallCompensation EntryType = "free_call_compensation"
-	EntryBeanRelease          EntryType = "bean_release"
-	EntryWithdrawalRequested  EntryType = "withdrawal_requested"
-	EntryPayoutPaid           EntryType = "payout_paid"
-	EntryPayoutFailed         EntryType = "payout_failed"
-	EntryPurchaseReversal     EntryType = "purchase_reversal" // refund or chargeback
-	EntryBeanClawback         EntryType = "bean_clawback"
-	EntryPromoExpiry          EntryType = "promo_expiry"
-	EntryAdjustment           EntryType = "adjustment" // manual; dual control required
-	EntryGiftSend             EntryType = "gift_send"  // virtual gift during a call
+	EntryPurchaseCredit      EntryType = "purchase_credit"
+	EntryPromoGrant          EntryType = "promo_grant"
+	EntryCallSettlement      EntryType = "call_settlement"
+	EntryBeanRelease         EntryType = "bean_release"
+	EntryWithdrawalRequested EntryType = "withdrawal_requested"
+	EntryPayoutPaid          EntryType = "payout_paid"
+	EntryPayoutFailed        EntryType = "payout_failed"
+	EntryPurchaseReversal    EntryType = "purchase_reversal" // refund or chargeback
+	EntryBeanClawback        EntryType = "bean_clawback"
+	EntryPromoExpiry         EntryType = "promo_expiry"
+	EntryAdjustment          EntryType = "adjustment" // manual; dual control required
+	EntryGiftSend            EntryType = "gift_send"  // virtual gift during a call
 	// Payout lifecycle (RazorpayX, 2026-11-30).
 	EntryWithdrawalReleased EntryType = "withdrawal_released" // reservation returned to available
 	EntryPayoutReversed     EntryType = "payout_reversed"     // bank returned a processed payout

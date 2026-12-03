@@ -4,7 +4,6 @@ import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:feature_auth/feature_auth.dart';
 import 'package:feature_chat/feature_chat.dart';
 import 'package:feature_discovery/feature_discovery.dart';
-import 'package:feature_free_call/feature_free_call.dart';
 import 'package:feature_host/feature_host.dart';
 import 'package:feature_location/feature_location.dart';
 import 'package:feature_notifications/feature_notifications.dart';
@@ -28,7 +27,6 @@ List<FeatureRoutes> appFeatures({
 }) => [
   AuthRoutes(backendConfigured: backendConfigured),
   const DiscoveryRoutes(),
-  const FreeCallRoutes(),
   const VideoCallRoutes(),
   const ChatRoutes(),
   const WalletRoutes(),

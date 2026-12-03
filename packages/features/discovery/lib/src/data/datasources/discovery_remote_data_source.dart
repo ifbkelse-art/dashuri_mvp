@@ -48,11 +48,6 @@ class DiscoveryRemoteDataSource {
     ),
   );
 
-  Future<Result<String>> freeCallCardStatus() => _api.get(
-    '/v1/free-call/card',
-    decode: objectDecoder((j) => j['status']! as String),
-  );
-
   Future<Result<String>> myDisplayName() => _api.get(
     '/v1/me/profile',
     decode: objectDecoder((j) => j['display_name']! as String),

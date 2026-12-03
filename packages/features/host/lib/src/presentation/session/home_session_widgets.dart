@@ -16,7 +16,7 @@ import 'session_copy.dart';
 /// Host Home's availability card, driven by the online-session state
 /// ([HostSessionBloc]): offline, going online (arrival photo first), online
 /// with its duration, a call ringing, connection problems, session ended
-/// and "unavailable". The Free Call switch is part of the same card.
+/// and "unavailable".
 class HomeAvailabilityCard extends StatelessWidget {
   const HomeAvailabilityCard({
     required this.session,
@@ -49,23 +49,6 @@ class HomeAvailabilityCard extends StatelessWidget {
       dashboard: dashboard,
     ),
   };
-}
-
-class _FreeCallSwitch extends StatelessWidget {
-  const _FreeCallSwitch({required this.dashboard});
-
-  final HostDashboardStateLoaded dashboard;
-
-  @override
-  Widget build(BuildContext context) => SwitchListTile(
-    value: dashboard.data.freeCallOptIn,
-    onChanged: dashboard.updating
-        ? null
-        : (v) => context.read<HostDashboardCubit>().setFreeCallOptIn(optIn: v),
-    contentPadding: EdgeInsets.zero,
-    secondary: const Icon(Icons.card_giftcard_rounded),
-    title: const Text('Free Call Card calls'),
-  );
 }
 
 /// Offline, going online/offline, session ended, unavailable.
@@ -170,8 +153,6 @@ class _OfflineCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: DashuriTokens.space2),
-            _FreeCallSwitch(dashboard: dashboard),
           ],
         ],
       ),
@@ -268,8 +249,6 @@ class _OnlineCard extends StatelessWidget {
                 label: Text('${DashuriFormat.count(host.ratePerMinute)} / min'),
               ),
               if (host.isVerified) const VerifiedHostBadge(),
-              // No "Free calls on/off" chip: the Free Call Card switch below
-              // shows (and changes) the same setting (Phase 9).
             ],
           ),
           const SizedBox(height: DashuriTokens.space5),
@@ -323,8 +302,6 @@ class _OnlineCard extends StatelessWidget {
               },
             ),
           ],
-          const SizedBox(height: DashuriTokens.space2),
-          _FreeCallSwitch(dashboard: dashboard),
         ],
       ),
     );

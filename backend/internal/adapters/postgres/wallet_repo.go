@@ -165,7 +165,7 @@ func (r WalletRepo) BeanHistory(ctx context.Context, userID string, types []stri
 		        select rel.occurred_at from ledger.journal_entries rel
 		         where rel.entry_type = 'bean_release' and rel.reference = r.id::text
 		         order by rel.occurred_at limit 1) rl
-		       on r.entry_type in ('call_settlement', 'gift_send', 'free_call_compensation')
+		       on r.entry_type in ('call_settlement', 'gift_send')
 		 order by r.occurred_at desc, r.id desc`, args...)
 	if err != nil {
 		return nil, "", err
@@ -201,17 +201,16 @@ func (r WalletRepo) BeanTotals(ctx context.Context, userID string, todayStart, s
 		select
 		  coalesce(sum(held_d) filter (where entry_type = 'call_settlement'), 0)::bigint,
 		  coalesce(sum(held_d) filter (where entry_type = 'gift_send'), 0)::bigint,
-		  coalesce(sum(held_d) filter (where entry_type = 'free_call_compensation'), 0)::bigint,
 		  count(*) filter (where entry_type = 'call_settlement'),
 		  count(*) filter (where entry_type = 'gift_send'),
 		  coalesce(-sum(held_d + avail_d) filter (where entry_type = 'bean_clawback'), 0)::bigint,
 		  coalesce(sum(held_d + avail_d) filter (where entry_type = 'adjustment'), 0)::bigint,
 		  coalesce(-sum(pend_d) filter (where entry_type = 'payout_paid'), 0)::bigint,
-		  coalesce(sum(held_d) filter (where entry_type in ('call_settlement','gift_send','free_call_compensation') and occurred_at >= $2), 0)::bigint,
-		  coalesce(sum(held_d) filter (where entry_type in ('call_settlement','gift_send','free_call_compensation') and occurred_at >= $3), 0)::bigint,
-		  coalesce(sum(held_d) filter (where entry_type in ('call_settlement','gift_send','free_call_compensation') and occurred_at >= $4), 0)::bigint
+		  coalesce(sum(held_d) filter (where entry_type in ('call_settlement','gift_send') and occurred_at >= $2), 0)::bigint,
+		  coalesce(sum(held_d) filter (where entry_type in ('call_settlement','gift_send') and occurred_at >= $3), 0)::bigint,
+		  coalesce(sum(held_d) filter (where entry_type in ('call_settlement','gift_send') and occurred_at >= $4), 0)::bigint
 		from posted`, userID, todayStart, since7, since30).
-		Scan(&t.FromCalls, &t.FromGifts, &t.FromFreeCalls, &t.CallCount, &t.GiftCount, &t.Reversed, &t.Adjustments,
+		Scan(&t.FromCalls, &t.FromGifts, &t.CallCount, &t.GiftCount, &t.Reversed, &t.Adjustments,
 			&t.PaidOut, &t.Today, &t.Last7Days, &t.Last30Days)
 	return t, err
 }

@@ -16,7 +16,6 @@ func TestTemplatesAreBalanced(t *testing.T) {
 	entries := []Entry{
 		PurchaseCredit("u1", "p1", "tokhash", 54000, "v1", now),
 		settle,
-		FreeCallCompensation("f1", "h1", 2000, "v1", now),
 		BeanRelease("h1", "e1", 2599, now),
 		WithdrawalRequested("h1", "w1", 100000, now),
 		PayoutSettled("h1", "w1", 100000, true, now),

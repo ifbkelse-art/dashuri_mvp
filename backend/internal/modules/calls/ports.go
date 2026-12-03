@@ -53,7 +53,6 @@ type Call struct {
 	ID, CallerID, ReceiverID string
 	Phase                    Phase
 	RatePerMinute            int64
-	IsFreeCall               bool
 	ProviderCallID           string
 	RuleSetVersion           string
 	EndReason                *string
@@ -66,7 +65,6 @@ type Call struct {
 	ModerationWindowEndsAt   *time.Time
 	LastEventAt              *time.Time
 	LowBalanceNotifiedAt     *time.Time
-	FreeCallCompensated      bool
 	BeansEarned              *int64 // from the settlement (call time only); nil until settled
 	GiftBeansEarned          int64  // host Beans from gifts sent during this call (gifts.transactions)
 }
@@ -180,10 +178,6 @@ type Tx interface {
 	InsertSettlement(s Settlement) error
 	GrantXP(userID, sourceType, sourceID string, delta int64) error
 	SetLowBalanceNotified(callID string, at time.Time) error
-	MarkFreeCallCompensated(callID string) error
-	// ReleaseFreeCard gives the caller's Free Call Card back (and the host's
-	// daily slot) when a free call ends without ever connecting.
-	ReleaseFreeCard(callID string) error
 }
 
 // RealtimePublisher pushes server events to private channels

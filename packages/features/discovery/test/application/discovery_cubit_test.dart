@@ -168,22 +168,21 @@ void main() {
 
   group('DiscoveryHeaderCubit', () {
     blocTest<DiscoveryHeaderCubit, DiscoveryHeaderState>(
-      'loads the home header and dismisses the free call banner',
+      'loads the home header',
       build: () {
         final h = _Home();
-        when(() => h(true)).thenAnswer(
-          (_) async => const Success(
-            DiscoveryHome(availableDiamonds: 0, freeCallAvailable: true),
-          ),
+        when(() => h(const NoInput())).thenAnswer(
+          (_) async => const Success(DiscoveryHome(availableDiamonds: 0)),
         );
-        return DiscoveryHeaderCubit(h, freeCallSupported: true);
+        return DiscoveryHeaderCubit(h);
       },
-      act: (c) async {
-        await c.load();
-        expect(c.state.showFreeCall, isTrue);
-        c.dismissFreeCall();
-      },
-      verify: (c) => expect(c.state.showFreeCall, isFalse),
+      act: (c) => c.load(),
+      expect: () => const [
+        DiscoveryHeaderState(
+          home: DiscoveryHome(availableDiamonds: 0),
+          loading: false,
+        ),
+      ],
     );
 
     // Regression (2026-11-27): the header lives in an IndexedStack shell and
@@ -197,12 +196,11 @@ void main() {
         final hints = StreamController<void>.broadcast();
         when(repo.walletUpdates).thenAnswer((_) => hints.stream);
         var balance = 100;
-        when(() => h(true)).thenAnswer(
+        when(() => h(const NoInput())).thenAnswer(
           (_) async => Success(DiscoveryHome(availableDiamonds: balance)),
         );
         final c = DiscoveryHeaderCubit(
           h,
-          freeCallSupported: true,
           watchBalance: WatchBalanceChanges(repo),
         );
         await c.load();
@@ -221,7 +219,7 @@ void main() {
         clearInteractions(h);
         hints.add(null);
         await Future<void>.delayed(Duration.zero);
-        verify(() => h(true)).called(1);
+        verify(() => h(const NoInput())).called(1);
 
         await c.close();
         expect(hints.hasListener, isFalse);
@@ -231,26 +229,17 @@ void main() {
   });
 
   group('GetDiscoveryHome', () {
-    test('tolerates partial failures and skips the card on iOS', () async {
+    test('tolerates partial failures', () async {
       final r = _Repo();
       when(
         r.myDisplayName,
       ).thenAnswer((_) async => const Err(NetworkFailure()));
       when(r.availableDiamonds).thenAnswer((_) async => const Success(12480));
       when(r.onlineCount).thenAnswer((_) async => const Success(128));
-      when(
-        r.freeCallCardStatus,
-      ).thenAnswer((_) async => const Success('available'));
-      final ios = await GetDiscoveryHome(r)(false);
+      final home = await GetDiscoveryHome(r)(const NoInput());
       expect(
-        (ios as Success<DiscoveryHome>).value,
+        (home as Success<DiscoveryHome>).value,
         const DiscoveryHome(availableDiamonds: 12480, onlineCount: 128),
-      );
-      verifyNever(r.freeCallCardStatus);
-      final android = await GetDiscoveryHome(r)(true);
-      expect(
-        (android as Success<DiscoveryHome>).value.freeCallAvailable,
-        isTrue,
       );
     });
   });

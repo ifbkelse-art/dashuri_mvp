@@ -39,7 +39,6 @@ class HostCallsPage extends StatelessWidget {
                         label: Text(switch (f) {
                           HostCallFilter.all => 'All',
                           HostCallFilter.paid => 'Paid',
-                          HostCallFilter.free => 'Free',
                           HostCallFilter.missed => 'Missed',
                         }),
                         selected: state.filter == f,
@@ -187,8 +186,6 @@ class _CallRow extends StatelessWidget {
         : HostFormat.time(call.startedAt!);
     final detail = call.isMissed
         ? 'Missed'
-        : call.isFreeCall
-        ? 'Free call · ${HostFormat.callDuration(call.billedSeconds)}'
         : HostFormat.callDuration(call.billedSeconds);
     final beans = call.beansEarned;
     return ListTile(
@@ -200,8 +197,6 @@ class _CallRow extends StatelessWidget {
           Icon(
             call.isMissed
                 ? Icons.phone_missed_rounded
-                : call.isFreeCall
-                ? Icons.card_giftcard_rounded
                 : Icons.videocam_outlined,
             size: 14,
             color: theme.colorScheme.onSurfaceVariant,

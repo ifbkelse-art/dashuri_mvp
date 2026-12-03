@@ -23,9 +23,6 @@ abstract interface class DiscoveryRepository {
   /// GET /v1/purchases/packages → approx_paise_per_diamond_milli (D-07).
   Future<Result<int?>> approxPaisePerDiamondMilli();
 
-  /// GET /v1/free-call/card → status (`available`, `used`, …).
-  Future<Result<String>> freeCallCardStatus();
-
   /// GET /v1/me/profile → display_name (greeting).
   Future<Result<String>> myDisplayName();
 

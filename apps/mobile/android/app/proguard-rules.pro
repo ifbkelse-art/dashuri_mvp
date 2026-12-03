@@ -11,5 +11,6 @@
 -keep class io.getstream.** { *; }
 -keep class org.webrtc.** { *; }
 -dontwarn org.webrtc.**
+# Firebase phone sign-in uses Play Integrity through its own SDK.
 -keep class com.google.android.play.core.integrity.** { *; }
 -dontwarn com.google.android.play.core.**

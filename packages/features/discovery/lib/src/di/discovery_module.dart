@@ -1,6 +1,5 @@
 import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_network/dashuri_network.dart';
-import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 
 import '../application/discovery_cubit.dart';
@@ -48,8 +47,6 @@ void registerDiscoveryFeature(GetIt sl) {
     ..registerFactory<DiscoveryHeaderCubit>(
       () => DiscoveryHeaderCubit(
         sl<GetDiscoveryHome>(),
-        // The Free Call Card is Android only (hidden on iOS, S4).
-        freeCallSupported: defaultTargetPlatform != TargetPlatform.iOS,
         watchBalance: WatchBalanceChanges(sl<DiscoveryRepository>()),
       ),
     )

@@ -43,18 +43,16 @@ func TestHostBeansHistoryReconcilesToBalances(t *testing.T) {
 	}
 	settleEntry := post(mustSettlement(t, ledger.CallCharge{CallID: callID, CustomerID: e.customer, HostID: e.host,
 		FromPurchased: 1000, HostBeans: hostBeans, RuleSetVersion: e.rules.Version, At: now.Add(-3 * time.Hour)}))
-	// 2. A Free Call Card credit.
-	post(ledger.FreeCallCompensation(pgtest.UUID(), e.host, 2000, e.rules.Version, now.Add(-150*time.Minute)))
-	// 3. The call's Beans are released from hold.
+	// 2. The call's Beans are released from hold.
 	post(ledger.BeanRelease(e.host, settleEntry, hostBeans, now.Add(-2*time.Hour)))
-	// 4. A withdrawal that is paid, one that fails, one still pending.
+	// 3. A withdrawal that is paid, one that fails, one still pending.
 	paid, failed, pending := pgtest.UUID(), pgtest.UUID(), pgtest.UUID()
 	post(ledger.WithdrawalRequested(e.host, paid, 400, now.Add(-100*time.Minute)))
 	post(ledger.PayoutSettled(e.host, paid, 400, true, now.Add(-90*time.Minute)))
 	post(ledger.WithdrawalRequested(e.host, failed, 50, now.Add(-80*time.Minute)))
 	post(ledger.PayoutSettled(e.host, failed, 50, false, now.Add(-70*time.Minute)))
 	post(ledger.WithdrawalRequested(e.host, pending, 40, now.Add(-60*time.Minute)))
-	// 5. Two gifts during a live call (real service path), then a clawback.
+	// 4. Two gifts during a live call (real service path), then a clawback.
 	if _, err := e.send(e.pc, e.call, "rose", e.host, pgtest.UUID()); err != nil {
 		t.Fatal(err)
 	}
@@ -68,11 +66,11 @@ func TestHostBeansHistoryReconcilesToBalances(t *testing.T) {
 
 	p := e.ph
 	all := listAll(t, svc, p, "", 100)
-	if len(all) != 11 {
+	if len(all) != 10 {
 		for _, it := range all {
 			t.Logf("%s %-12s %6d  bal %6d  %s", it.OccurredAt.Format("15:04:05"), it.Type, it.Beans, it.Balance, it.Title)
 		}
-		t.Fatalf("want 11 history lines, got %d", len(all))
+		t.Fatalf("want 10 history lines, got %d", len(all))
 	}
 
 	// Promise 1: the list reconciles to the balances to the Bean.
@@ -126,7 +124,7 @@ func TestHostBeansHistoryReconcilesToBalances(t *testing.T) {
 	for _, f := range []string{"calls", "gifts", "released", "withdrawals", "other"} {
 		counts[f] = len(listAll(t, svc, p, f, 100))
 	}
-	if counts["calls"] != 2 || counts["gifts"] != 2 || counts["released"] != 1 || counts["withdrawals"] != 5 || counts["other"] != 1 {
+	if counts["calls"] != 1 || counts["gifts"] != 2 || counts["released"] != 1 || counts["withdrawals"] != 5 || counts["other"] != 1 {
 		t.Fatalf("filter counts %+v", counts)
 	}
 	if total := counts["calls"] + counts["gifts"] + counts["released"] + counts["withdrawals"] + counts["other"]; total != len(all) {
@@ -188,10 +186,10 @@ func TestHostBeansHistoryReconcilesToBalances(t *testing.T) {
 	if s.Balance != held+avail || s.OnHold != held || s.Available != avail || s.PendingPayout != pend {
 		t.Fatalf("summary balances %+v vs held %d avail %d pending %d", s, held, avail, pend)
 	}
-	if s.LifetimeEarned != s.FromCalls+s.FromGifts+s.FromFreeCalls || s.CallCount != 1 || s.GiftCount != 2 {
+	if s.LifetimeEarned != s.FromCalls+s.FromGifts || s.CallCount != 1 || s.GiftCount != 2 {
 		t.Fatalf("summary earned: %+v", s)
 	}
-	if s.FromCalls != hostBeans || s.FromFreeCalls != 2000 {
+	if s.FromCalls != hostBeans {
 		t.Fatalf("summary by source: %+v", s)
 	}
 	// Everything earned is either still here, on its way out, paid, or reversed.

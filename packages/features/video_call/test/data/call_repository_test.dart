@@ -57,7 +57,6 @@ Map<String, Object?> _call(String role, String phase) => {
   'rate_per_minute': 1,
   'billed_seconds': 0,
   'diamonds_charged': 0,
-  'is_free_call': false,
 };
 
 void main() {

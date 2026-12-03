@@ -60,18 +60,6 @@ func CallSettlement(c CallCharge) (Entry, error) {
 	}, nil
 }
 
-// FreeCallCompensation credits the ₹10-equivalent Beans for an eligible free-call minute (S4).
-func FreeCallCompensation(freeCallID, hostID string, beans int64, rules string, at time.Time) Entry {
-	return Entry{
-		Type: EntryFreeCallCompensation, IdempotencyKey: "free_call_comp:" + freeCallID, RuleSetVersion: rules,
-		Reference: freeCallID, OccurredAt: at,
-		Postings: []Posting{
-			{System(SystemBeanIssued), Bean, -beans},
-			{User(hostID, UserBeanHeld), Bean, beans},
-		},
-	}
-}
-
 // BeanRelease moves Beans whose 7-day hold has ended to available.
 // Key includes the source entry so each held amount is released once.
 func BeanRelease(hostID, sourceEntryID string, beans int64, at time.Time) Entry {

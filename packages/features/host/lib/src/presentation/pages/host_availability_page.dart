@@ -7,7 +7,7 @@ import '../../application/host_dashboard_cubit.dart';
 import '../widgets/host_copy.dart';
 import '../widgets/host_widgets.dart';
 
-/// H13 availability and free calls (HostPaths.availability).
+/// H13 availability (HostPaths.availability).
 class HostAvailabilityPage extends StatelessWidget {
   const HostAvailabilityPage({super.key});
 
@@ -49,7 +49,6 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final cubit = context.read<HostDashboardCubit>();
     final host = state.data;
     return HostFormBody(
@@ -67,44 +66,6 @@ class _Body extends StatelessWidget {
                   ? 'Customers can see you and call you'
                   : 'Available once your application is approved',
             ),
-          ),
-        ),
-        const SectionHeader(title: 'Free Call Card'),
-        HostCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SwitchListTile(
-                value: host.freeCallOptIn,
-                contentPadding: EdgeInsets.zero,
-                onChanged: state.updating
-                    ? null
-                    : (v) => cubit.setFreeCallOptIn(optIn: v),
-                title: const Text('Accept free calls'),
-                subtitle: const Text('One-minute calls with new customers'),
-              ),
-              const Divider(),
-              LabelValueRow(
-                label: Text(
-                  'You earn per completed free minute',
-                  style: theme.textTheme.bodyMedium,
-                ),
-                value: Wrap(
-                  alignment: WrapAlignment.end,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const CurrencyAmount.beans(2000),
-                    Text(' (≈ ₹10)', style: theme.textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              const SizedBox(height: DashuriTokens.space2),
-              Text(
-                'Free calls are matched randomly among hosts who opted in. '
-                'Up to 20 per day.',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
           ),
         ),
         HostLinkGroup(

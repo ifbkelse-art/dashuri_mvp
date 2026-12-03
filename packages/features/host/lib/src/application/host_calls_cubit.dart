@@ -6,7 +6,7 @@ import '../domain/entities/host_call.dart';
 import '../domain/usecases/list_host_calls.dart';
 import 'paged_list_state.dart';
 
-enum HostCallFilter { all, paid, free, missed }
+enum HostCallFilter { all, paid, missed }
 
 final class HostCallsState extends Equatable {
   const HostCallsState({
@@ -20,7 +20,6 @@ final class HostCallsState extends Equatable {
   List<HostCall> get visible => switch (filter) {
     HostCallFilter.all => list.items,
     HostCallFilter.paid => list.items.where((c) => c.isPaid).toList(),
-    HostCallFilter.free => list.items.where((c) => c.isFreeCall).toList(),
     HostCallFilter.missed => list.items.where((c) => c.isMissed).toList(),
   };
 

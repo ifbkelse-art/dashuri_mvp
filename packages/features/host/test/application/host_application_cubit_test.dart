@@ -41,7 +41,6 @@ void main() {
             ratePerMinute: 500,
             minRatePerMinute: 500,
             maxRatePerMinute: 500,
-            freeCallOptIn: false,
           ),
         ),
         HostApplicationStep.suspended,

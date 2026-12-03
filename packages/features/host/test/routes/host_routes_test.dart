@@ -89,7 +89,6 @@ void main() {
         ..registerFactory<ApplyAsHost>(MockApplyAsHost.new)
         ..registerFactory<StartKyc>(MockStartKyc.new)
         ..registerFactory<SetAvailability>(MockSetAvailability.new)
-        ..registerFactory<SetFreeCallOptIn>(MockSetFreeCallOptIn.new)
         ..registerFactory<SetRate>(MockSetRate.new)
         ..registerFactory<RequestWithdrawal>(MockRequestWithdrawal.new)
         ..registerFactory<UpdateHostProfile>(MockUpdateHostProfile.new)
@@ -191,7 +190,6 @@ void _registerCubits(GetIt sl) {
       () => HostDashboardCubit(
         sl<GetHostStatus>(),
         setAvailability: sl<SetAvailability>(),
-        setFreeCallOptIn: sl<SetFreeCallOptIn>(),
         getMyProfile: sl<GetMyHostProfile>(),
         presence: sl<HostPresenceController>(),
       ),

@@ -11,7 +11,7 @@ Prepared 2 Dec 2026. Goal: install the production app **through Google Play** on
 | Version | 0.1.0, version code **11** (build 8 added the Chats unread badge and the price-only call screen; build 9 added the reliable hang-up and the return to a live call; build 10 fixed build 9 stacking call screens on resume and finishes an offline hang-up in the background; build 11 adds the presence check-ins that bound call billing, backend revision 00005) (the code must be higher than anything already uploaded) |
 | Signing | Upload key (alias `upload`); Play re-signs with the Play App Signing key |
 | Backend / Supabase / Firebase | `dashuri-api-72063431127…run.app` / `qrexseposyzqzjpyxslv` / `dashuri-prod` (app id `1:72063431127:android:80522e4e7eb7837f6d5b92`) |
-| Play Integrity project number | `72063431127` (build property `DASHURI_PLAY_CLOUD_PROJECT_NUMBER`) |
+| Play Integrity project number | `72063431127` (the build property `DASHURI_PLAY_CLOUD_PROJECT_NUMBER` is unused from build 14: the Free Call Card was removed) |
 
 Checked inside the bundle: production backend, Supabase and Firebase values present; no dev project, dev backend, dev Supabase, test phone number, test Razorpay key or UI-preview switch; cleartext traffic off; signed with the upload key (SHA-1 `6D:D5:F4:88:D1:11:7B:6F:4D:B4:2B:4A:48:31:B8:F7:DB:56:47:56`).
 
@@ -33,7 +33,7 @@ Checked inside the bundle: production backend, Supabase and Firebase values pres
 
 **A. Confirm the signing fingerprints.** Play Console → the app → Test and release → App integrity → App signing → "App signing key certificate". Its SHA-1 must be `E2:AF:CD:A3:BB:20:49:5B:C9:0D:B3:8F:09:A1:06:56:9B:69:63:21` and its SHA-256 `76:80:E5:0B:48:D6:5A:45:44:F1:B3:D1:8B:CE:B1:4B:59:AA:9D:4E:64:01:A6:A5:5B:A0:4D:3E:1F:73:F0:CA` (the values registered in Firebase). If it differs, add the Play value (SHA-1 and SHA-256) in Firebase. This is the step that makes sign-in work on Play-installed builds.
 
-**B. Link Play Integrity (optional, for the Free Call Card only).** Play Console → App integrity → Integrity API → link Cloud project `dashuri-prod` (72063431127). Phone sign-in does not need this.
+**B. Link Play Integrity:** no longer needed. It was only for the Free Call Card, removed on 3 Dec 2026.
 
 **C. In-app products.** Monetize → Products → In-app products: create and **activate** `diamonds_4000`, `diamonds_12500`, `diamonds_26000`, `diamonds_54000`, `diamonds_140000`, `diamonds_290000` with the prices in the app (₹99, ₹299, ₹599, ₹1,199, ₹2,999, ₹5,999). Add your Google accounts as **license testers** (Setup → License testing) so purchases are free test purchases.
 
@@ -55,7 +55,7 @@ Checked inside the bundle: production backend, Supabase and Firebase values pres
 - Registration, login, real SMS, session persistence and logout: works through Firebase with Play Integrity.
 - A new host needs approval: sign up, apply as a host, start verification, then staff approve (admin console or API). Tell me when the host account exists and I will approve it.
 - Diamonds for call tests: buy through Play test purchase, or staff credit with two admins (dual control).
-- First free call (Android only), then paid calls; billing is per connected second.
+- Paid calls; billing is per connected second.
 - Moderation runs for the first 180 s of each call (Stream); chat filter is on; five strikes suspend.
 - Off in production by design: gifts, arrival photos, in-call chat, Reels, Razorpay, payouts.
 - After testing: erase the test accounts again.

@@ -233,8 +233,8 @@ func (r GiftsRepo) Send(ctx context.Context, req gifts.SendRequest, decide func(
 }
 
 func (r GiftsRepo) readSendState(ctx context.Context, tx pgx.Tx, req gifts.SendRequest, st *gifts.SendState) error {
-	err := tx.QueryRow(ctx, `select id, caller_id, receiver_id, phase, is_free_call from calls.calls where id = $1 for share`, req.CallID).
-		Scan(&st.Call.ID, &st.Call.CallerID, &st.Call.ReceiverID, &st.Call.Phase, &st.Call.IsFreeCall)
+	err := tx.QueryRow(ctx, `select id, caller_id, receiver_id, phase from calls.calls where id = $1 for share`, req.CallID).
+		Scan(&st.Call.ID, &st.Call.CallerID, &st.Call.ReceiverID, &st.Call.Phase)
 	switch {
 	case err == nil:
 		st.CallFound = true
@@ -272,8 +272,8 @@ func (r GiftsRepo) CallGifts(ctx context.Context, callID string) ([]gifts.Transa
 
 func (r GiftsRepo) Call(ctx context.Context, callID string) (gifts.CallInfo, error) {
 	var c gifts.CallInfo
-	err := r.Pool.QueryRow(ctx, `select id, caller_id, receiver_id, phase, is_free_call from calls.calls where id = $1`, callID).
-		Scan(&c.ID, &c.CallerID, &c.ReceiverID, &c.Phase, &c.IsFreeCall)
+	err := r.Pool.QueryRow(ctx, `select id, caller_id, receiver_id, phase from calls.calls where id = $1`, callID).
+		Scan(&c.ID, &c.CallerID, &c.ReceiverID, &c.Phase)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, gifts.ErrNotFound
 	}

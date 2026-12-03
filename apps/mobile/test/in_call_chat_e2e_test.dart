@@ -50,7 +50,6 @@ CallState liveCall() => CallState(
     ratePerMinute: 2400,
     billedSeconds: 60,
     diamondsCharged: 2400,
-    isFreeCall: false,
     endReason: null,
     peer: const CallPeer(userId: host, displayName: 'Ananya'),
     startedAt: DateTime.now().toUtc(),

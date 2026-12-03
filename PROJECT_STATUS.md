@@ -7,7 +7,7 @@
 **Founder decisions (21 Nov):**
 - Diamonds are bought with **Google Play Billing by default**; **Cashfree** sits behind a flag.
 - Video uses **Stream**.
-- The product is the **host marketplace**, with the Free Call Card as random matching.
+- The product is the **host marketplace**. (The Free Call Card was removed on 3 Dec 2026: every call is paid.)
 - Location is an **opt-in coarse city**.
 - Chat goes through **Go + Supabase Realtime**.
 - The UI follows the 19 Nov design handoff and is responsive.
@@ -21,7 +21,6 @@ Details and the API additions: `docs/mvp/MVP_DECISIONS_AND_CONTRACT.md`.
 | Authentication | Supabase JWT/JWKS verification; account provisioning; suspended/banned handling | Phone OTP (A03–A06); onboarding guard (A01–A15) |
 | Profile | Profile, photos (upload tickets, moderation queue, delete), age gate, consents, levels | S01/S02, gender (private), photo picker |
 | Discovery | Filters (language, city, sort), cursor paging, host detail, online count; block rules | C01–C09, C12; responsive grid |
-| Matchmaking (Free Call Card) | Play Integrity, one card per phone and per device, 20/day host cap; ₹10 only for a full minute | C02, C10, V15 |
 | Video call | Lifecycle, Stream tokens/webhooks, server metering, reservations, settlement, low balance, timeouts, history | Stream adapter, V01–V18, incoming-call watcher |
 | Chat | Conversations, messages, read markers, privacy (past call partners), contact-detail filter | CH01–CH05; two-pane on tablets |
 | Wallet | Ledger-backed summary and history | W01, W08, W09 |
@@ -163,7 +162,6 @@ Integration tests cover, among others:
 - a refund reversing only unspent Diamonds;
 - a moderation flag ending the call;
 - a ban ending live calls;
-- the free-call cap;
 - the conflict-of-interest rules.
 
 **Not tested:**
@@ -188,7 +186,6 @@ An independent review found **no critical issues**. Fixed, with tests:
 Also fixed: a ledger trigger that rejected valid debits; Play purchases were never consumed; the free-call payout rule.
 
 **Residual risks:**
-- **(4) Free Call device limit.** It relies on a Play-recognised app on a genuine device and a hash of `ANDROID_ID`; a factory reset gets a new card. Consider adding Play Integrity `deviceRecall`.
 - **Contact details split across messages** get through, because the filter works per message.
 - **Rate limits** are kept per instance.
 - **Supabase email sign-up** is enabled in `config.toml`; production must allow phone sign-in only.

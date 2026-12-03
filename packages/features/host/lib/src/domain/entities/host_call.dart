@@ -10,7 +10,6 @@ final class HostCall extends Equatable {
     required this.peerPhotoUrl,
     required this.phase,
     required this.billedSeconds,
-    required this.isFreeCall,
     required this.startedAt,
     required this.beansEarned,
     required this.endReason,
@@ -23,7 +22,6 @@ final class HostCall extends Equatable {
   final String? peerPhotoUrl;
   final String phase;
   final int billedSeconds;
-  final bool isFreeCall;
 
   /// Connected time, or the request time when the server sends `created_at`.
   final DateTime? startedAt;
@@ -34,7 +32,7 @@ final class HostCall extends Equatable {
 
   bool get isMissed =>
       phase == 'missed' || phase == 'declined' || phase == 'failed';
-  bool get isPaid => !isFreeCall && !isMissed && billedSeconds > 0;
+  bool get isPaid => !isMissed && billedSeconds > 0;
 
   @override
   List<Object?> get props => [
@@ -45,7 +43,6 @@ final class HostCall extends Equatable {
     peerPhotoUrl,
     phase,
     billedSeconds,
-    isFreeCall,
     startedAt,
     beansEarned,
     endReason,

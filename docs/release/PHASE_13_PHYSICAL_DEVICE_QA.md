@@ -110,7 +110,7 @@ On each phone:
 | HOST-01 | Approved host, offline | Host Home → Go online | (If arrival photos are on: optional photo prompt.) Card turns green "You're online · Online for N min" | | | |
 | HOST-02 | Online | Keep the app open 5 min | Stays online (heartbeat); still listed in A's Discover | | | |
 | HOST-03 | Online | Go offline | "Session ended" with duration; disappears from Discover | | | |
-| HOST-04 | Online | Toggle "Free Call Card calls" | The switch changes; no duplicate on/off chip | | | |
+| HOST-04 | Online | (Removed 3 Dec 2026: the Free Call Card is gone; there is no free-call switch) | | | | |
 | HOST-05 | After calls | Earnings tab | Beans balance; **"Available"** (not "Withdrawable"); no Withdraw button; note "Withdrawals aren't open yet…" | | | Payouts off |
 | HOST-06 | HOST-05 | Tap the note | Withdraw screen opens directly on "Withdrawals are coming soon" | | | |
 | HOST-07 | — | Rate → change the rate within the limit → Save | The new rate shows on Host Home and in A's Discover | | | |

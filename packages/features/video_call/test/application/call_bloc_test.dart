@@ -38,7 +38,6 @@ const _ringing = CallSession(
   ratePerMinute: 4000,
   billedSeconds: 0,
   diamondsCharged: 0,
-  isFreeCall: false,
   endReason: null,
 );
 
@@ -592,7 +591,6 @@ void main() {
       ratePerMinute: 4000,
       billedSeconds: 0,
       diamondsCharged: 0,
-      isFreeCall: false,
       endReason: null,
     );
     when(() => request(any())).thenAnswer((_) async => const Success(_ringing));
@@ -620,7 +618,6 @@ void main() {
           ratePerMinute: 4000,
           billedSeconds: 0,
           diamondsCharged: 0,
-          isFreeCall: false,
           endReason: 'connect_failed',
         ),
       ),

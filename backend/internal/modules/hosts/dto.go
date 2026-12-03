@@ -17,7 +17,9 @@ type HostStatus struct {
 	RatePerMinute    int64  `json:"rate_per_minute"`
 	MinRatePerMinute int64  `json:"min_rate_per_minute"`
 	MaxRatePerMinute int64  `json:"max_rate_per_minute"`
-	FreeCallOptIn    bool   `json:"free_call_opt_in"`
+	// FreeCallOptIn is always false: the Free Call Card was removed (3 Dec
+	// 2026). Kept only because app builds up to 0.1.0+13 require the field.
+	FreeCallOptIn bool `json:"free_call_opt_in"`
 	// MVP additions (§2.7).
 	TodayEarnedBeans int64 `json:"today_earned_beans"`
 	TodayCalls       int64 `json:"today_calls"`
@@ -126,15 +128,6 @@ func (r SetRateRequest) validate() map[string]string {
 	if r.RatePerMinute > 10000 {
 		errs["rate_per_minute"] = "above_maximum"
 	}
-	return errs
-}
-
-type SetFreeCallOptInRequest struct {
-	OptIn bool `json:"opt_in"`
-}
-
-func (r SetFreeCallOptInRequest) validate() map[string]string {
-	errs := map[string]string{}
 	return errs
 }
 

@@ -114,7 +114,7 @@ void main() {
   group('HostCallsCubit', () {
     late MockListHostCalls list;
     final paid = sampleCall();
-    final free = sampleCall(id: 'c2', free: true, seconds: 60, beans: 2000);
+    final short = sampleCall(id: 'c2', seconds: 60, beans: 2000);
     final missed = sampleCall(
       id: 'c3',
       phase: 'missed',
@@ -127,14 +127,12 @@ void main() {
       'loads and filters on the client',
       setUp: () => when(
         () => list(any()),
-      ).thenAnswer((_) async => Success(Page(items: [paid, free, missed]))),
+      ).thenAnswer((_) async => Success(Page(items: [paid, short, missed]))),
       build: () => HostCallsCubit(list),
       act: (c) async {
         await c.load();
         c.setFilter(HostCallFilter.paid);
-        expect(c.state.visible, [paid]);
-        c.setFilter(HostCallFilter.free);
-        expect(c.state.visible, [free]);
+        expect(c.state.visible, [paid, short]);
         c.setFilter(HostCallFilter.missed);
         expect(c.state.visible, [missed]);
         c.setFilter(HostCallFilter.all);

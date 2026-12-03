@@ -118,25 +118,6 @@ void main() {
           expect(find.text('route:/wallet/buy'), findsOneWidget);
         });
 
-        testWidgets('C02 free call banner', (t) async {
-          await pump(
-            t,
-            const DiscoveryStateLoaded(Page(items: [])),
-            header: const DiscoveryHeaderState(
-              home: DiscoveryHome(
-                availableDiamonds: 0,
-                freeCallAvailable: true,
-              ),
-              loading: false,
-            ),
-          );
-          expect(find.text('Your first minute is on us'), findsOneWidget);
-          await t.tap(find.text('Start free call'));
-          await t.pump();
-          await t.pump(const Duration(milliseconds: 500));
-          expect(find.text('route:/free-call'), findsOneWidget);
-        });
-
         testWidgets('C04 no hosts', (t) async {
           await pump(t, const DiscoveryStateLoaded(Page(items: [])));
           await t.scrollUntilVisible(

@@ -31,7 +31,6 @@ type HostRow struct {
 	State         string
 	KycState      string
 	IsAvailable   bool
-	FreeCallOptIn bool
 	RatePerMinute int64
 	// KycRejectionReason is the latest rejected KYC session's reason (H08).
 	KycRejectionReason *string
@@ -110,7 +109,6 @@ type Repository interface {
 	// before orphanBefore.
 	EvidenceDueForPurge(ctx context.Context, decidedBefore, orphanBefore time.Time, limit int) ([]Evidence, error)
 	MarkEvidencePurged(ctx context.Context, evidenceID string, at time.Time) error
-	SetFreeCallOptIn(ctx context.Context, userID string, optIn bool) error
 	DecideKyc(ctx context.Context, d KycDecision) error
 }
 

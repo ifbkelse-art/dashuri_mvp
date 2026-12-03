@@ -1,4 +1,4 @@
-/// Becoming a host, verification (KYC) status, availability, rate setting, Free Call pool opt-in, earnings and withdrawal requests.
+/// Becoming a host, verification (KYC) status, availability, rate setting, earnings and withdrawal requests.
 ///
 /// Public API: entities, repository contract, use cases, cubits, pages, DI
 /// registration and routes. `src/data` stays private to this package.
@@ -51,7 +51,6 @@ export 'src/domain/usecases/request_withdrawal.dart';
 export 'src/domain/usecases/send_heartbeat.dart';
 export 'src/domain/usecases/session_usecases.dart';
 export 'src/domain/usecases/set_availability.dart';
-export 'src/domain/usecases/set_free_call_opt_in.dart';
 export 'src/domain/usecases/set_rate.dart';
 export 'src/domain/usecases/start_kyc.dart';
 export 'src/domain/usecases/update_host_profile.dart';

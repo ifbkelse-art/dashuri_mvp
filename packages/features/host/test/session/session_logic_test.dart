@@ -31,7 +31,6 @@ HostStatus _online() => HostStatus(
   ratePerMinute: 500,
   minRatePerMinute: 500,
   maxRatePerMinute: 1000,
-  freeCallOptIn: false,
   level: 2,
   onlineSessionId: 's1',
   onlineSince: _since,

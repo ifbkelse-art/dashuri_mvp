@@ -30,8 +30,6 @@ func TestToBeanItemWording(t *testing.T) {
 			"call", "Call with Bruce", "", 5, 0, "released"},
 		{"gift", BeanRow{EntryType: "gift_send", HeldDelta: 899, PeerName: "Bruce", GiftName: "Rose", GiftEmoji: "🌹"},
 			"gift", "🌹 Rose from Bruce", "Gift during a video call", 899, 0, "on_hold"},
-		{"free call", BeanRow{EntryType: "free_call_compensation", HeldDelta: 2000},
-			"free_call", "Free Call Card call", "Paid by Dashuri for a free minute", 2000, 0, "on_hold"},
 		{"release of a gift", BeanRow{EntryType: "bean_release", HeldDelta: -899, AvailableDelta: 899, PeerName: "Bruce", SourceType: "gift_send"},
 			"release", "Released from hold", "Gift from Bruce is now withdrawable", 0, 899, ""},
 		{"withdrawal", BeanRow{EntryType: "withdrawal_requested", AvailableDelta: -400, PendingDelta: 400},
@@ -90,7 +88,7 @@ func TestBeanFilters(t *testing.T) {
 	if ty, err := beanFilterTypes("all"); err != nil || ty != nil {
 		t.Fatal("all means all")
 	}
-	if ty, err := beanFilterTypes("calls"); err != nil || len(ty) != 2 {
+	if ty, err := beanFilterTypes("calls"); err != nil || len(ty) != 1 {
 		t.Fatalf("calls: %v %v", ty, err)
 	}
 	if _, err := beanFilterTypes("nope"); err == nil {
@@ -108,7 +106,7 @@ func TestStartOfDayIST(t *testing.T) {
 
 func TestToBeanSummaryAddsUp(t *testing.T) {
 	s := ToBeanSummary(Balances{ByKind: map[string]int64{"bean_held": 5798, "bean_available": 159, "bean_payout_pending": 40}},
-		BeanTotals{FromCalls: 599, FromGifts: 3898, FromFreeCalls: 2000, Reversed: 100, PaidOut: 400})
+		BeanTotals{FromCalls: 2599, FromGifts: 3898, Reversed: 100, PaidOut: 400})
 	if s.Balance != 5957 || s.LifetimeEarned != 6497 {
 		t.Fatalf("%+v", s)
 	}

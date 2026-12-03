@@ -107,7 +107,6 @@ class _CallTile extends StatelessWidget {
       ),
       subtitle: Text(
         [
-          if (call.isFreeCall) 'Free call',
           if (call.role == CallRole.receiver) 'Incoming',
           _status,
           ?date,

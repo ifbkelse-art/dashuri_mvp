@@ -18,7 +18,6 @@ enum BeanFilter {
 /// What a history line is, for its icon and colour.
 enum BeanLineType {
   call,
-  freeCall,
   gift,
   release,
   withdrawal,
@@ -30,7 +29,6 @@ enum BeanLineType {
 
   static BeanLineType fromWire(String? v) => switch (v) {
     'call' => call,
-    'free_call' => freeCall,
     'gift' => gift,
     'release' => release,
     'withdrawal' => withdrawal,
@@ -42,7 +40,7 @@ enum BeanLineType {
   };
 
   /// Earnings are the lines that carry a hold status.
-  bool get isEarning => this == call || this == freeCall || this == gift;
+  bool get isEarning => this == call || this == gift;
 }
 
 /// One Bean movement of the host. [beans] is the change to the balance (on
@@ -95,7 +93,6 @@ final class BeanSummary extends Equatable {
     required this.lifetimeEarned,
     required this.fromCalls,
     required this.fromGifts,
-    required this.fromFreeCalls,
     required this.reversed,
     required this.paidOut,
     required this.earnedToday,
@@ -110,7 +107,6 @@ final class BeanSummary extends Equatable {
   final int lifetimeEarned;
   final int fromCalls;
   final int fromGifts;
-  final int fromFreeCalls;
   final int reversed;
   final int paidOut;
   final int earnedToday;

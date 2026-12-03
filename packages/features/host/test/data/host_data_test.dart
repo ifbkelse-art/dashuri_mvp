@@ -84,7 +84,6 @@ const _statusJson = {
   'rate_per_minute': 2400,
   'min_rate_per_minute': 500,
   'max_rate_per_minute': 4000,
-  'free_call_opt_in': true,
   'today_earned_beans': 69106,
   'today_calls': 6,
 };
@@ -136,7 +135,6 @@ void main() {
         'rate_per_minute': 2400,
         'billed_seconds': 760,
         'diamonds_charged': 30400,
-        'is_free_call': false,
         'started_at': '2026-11-21T15:28:00Z',
         'beans_earned': 18236,
       });
@@ -151,7 +149,6 @@ void main() {
         'rate_per_minute': 2400,
         'billed_seconds': 0,
         'diamonds_charged': 0,
-        'is_free_call': false,
       });
       expect(bare.peerName, isNull);
       expect(bare.startedAt, isNull);
@@ -193,19 +190,16 @@ void main() {
       expect(server.requests.single.headers['authorization'], 'Bearer token-1');
     });
 
-    test('availability, heartbeat, rate and opt-in bodies', () async {
+    test('availability, heartbeat and rate bodies', () async {
       server.routes
         ..['PUT /v1/host/availability'] = (200, _statusJson)
         ..['POST /v1/host/availability/heartbeat'] = (204, null)
-        ..['PUT /v1/host/rate'] = (200, _statusJson)
-        ..['PUT /v1/host/free-call-opt-in'] = (200, _statusJson);
+        ..['PUT /v1/host/rate'] = (200, _statusJson);
       expect((await repo.setAvailability(isAvailable: true)).isSuccess, isTrue);
       expect((await repo.sendHeartbeat()).isSuccess, isTrue);
       expect((await repo.setRate(ratePerMinute: 2400)).isSuccess, isTrue);
-      expect((await repo.setFreeCallOptIn(optIn: false)).isSuccess, isTrue);
       expect(server.jsonBody(0), {'is_available': true});
       expect(server.jsonBody(2), {'rate_per_minute': 2400});
-      expect(server.jsonBody(3), {'opt_in': false});
     });
 
     test('rate_outside_level_limits maps to a business rule failure', () async {

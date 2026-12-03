@@ -67,10 +67,6 @@
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
-        <!-- Google Cloud project number linked to Play Integrity (Free Call Card). -->
-        <meta-data
-            android:name="dashuri.play_cloud_project_number"
-            android:value="${playCloudProjectNumber}" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

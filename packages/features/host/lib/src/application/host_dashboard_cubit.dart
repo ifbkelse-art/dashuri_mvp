@@ -9,22 +9,19 @@ import '../domain/entities/host_status.dart';
 import '../domain/usecases/get_host_status.dart';
 import '../domain/usecases/get_my_host_profile.dart';
 import '../domain/usecases/set_availability.dart';
-import '../domain/usecases/set_free_call_opt_in.dart';
 import 'host_presence_controller.dart';
 
 part 'host_dashboard_state.dart';
 
 /// Host home (H11/H12) and availability (H13): status, the online toggle,
-/// the Free Call opt-in, and heartbeats through [HostPresenceController].
+/// and heartbeats through [HostPresenceController].
 final class HostDashboardCubit extends Cubit<HostDashboardState> {
   HostDashboardCubit(
     this._getHostStatus, {
     required SetAvailability setAvailability,
-    required SetFreeCallOptIn setFreeCallOptIn,
     required GetMyHostProfile getMyProfile,
     required HostPresenceController presence,
   }) : _setAvailability = setAvailability,
-       _setFreeCallOptIn = setFreeCallOptIn,
        _getMyProfile = getMyProfile,
        _presence = presence,
        super(const HostDashboardStateInitial()) {
@@ -33,7 +30,6 @@ final class HostDashboardCubit extends Cubit<HostDashboardState> {
 
   final GetHostStatus _getHostStatus;
   final SetAvailability _setAvailability;
-  final SetFreeCallOptIn _setFreeCallOptIn;
   final GetMyHostProfile _getMyProfile;
   final HostPresenceController _presence;
   late final StreamSubscription<Failure> _rejections;
@@ -76,21 +72,6 @@ final class HostDashboardCubit extends Cubit<HostDashboardState> {
     switch (result) {
       case Success(:final value):
         _presence.setOnline(online: value.isAvailable);
-        emit(current.copyWith(data: value, updating: false));
-      case Err(:final failure):
-        emit(current.copyWith(updating: false, actionFailure: failure));
-    }
-  }
-
-  /// PUT /v1/host/free-call-opt-in.
-  Future<void> setFreeCallOptIn({required bool optIn}) async {
-    final current = state;
-    if (current is! HostDashboardStateLoaded || current.updating) return;
-    emit(current.copyWith(updating: true));
-    final result = await _setFreeCallOptIn(optIn);
-    if (isClosed) return;
-    switch (result) {
-      case Success(:final value):
         emit(current.copyWith(data: value, updating: false));
       case Err(:final failure):
         emit(current.copyWith(updating: false, actionFailure: failure));

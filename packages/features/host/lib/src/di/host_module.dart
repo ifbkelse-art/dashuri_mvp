@@ -47,7 +47,6 @@ import '../domain/usecases/request_withdrawal.dart';
 import '../domain/usecases/send_heartbeat.dart';
 import '../domain/usecases/session_usecases.dart';
 import '../domain/usecases/set_availability.dart';
-import '../domain/usecases/set_free_call_opt_in.dart';
 import '../domain/usecases/set_rate.dart';
 import '../domain/usecases/set_upi_payout_method.dart';
 import '../domain/usecases/start_kyc.dart';
@@ -94,9 +93,6 @@ void registerHostFeature(GetIt sl) {
     )
     ..registerFactory<SendHeartbeat>(() => SendHeartbeat(sl<HostRepository>()))
     ..registerFactory<SetRate>(() => SetRate(sl<HostRepository>()))
-    ..registerFactory<SetFreeCallOptIn>(
-      () => SetFreeCallOptIn(sl<HostRepository>()),
-    )
     ..registerFactory<GetEarnings>(() => GetEarnings(sl<HostRepository>()))
     ..registerFactory<RequestWithdrawal>(
       () => RequestWithdrawal(sl<HostRepository>()),
@@ -122,7 +118,6 @@ void registerHostFeature(GetIt sl) {
       () => HostDashboardCubit(
         sl<GetHostStatus>(),
         setAvailability: sl<SetAvailability>(),
-        setFreeCallOptIn: sl<SetFreeCallOptIn>(),
         getMyProfile: sl<GetMyHostProfile>(),
         presence: sl<HostPresenceController>(),
       ),

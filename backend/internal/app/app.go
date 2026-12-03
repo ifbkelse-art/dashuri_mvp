@@ -18,7 +18,6 @@ import (
 	"dashuri/backend/internal/modules/chat"
 	"dashuri/backend/internal/modules/discovery"
 	"dashuri/backend/internal/modules/economy"
-	"dashuri/backend/internal/modules/freecall"
 	"dashuri/backend/internal/modules/hosts"
 	"dashuri/backend/internal/modules/levels"
 	"dashuri/backend/internal/modules/moderation"
@@ -73,7 +72,6 @@ func New(cfg config.Config, pool *pgxpool.Pool) http.Handler {
 	discovery.Routes(mux, wireDiscovery(env), stack)
 	hosts.Routes(mux, wireHosts(env), stack)
 	payouts.Routes(mux, wirePayouts(env), stack)
-	freecall.Routes(mux, wireFreecall(env), stack)
 	calls.Routes(mux, wireCalls(env), stack)
 	chat.Routes(mux, wireChat(env), stack)
 	wallet.Routes(mux, wireWallet(env), stack)

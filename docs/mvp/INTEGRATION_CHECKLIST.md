@@ -19,7 +19,7 @@ Everything below needs an account, credentials or an approval that cannot be cre
 - [ ] In-app products matching `economy.diamond_packages.product_id` (`diamonds_4000` … `diamonds_290000`) as **consumables**.
 - [ ] Service account with the Android Publisher API (+ Play Integrity API) → JSON file at `GOOGLE_APPLICATION_CREDENTIALS`; `PLAY_PACKAGE_NAME`.
 - [ ] RTDN: Pub/Sub topic + **push** subscription with OIDC to `https://<api>/v1/webhooks/google-play/rtdn` → `PLAY_RTDN_AUDIENCE`, `PLAY_RTDN_SERVICE_ACCOUNT`.
-- [ ] Play Integrity: link the Cloud project → `DASHURI_PLAY_CLOUD_PROJECT_NUMBER` (Android build property).
+- [ ] Play Integrity API enabled in the Cloud project (Firebase phone sign-in uses it). The app's own check and `DASHURI_PLAY_CLOUD_PROJECT_NUMBER` were removed with the Free Call Card (3 Dec 2026).
 - [ ] License testers for purchase testing on the internal track.
 
 ## Cashfree PG (second rail, off by default), ADR-011

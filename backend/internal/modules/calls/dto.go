@@ -22,15 +22,18 @@ func (r CallRequestBody) validate() map[string]string {
 
 // CallSession: Server-owned call state. billed_seconds and diamonds_charged are computed only by the server.
 type CallSession struct {
-	CallId          string  `json:"call_id"`
-	Role            string  `json:"role"`
-	PeerUserId      string  `json:"peer_user_id"`
-	Phase           string  `json:"phase"`
-	RatePerMinute   int64   `json:"rate_per_minute"`
-	BilledSeconds   int64   `json:"billed_seconds"`
-	DiamondsCharged int64   `json:"diamonds_charged"`
-	IsFreeCall      bool    `json:"is_free_call"`
-	EndReason       *string `json:"end_reason,omitempty"`
+	CallId          string `json:"call_id"`
+	Role            string `json:"role"`
+	PeerUserId      string `json:"peer_user_id"`
+	Phase           string `json:"phase"`
+	RatePerMinute   int64  `json:"rate_per_minute"`
+	BilledSeconds   int64  `json:"billed_seconds"`
+	DiamondsCharged int64  `json:"diamonds_charged"`
+	// IsFreeCall is always false: the Free Call Card was removed (3 Dec 2026).
+	// Kept only because app builds up to 0.1.0+13 require the field; drop it
+	// once no such installs remain.
+	IsFreeCall bool    `json:"is_free_call"`
+	EndReason  *string `json:"end_reason,omitempty"`
 	// MVP additions (docs/mvp/MVP_DECISIONS_AND_CONTRACT.md §2.5).
 	Peer                   *Peer      `json:"peer"`
 	StartedAt              *time.Time `json:"started_at"`

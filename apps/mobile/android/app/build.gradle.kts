@@ -40,9 +40,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Set DASHURI_PLAY_CLOUD_PROJECT_NUMBER in gradle.properties or the environment (0 = unset).
-        manifestPlaceholders["playCloudProjectNumber"] =
-            (project.findProperty("DASHURI_PLAY_CLOUD_PROJECT_NUMBER") ?: System.getenv("DASHURI_PLAY_CLOUD_PROJECT_NUMBER") ?: "0").toString()
     }
 
     signingConfigs {
@@ -76,8 +73,4 @@ kotlin {
 
 flutter {
     source = "../.."
-}
-
-dependencies {
-    implementation("com.google.android.play:integrity:1.4.0")
 }

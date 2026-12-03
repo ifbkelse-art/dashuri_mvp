@@ -68,7 +68,6 @@ final class FakeViews implements VideoViewFactory {
 CallSession session({
   CallPhase phase = CallPhase.active,
   CallRole role = CallRole.caller,
-  bool free = false,
   DateTime? startedAt,
   DateTime? moderationEnds,
   String? endReason,
@@ -84,7 +83,6 @@ CallSession session({
   ratePerMinute: 2400,
   billedSeconds: billed,
   diamondsCharged: charged,
-  isFreeCall: free,
   endReason: endReason,
   peer: const CallPeer(userId: 'h1', displayName: 'Ananya'),
   startedAt: startedAt,

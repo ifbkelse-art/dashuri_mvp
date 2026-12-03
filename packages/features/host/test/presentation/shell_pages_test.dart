@@ -13,7 +13,6 @@ void main() {
   group('H11/H12 dashboard and H13 availability', () {
     late MockGetHostStatus getStatus;
     late MockSetAvailability setAvailability;
-    late MockSetFreeCallOptIn setOptIn;
     late MockGetMyHostProfile getProfile;
     late MockSendHeartbeat heartbeat;
     late HostPresenceController presence;
@@ -21,7 +20,6 @@ void main() {
     setUp(() {
       getStatus = MockGetHostStatus();
       setAvailability = MockSetAvailability();
-      setOptIn = MockSetFreeCallOptIn();
       getProfile = MockGetMyHostProfile();
       heartbeat = MockSendHeartbeat();
       presence = HostPresenceController(
@@ -45,7 +43,6 @@ void main() {
               create: (_) => HostDashboardCubit(
                 getStatus,
                 setAvailability: setAvailability,
-                setFreeCallOptIn: setOptIn,
                 getMyProfile: getProfile,
                 presence: presence,
               )..load(),
@@ -130,18 +127,13 @@ void main() {
       });
 
       testWidgets('H13 availability at $size', (tester) async {
-        when(() => setOptIn(false)).thenAnswer(
-          (_) async => Success(approvedOffline.copyWith(freeCallOptIn: false)),
-        );
         await pumpHostPage(
           tester,
           dashboard(const HostAvailabilityPage()),
           size: size,
         );
-        expect(find.text('Accept free calls'), findsOneWidget);
-        await tester.tap(find.text('Accept free calls'));
-        await tester.pumpAndSettle();
-        verify(() => setOptIn(false)).called(1);
+        expect(find.text('Who can message me'), findsOneWidget);
+        expect(find.text('Accept free calls'), findsNothing);
       });
     }
 
@@ -260,7 +252,6 @@ void main() {
             ratePerMinute: 4000,
             minRatePerMinute: 500,
             maxRatePerMinute: 4000,
-            freeCallOptIn: true,
             verificationStatus: 'verified',
           ),
         ),

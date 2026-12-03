@@ -22,8 +22,7 @@ extension on HistoryFilter {
     HistoryFilter.all => true,
     HistoryFilter.purchases =>
       e.kind == 'purchase_credit' || e.kind == 'promo_grant',
-    HistoryFilter.calls =>
-      e.kind == 'call_settlement' || e.kind == 'free_call_compensation',
+    HistoryFilter.calls => e.kind == 'call_settlement',
     HistoryFilter.refunds =>
       e.kind == 'purchase_reversal' || e.kind == 'payout_failed',
   };

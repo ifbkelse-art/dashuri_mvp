@@ -10,7 +10,7 @@ import '../../application/discovery_header_cubit.dart';
 import '../../domain/entities/discovery_filter.dart';
 import '../widgets/discovery_widgets.dart';
 
-/// C01–C06 home: header, Free Call Card (C02), language chips, online count,
+/// C01–C06 home: header, language chips, online count,
 /// sort, and the responsive host grid with paging and pull to refresh.
 class DiscoveryPage extends StatelessWidget {
   const DiscoveryPage({super.key, this.now});
@@ -151,13 +151,6 @@ class _Header extends StatelessWidget {
           'Who would you like to talk to?',
           style: theme.textTheme.headlineMedium,
         ),
-        if (h.showFreeCall) ...[
-          const SizedBox(height: DashuriTokens.space5),
-          _FreeCallBanner(
-            onStart: () => context.push(RoutePaths.freeCall),
-            onDismiss: context.read<DiscoveryHeaderCubit>().dismissFreeCall,
-          ),
-        ],
         const SizedBox(height: DashuriTokens.space5),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -290,81 +283,6 @@ class _LangChip extends StatelessWidget {
       onSelected: (_) => onTap(),
     ),
   );
-}
-
-class _FreeCallBanner extends StatelessWidget {
-  const _FreeCallBanner({required this.onStart, required this.onDismiss});
-
-  final VoidCallback onStart;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [DashuriTokens.burgundy700, DashuriTokens.burgundy950],
-        ),
-        borderRadius: BorderRadius.circular(DashuriTokens.radiusLarge),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(DashuriTokens.space5),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.card_giftcard_rounded,
-                  size: 16,
-                  color: DashuriTokens.gold,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Welcome gift',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: DashuriTokens.gold100,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Dismiss',
-                  onPressed: onDismiss,
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                ),
-              ],
-            ),
-            Text(
-              'Your first minute is on us',
-              style: theme.textTheme.headlineMedium?.copyWith(
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: DashuriTokens.space2),
-            Text(
-              "Get matched with a host who's online now for a free one-minute "
-              'video call.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: Colors.white70,
-              ),
-            ),
-            const SizedBox(height: DashuriTokens.space4),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: DashuriTokens.burgundy800,
-              ),
-              onPressed: onStart,
-              icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text('Start free call'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _Grid extends StatelessWidget {

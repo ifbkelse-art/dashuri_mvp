@@ -54,7 +54,6 @@ final class CallSession extends Equatable {
     required this.ratePerMinute,
     required this.billedSeconds,
     required this.diamondsCharged,
-    required this.isFreeCall,
     required this.endReason,
     this.peer,
     this.startedAt,
@@ -73,7 +72,6 @@ final class CallSession extends Equatable {
   final int ratePerMinute;
   final int billedSeconds;
   final int diamondsCharged;
-  final bool isFreeCall;
   final String? endReason;
 
   /// Display details of the other participant (null on older servers).
@@ -112,7 +110,6 @@ final class CallSession extends Equatable {
     ratePerMinute: ratePerMinute,
     billedSeconds: billedSeconds,
     diamondsCharged: diamondsCharged,
-    isFreeCall: isFreeCall,
     endReason: endReason,
     peer: peer ?? this.peer,
     startedAt: startedAt,
@@ -131,7 +128,6 @@ final class CallSession extends Equatable {
     ratePerMinute,
     billedSeconds,
     diamondsCharged,
-    isFreeCall,
     endReason,
     peer,
     startedAt,

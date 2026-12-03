@@ -54,8 +54,9 @@ Release builds have R8 minification and resource shrinking on, cleartext traffic
 
 **Before the first Play upload:**
 - create the upload keystore and release signing config (release currently signs with the debug key, for local testing only);
-- confirm `applicationId` `com.bkenterprises.dashuri` (it can never change);
-- set `DASHURI_PLAY_CLOUD_PROJECT_NUMBER` (Gradle property or env) for Play Integrity.
+- confirm `applicationId` `com.bkenterprises.dashuri` (it can never change).
+
+(`DASHURI_PLAY_CLOUD_PROJECT_NUMBER` is no longer used: the app's own Play Integrity check went with the Free Call Card on 3 Dec 2026. Firebase phone sign-in still uses Play Integrity through its own SDK; that only needs the Play Integrity API enabled in the Cloud project.)
 
 ## Backend deployment (Cloud Run, asia-south1)
 

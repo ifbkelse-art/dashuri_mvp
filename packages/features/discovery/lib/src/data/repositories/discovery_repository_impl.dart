@@ -50,8 +50,5 @@ final class DiscoveryRepositoryImpl implements DiscoveryRepository {
       _remote.approxPaisePerDiamondMilli();
 
   @override
-  Future<Result<String>> freeCallCardStatus() => _remote.freeCallCardStatus();
-
-  @override
   Future<Result<String>> myDisplayName() => _remote.myDisplayName();
 }

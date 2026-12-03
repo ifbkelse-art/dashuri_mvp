@@ -65,7 +65,7 @@ final class CallMediaEventReceived extends CallBlocEvent {
 }
 
 /// Opens the call screen for an existing call: the caller after the
-/// pre-call request or a free-call match, or the host for an incoming ring
+/// pre-call request, or the host for an incoming ring
 /// ([incoming] = true).
 final class CallAttachRequested extends CallBlocEvent {
   const CallAttachRequested(this.callId, {this.incoming = false});

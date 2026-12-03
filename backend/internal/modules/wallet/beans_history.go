@@ -51,12 +51,12 @@ type BeanRow struct {
 
 // BeanTotals are lifetime and recent sums for the summary header.
 type BeanTotals struct {
-	FromCalls, FromGifts, FromFreeCalls int64
-	CallCount, GiftCount                int64
-	Reversed                            int64 // clawbacks, as a positive number
-	Adjustments                         int64 // signed
-	PaidOut                             int64 // payouts that reached the bank
-	Today, Last7Days, Last30Days        int64 // earned (calls + gifts + free calls)
+	FromCalls, FromGifts         int64
+	CallCount, GiftCount         int64
+	Reversed                     int64 // clawbacks, as a positive number
+	Adjustments                  int64 // signed
+	PaidOut                      int64 // payouts that reached the bank
+	Today, Last7Days, Last30Days int64 // earned (calls + gifts)
 }
 
 // BeanHistoryItem is one line of the history (wire type).
@@ -85,7 +85,6 @@ type BeanSummary struct {
 	LifetimeEarned int64 `json:"lifetime_earned"`
 	FromCalls      int64 `json:"from_calls"`
 	FromGifts      int64 `json:"from_gifts"`
-	FromFreeCalls  int64 `json:"from_free_calls"`
 	CallCount      int64 `json:"call_count"`
 	GiftCount      int64 `json:"gift_count"`
 	Reversed       int64 `json:"reversed"`
@@ -98,7 +97,7 @@ type BeanSummary struct {
 
 // Filters of the history list. The empty string means all.
 var beanFilters = map[string][]string{
-	"calls":       {string(ledger.EntryCallSettlement), string(ledger.EntryFreeCallCompensation)},
+	"calls":       {string(ledger.EntryCallSettlement)},
 	"gifts":       {string(ledger.EntryGiftSend)},
 	"released":    {string(ledger.EntryBeanRelease)},
 	"withdrawals": {string(ledger.EntryWithdrawalRequested), string(ledger.EntryPayoutPaid), string(ledger.EntryPayoutFailed)},
@@ -157,11 +156,6 @@ func ToBeanItem(r BeanRow, holdPeriod time.Duration) BeanHistoryItem {
 		it.Title = "Call with " + orWord(peer, "a customer")
 		setSub(callDetail(r.CallSeconds, r.CallRate))
 		earning()
-	case ledger.EntryFreeCallCompensation:
-		it.Type = "free_call"
-		it.Title = "Free Call Card call"
-		setSub("Paid by Dashuri for a free minute")
-		earning()
 	case ledger.EntryGiftSend:
 		it.Type = "gift"
 		name := orWord(r.GiftName, "Gift")
@@ -180,8 +174,6 @@ func ToBeanItem(r BeanRow, holdPeriod time.Duration) BeanHistoryItem {
 			setSub("Call with " + orWord(peer, "a customer") + " is now withdrawable")
 		case ledger.EntryGiftSend:
 			setSub("Gift from " + orWord(peer, "a customer") + " is now withdrawable")
-		case ledger.EntryFreeCallCompensation:
-			setSub("Free Call Card earnings are now withdrawable")
 		default:
 			setSub("Now withdrawable")
 		}
@@ -245,11 +237,11 @@ func callDetail(seconds, rate *int64) string {
 // ToBeanSummary combines the balances with the totals. Pure.
 func ToBeanSummary(b Balances, t BeanTotals) BeanSummary {
 	w := Summarize(b)
-	earned := t.FromCalls + t.FromGifts + t.FromFreeCalls
+	earned := t.FromCalls + t.FromGifts
 	return BeanSummary{
 		Balance: w.BeansOnHold + w.BeansAvailable, OnHold: w.BeansOnHold, Available: w.BeansAvailable,
 		PendingPayout: w.BeansPendingPayout, LifetimeEarned: earned,
-		FromCalls: t.FromCalls, FromGifts: t.FromGifts, FromFreeCalls: t.FromFreeCalls,
+		FromCalls: t.FromCalls, FromGifts: t.FromGifts,
 		CallCount: t.CallCount, GiftCount: t.GiftCount, Reversed: t.Reversed, PaidOut: t.PaidOut,
 		Adjustments: t.Adjustments, EarnedToday: t.Today, Earned7Days: t.Last7Days, Earned30Days: t.Last30Days,
 	}

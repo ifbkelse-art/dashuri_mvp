@@ -19,7 +19,6 @@ workspace:
   - packages/features/auth
   - packages/features/profile
   - packages/features/discovery
-  - packages/features/free_call
   - packages/features/video_call
   - packages/features/chat
   - packages/features/wallet

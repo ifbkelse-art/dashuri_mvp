@@ -102,8 +102,6 @@ func Describe(entryType, currency string, amount int64) string {
 			return "Gift received (on hold for 7 days)"
 		}
 		return "Gift sent"
-	case ledger.EntryFreeCallCompensation:
-		return "Free Call Card earnings (on hold for 7 days)"
 	case ledger.EntryBeanRelease:
 		return "Beans released from hold"
 	case ledger.EntryWithdrawalRequested:

@@ -47,7 +47,7 @@
 
 - [ ] **Upload keystore:** create it locally, back it up, and add the signing config. Release builds currently sign with the debug key, which Play will refuse. Never commit the keystore or its passwords.
 - [ ] **App bundle:** `flutter build appbundle --release -t lib/main_production.dart --dart-define-from-file=config/production.json` as in `docs/mvp/BUILD_AND_DEPLOY.md`. Check the config points to the right API URL and **leaves Cashfree off**.
-- [ ] **Play Integrity:** link the Cloud project and set `DASHURI_PLAY_CLOUD_PROJECT_NUMBER` before the upload, per the build guide.
+- [ ] **Play Integrity:** the API is enabled in the Cloud project for Firebase phone sign-in. No app build property is needed any more (the Free Call Card was removed on 3 Dec 2026).
 - [ ] **Upload** to the internal testing track. Version code must increase on every upload.
 - [ ] **Install from the internal-testing link on the tester's phone.** A sideloaded debug APK will not find the products.
 

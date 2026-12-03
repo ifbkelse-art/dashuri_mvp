@@ -27,7 +27,6 @@ final class HostStatus extends Equatable {
     required this.ratePerMinute,
     required this.minRatePerMinute,
     required this.maxRatePerMinute,
-    required this.freeCallOptIn,
     this.todayEarnedBeans,
     this.todayCalls,
     this.kycRejectionReason,
@@ -50,7 +49,6 @@ final class HostStatus extends Equatable {
     ratePerMinute: 500,
     minRatePerMinute: 500,
     maxRatePerMinute: 1000,
-    freeCallOptIn: false,
   );
 
   final String state;
@@ -59,7 +57,6 @@ final class HostStatus extends Equatable {
   final int ratePerMinute;
   final int minRatePerMinute;
   final int maxRatePerMinute;
-  final bool freeCallOptIn;
   final int? todayEarnedBeans;
   final int? todayCalls;
   final String? kycRejectionReason;
@@ -95,14 +92,13 @@ final class HostStatus extends Equatable {
   bool get kycApproved => kycState == KycStates.approved;
   bool get kycNotStarted => kycState == KycStates.notStarted;
 
-  HostStatus copyWith({bool? isAvailable, bool? freeCallOptIn}) => HostStatus(
+  HostStatus copyWith({bool? isAvailable}) => HostStatus(
     state: state,
     kycState: kycState,
     isAvailable: isAvailable ?? this.isAvailable,
     ratePerMinute: ratePerMinute,
     minRatePerMinute: minRatePerMinute,
     maxRatePerMinute: maxRatePerMinute,
-    freeCallOptIn: freeCallOptIn ?? this.freeCallOptIn,
     todayEarnedBeans: todayEarnedBeans,
     todayCalls: todayCalls,
     kycRejectionReason: kycRejectionReason,
@@ -124,7 +120,6 @@ final class HostStatus extends Equatable {
     ratePerMinute,
     minRatePerMinute,
     maxRatePerMinute,
-    freeCallOptIn,
     todayEarnedBeans,
     todayCalls,
     kycRejectionReason,

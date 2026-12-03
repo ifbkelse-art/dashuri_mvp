@@ -23,15 +23,13 @@ type Config struct {
 	SupabaseDevJWTSecret string
 	ShutdownTimeout      time.Duration
 	PayoutsEnabled       bool // PAYOUTS_ENABLED: host withdrawals (needs RazorpayX activation; see docs/payments/RAZORPAY.md)
-	FreeCallEnabled      bool // Android-only feature (S4)
 	SupportEmail         string
 
 	// Google Play Billing (Diamond purchases; one of two providers).
 	PlayPackageName string
 	// GoogleCredentialsFile is a service-account JSON file with the Android
 	// Publisher scope (mounted from Secret Manager). Empty disables Play
-	// verification and alternative-billing reporting. Also used by Play
-	// Integrity and FCM.
+	// verification and alternative-billing reporting. Also used by FCM.
 	GoogleCredentialsFile string
 	// PlayRTDNAudience is the OIDC audience configured on the Pub/Sub push subscription.
 	PlayRTDNAudience string
@@ -201,7 +199,6 @@ func Load() (Config, error) {
 		SupabaseDevJWTSecret:   os.Getenv("SUPABASE_DEV_JWT_SECRET"),
 		ShutdownTimeout:        20 * time.Second,
 		PayoutsEnabled:         getBool("PAYOUTS_ENABLED", false),
-		FreeCallEnabled:        getBool("FREE_CALL_ENABLED", true),
 		SupportEmail:           get("SUPPORT_EMAIL", "support@dashuri.app"),
 		PlayPackageName:        os.Getenv("PLAY_PACKAGE_NAME"),
 		GoogleCredentialsFile:  os.Getenv("GOOGLE_APPLICATION_CREDENTIALS"),

@@ -5,7 +5,6 @@ import 'package:dashuri_supabase/dashuri_supabase.dart';
 import 'package:feature_auth/feature_auth.dart';
 import 'package:feature_chat/feature_chat.dart';
 import 'package:feature_discovery/feature_discovery.dart';
-import 'package:feature_free_call/feature_free_call.dart';
 import 'package:feature_host/feature_host.dart';
 import 'package:feature_location/feature_location.dart';
 import 'package:feature_notifications/feature_notifications.dart';
@@ -114,7 +113,6 @@ Future<void> configureDependencies(AppConfig config, AppLogger logger) async {
     );
   registerProfileFeature(sl);
   registerDiscoveryFeature(sl);
-  registerFreeCallFeature(sl);
   registerVideoCallFeature(sl);
   registerChatFeature(sl);
   registerWalletFeature(sl);

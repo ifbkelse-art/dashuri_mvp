@@ -160,8 +160,7 @@ class _SummaryHeader extends StatelessWidget {
               const SizedBox(height: DashuriTokens.space1),
               Text(
                 'Calls ${DashuriFormat.count(summary.fromCalls)} · '
-                'Gifts ${DashuriFormat.count(summary.fromGifts)} · '
-                'Free calls ${DashuriFormat.count(summary.fromFreeCalls)}',
+                'Gifts ${DashuriFormat.count(summary.fromGifts)}',
                 style: theme.textTheme.bodySmall,
               ),
               if (summary.paidOut > 0 || summary.reversed > 0) ...[
@@ -317,7 +316,6 @@ class _Line extends StatelessWidget {
     final colors = DashuriColors.of(context);
     final (icon, tone) = switch (item.type) {
       BeanLineType.call => (Icons.videocam_rounded, colors.success),
-      BeanLineType.freeCall => (Icons.card_giftcard_rounded, colors.success),
       BeanLineType.gift => (Icons.redeem_rounded, colors.success),
       BeanLineType.release => (Icons.lock_open_rounded, colors.info),
       BeanLineType.withdrawal => (Icons.north_east_rounded, colors.warning),

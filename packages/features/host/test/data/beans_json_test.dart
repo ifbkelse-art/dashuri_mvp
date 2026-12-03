@@ -88,9 +88,8 @@ void main() {
       'beans_available': 159,
       'beans_pending_payout': 40,
       'lifetime_earned': 6497,
-      'from_calls': 599,
+      'from_calls': 2599,
       'from_gifts': 3898,
-      'from_free_calls': 2000,
       'reversed': 100,
       'paid_out': 400,
       'earned_today': 4217,
@@ -99,7 +98,7 @@ void main() {
     });
     expect(s.balance, 5957);
     expect(s.onHold + s.available, s.balance);
-    expect(s.fromCalls + s.fromGifts + s.fromFreeCalls, s.lifetimeEarned);
+    expect(s.fromCalls + s.fromGifts, s.lifetimeEarned);
     expect(s.pendingPayout, 40);
     expect(s.paidOut, 400);
     expect(beanSummaryFromJson({}).balance, 0);

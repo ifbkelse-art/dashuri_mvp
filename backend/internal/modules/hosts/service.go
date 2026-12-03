@@ -97,7 +97,7 @@ func (s *Service) status(ctx context.Context, userID string) (HostStatus, error)
 		return out, nil
 	}
 	verified := h.VerificationStatus == VerificationVerified
-	out.State, out.KycState, out.IsAvailable, out.FreeCallOptIn = h.State, h.KycState, h.IsAvailable, h.FreeCallOptIn
+	out.State, out.KycState, out.IsAvailable = h.State, h.KycState, h.IsAvailable
 	out.KycRejectionReason = h.KycRejectionReason
 	if h.OnlineSessionID != nil && h.OnlineSince != nil && h.IsAvailable {
 		out.OnlineSession = &OnlineSessionView{Id: *h.OnlineSessionID, StartedAt: *h.OnlineSince}
@@ -242,17 +242,6 @@ func rateError(err error) error {
 	default:
 		return apperr.BusinessRule("rate_outside_level_limits", "rate is outside your level's limits")
 	}
-}
-
-// SetFreeCallOptIn: PUT /v1/host/free-call-opt-in.
-func (s *Service) SetFreeCallOptIn(ctx context.Context, p auth.Principal, in SetFreeCallOptInRequest) (HostStatus, error) {
-	if err := s.approvedHost(ctx, p); err != nil {
-		return HostStatus{}, err
-	}
-	if err := s.deps.Repo.SetFreeCallOptIn(ctx, p.UserID, in.OptIn); err != nil {
-		return HostStatus{}, mapErr(err)
-	}
-	return s.status(ctx, p.UserID)
 }
 
 // GetEarnings: GET /v1/host/earnings — Beans on hold, available and pending payout, plus today.

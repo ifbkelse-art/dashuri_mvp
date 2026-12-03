@@ -47,10 +47,7 @@ class NotificationSettingsPage extends StatelessWidget {
                   children: [
                     SwitchListTile(
                       title: const Text('Offers and reminders'),
-                      subtitle: const Text(
-                        'Occasional offers and reminders, such as an unused '
-                        'Free Call Card.',
-                      ),
+                      subtitle: const Text('Occasional offers and reminders.'),
                       value: data.marketing,
                       onChanged: state.saving ? null : cubit.setMarketing,
                     ),

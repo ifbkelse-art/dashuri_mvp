@@ -14,6 +14,7 @@ import (
 	"dashuri/backend/internal/modules/ledger"
 	"dashuri/backend/internal/platform/clock"
 	"dashuri/backend/internal/platform/db"
+	"dashuri/backend/internal/testsupport/identitytest"
 	"dashuri/backend/internal/testsupport/pgtest"
 	"dashuri/backend/internal/wiring"
 )
@@ -63,15 +64,9 @@ func TestReleaseBeanHoldsSendsWalletHints(t *testing.T) {
 	due := pgtest.NewUser(t, admin, true, "customer", "host")
 	notYet := pgtest.NewUser(t, admin, true, "customer", "host")
 	old := time.Now().Add(-env.Rules.BeanHoldPeriod - time.Hour)
-	for _, e := range []ledger.Entry{
-		ledger.FreeCallCompensation(pgtest.UUID(), due, 2000, "2026-11-17-founder", old),
-		ledger.FreeCallCompensation(pgtest.UUID(), due, 1000, "2026-11-17-founder", old),
-		ledger.FreeCallCompensation(pgtest.UUID(), notYet, 2000, "2026-11-17-founder", time.Now()),
-	} {
-		if _, _, err := store.Post(ctx, e); err != nil {
-			t.Fatal(err)
-		}
-	}
+	identitytest.HeldBeans(t, admin, due, 2000, old)
+	identitytest.HeldBeans(t, admin, due, 1000, old)
+	identitytest.HeldBeans(t, admin, notYet, 2000, time.Now())
 
 	if err := jobs.ReleaseBeanHolds(ctx, env); err != nil {
 		t.Fatal(err)

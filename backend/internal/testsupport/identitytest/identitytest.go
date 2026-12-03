@@ -90,14 +90,38 @@ func Call(t *testing.T, admin *pgxpool.Pool, caller, receiver, phase string, bil
 	return id
 }
 
-// Beans credits held Beans through a real, balanced ledger entry (a free
-// call compensation), so the ledger stays reconcilable for other tests.
+// Beans credits held Beans through real, balanced ledger entries (a paid
+// call, see HeldBeans), so the ledger stays reconcilable for other tests.
 func Beans(t *testing.T, admin *pgxpool.Pool, userID string, amount int64) {
 	t.Helper()
-	e := ledger.FreeCallCompensation(newID(), userID, amount, economy.Founder().Version, time.Now())
-	if _, _, err := (postgres.LedgerStore{Pool: admin}).Post(context.Background(), e); err != nil {
+	HeldBeans(t, admin, userID, amount, time.Now())
+}
+
+// HeldBeans gives hostID `beans` held Beans the way a paid call does: a fixture
+// customer buys Diamonds, then a call settlement moves them to consumption and
+// credits the host's hold. Returns the settlement entry id (the Bean source).
+func HeldBeans(t *testing.T, admin *pgxpool.Pool, hostID string, beans int64, at time.Time) string {
+	t.Helper()
+	ctx := context.Background()
+	store := postgres.LedgerStore{Pool: admin}
+	rules := economy.Founder().Version
+	customer := pgtest.NewUser(t, admin, true)
+	callID := newID()
+	if _, _, err := store.Post(ctx, ledger.PurchaseCredit(customer, newID(), "fixture:"+callID, beans, rules, at)); err != nil {
+		t.Fatalf("fixture diamonds: %v", err)
+	}
+	e, err := ledger.CallSettlement(ledger.CallCharge{
+		CallID: callID, CustomerID: customer, HostID: hostID,
+		FromPurchased: beans, HostBeans: beans, RuleSetVersion: rules, At: at,
+	})
+	if err != nil {
+		t.Fatalf("fixture settlement: %v", err)
+	}
+	id, _, err := store.Post(ctx, e)
+	if err != nil {
 		t.Fatalf("fixture beans: %v", err)
 	}
+	return id
 }
 
 func newID() string { return pgtest.UUID() }

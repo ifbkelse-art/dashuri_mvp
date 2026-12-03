@@ -10,10 +10,10 @@ import (
 	"dashuri/backend/internal/adapters/postgres"
 	"dashuri/backend/internal/modules/economy"
 	"dashuri/backend/internal/modules/hosts"
-	"dashuri/backend/internal/modules/ledger"
 	"dashuri/backend/internal/platform/auth"
 	"dashuri/backend/internal/platform/db"
 	"dashuri/backend/internal/testsupport/callstest"
+	"dashuri/backend/internal/testsupport/identitytest"
 	"dashuri/backend/internal/testsupport/pgtest"
 )
 
@@ -90,9 +90,6 @@ func TestHostLifecycleKycAndEarnings(t *testing.T) {
 	if st, err := svc.SetRate(ctx, p, hosts.SetRateRequest{RatePerMinute: 3000}); err != nil || st.RatePerMinute != 3000 || st.Level != 3 {
 		t.Fatalf("%+v %v", st, err)
 	}
-	if st, err := svc.SetFreeCallOptIn(ctx, p, hosts.SetFreeCallOptInRequest{OptIn: true}); err != nil || !st.FreeCallOptIn {
-		t.Fatalf("%+v %v", st, err)
-	}
 
 	// Mark offline after 90 s without heartbeat.
 	if _, err := admin.Exec(ctx, `update hosting.hosts set last_heartbeat_at = now() - interval '5 minutes' where user_id = $1`, u); err != nil {
@@ -106,13 +103,8 @@ func TestHostLifecycleKycAndEarnings(t *testing.T) {
 	}
 
 	// Beans held 8 days ago are released once; today's earnings count.
-	store := postgres.LedgerStore{Pool: api}
-	if _, _, err := store.Post(ctx, ledger.FreeCallCompensation(pgtest.UUID(), u, 2000, "2026-11-17-founder", time.Now().Add(-8*24*time.Hour))); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := store.Post(ctx, ledger.FreeCallCompensation(pgtest.UUID(), u, 2000, "2026-11-17-founder", time.Now())); err != nil {
-		t.Fatal(err)
-	}
+	identitytest.HeldBeans(t, admin, u, 2000, time.Now().Add(-8*24*time.Hour))
+	identitytest.HeldBeans(t, admin, u, 2000, time.Now())
 	cutoff := time.Now().Add(-7 * 24 * time.Hour)
 	if n, err := repo.ReleaseDueBeanHolds(ctx, cutoff, time.Now(), 500); err != nil || n < 1 {
 		t.Fatalf("released %d %v", n, err)

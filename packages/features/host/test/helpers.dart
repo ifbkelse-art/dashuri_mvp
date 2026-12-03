@@ -20,8 +20,6 @@ class MockStartKyc extends Mock implements StartKyc {}
 
 class MockSetAvailability extends Mock implements SetAvailability {}
 
-class MockSetFreeCallOptIn extends Mock implements SetFreeCallOptIn {}
-
 class MockSendHeartbeat extends Mock implements SendHeartbeat {}
 
 class MockSetRate extends Mock implements SetRate {}
@@ -72,7 +70,6 @@ const approvedOffline = HostStatus(
   ratePerMinute: 2400,
   minRatePerMinute: 500,
   maxRatePerMinute: 4000,
-  freeCallOptIn: true,
   todayEarnedBeans: 69106,
   todayCalls: 6,
 );
@@ -86,7 +83,6 @@ const appliedHost = HostStatus(
   ratePerMinute: 500,
   minRatePerMinute: 500,
   maxRatePerMinute: 2000,
-  freeCallOptIn: false,
 );
 
 const kycPendingHost = HostStatus(
@@ -96,7 +92,6 @@ const kycPendingHost = HostStatus(
   ratePerMinute: 500,
   minRatePerMinute: 500,
   maxRatePerMinute: 2000,
-  freeCallOptIn: false,
 );
 
 const kycRejectedHost = HostStatus(
@@ -106,7 +101,6 @@ const kycRejectedHost = HostStatus(
   ratePerMinute: 500,
   minRatePerMinute: 500,
   maxRatePerMinute: 2000,
-  freeCallOptIn: false,
   kycRejectionReason: 'The selfie did not match the ID photo.',
 );
 
@@ -148,7 +142,6 @@ final sampleWithdrawal = Withdrawal(
 HostCall sampleCall({
   String id = 'c1',
   String phase = 'ended',
-  bool free = false,
   int seconds = 760,
   int? beans = 18236,
   DateTime? at,
@@ -160,7 +153,6 @@ HostCall sampleCall({
   peerPhotoUrl: null,
   phase: phase,
   billedSeconds: seconds,
-  isFreeCall: free,
   startedAt: at ?? DateTime(2026, 11, 21, 20, 58),
   beansEarned: beans,
   endReason: null,

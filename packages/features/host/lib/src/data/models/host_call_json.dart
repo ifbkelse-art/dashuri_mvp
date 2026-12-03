@@ -17,7 +17,6 @@ HostCall hostCallFromJson(JsonMap json) {
     peerPhotoUrl: peer?['photo_url'] as String?,
     phase: json['phase']! as String,
     billedSeconds: json['billed_seconds']! as int,
-    isFreeCall: json['is_free_call']! as bool,
     startedAt: started == null ? null : DateTime.parse(started),
     beansEarned: json['beans_earned'] as int?,
     endReason: json['end_reason'] as String?,

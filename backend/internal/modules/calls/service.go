@@ -156,20 +156,6 @@ func (s *Service) RequestCall(ctx context.Context, p auth.Principal, in CallRequ
 	return s.session(ctx, call, p.UserID)
 }
 
-// LaunchCreatedCall creates the provider call for a call row inserted by
-// another module (Free Call Card) and rings the host. On provider failure the
-// call is failed and its card or reservation released.
-func (s *Service) LaunchCreatedCall(ctx context.Context, callID string) error {
-	if err := s.ready(); err != nil {
-		return err
-	}
-	c, err := s.deps.Repo.GetCall(ctx, callID)
-	if err != nil {
-		return mapErr(err)
-	}
-	return s.launch(ctx, c)
-}
-
 func (s *Service) launch(ctx context.Context, c Call) error {
 	if _, err := s.deps.Video.CreateCall(ctx, c.ID, c.CallerID, c.ReceiverID); err != nil {
 		if _, _, terr := s.terminate(ctx, c.ID, Failed, "provider_error", false); terr != nil {
@@ -372,7 +358,7 @@ func (s *Service) GetCallCredentials(ctx context.Context, p auth.Principal, call
 //  1. Verify the provider signature over the raw body; dedupe by event id.
 //  2. Append to calls.media_events; recompute the phase and push call.updated.
 //  3. Extend the reservation while the balance allows; warn 30 s before
-//     exhaustion; end the call at zero (and free calls at 60 s).
+//     exhaustion; end the call at zero.
 func (s *Service) VideoProviderWebhook(ctx context.Context, provider string, raw []byte, headers map[string]string) error {
 	if provider != s.deps.ProviderName {
 		return apperr.Validation(map[string]string{"provider": "unknown_provider"})
@@ -511,7 +497,7 @@ func toSession(c Call, viewer string, peers map[string]Peer) CallSession {
 	peerID := peerOf(c, viewer)
 	out := CallSession{
 		CallId: c.ID, Role: role, PeerUserId: peerID, Phase: string(c.Phase), RatePerMinute: c.RatePerMinute,
-		IsFreeCall: c.IsFreeCall, EndReason: c.EndReason, StartedAt: c.ConnectedAt,
+		EndReason: c.EndReason, StartedAt: c.ConnectedAt,
 		ModerationWindowEndsAt: c.ModerationWindowEndsAt, CreatedAt: c.CreatedAt, EndedAt: c.EndedAt,
 	}
 	if c.BilledSeconds != nil {

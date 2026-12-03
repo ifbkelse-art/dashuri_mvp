@@ -91,7 +91,7 @@ class CallSummaryCubit extends Cubit<CallSummaryState> {
       switch (result) {
         case Success(:final value) when value.phase.isTerminal:
           int? balance;
-          if (value.role == CallRole.caller && !value.isFreeCall) {
+          if (value.role == CallRole.caller) {
             final b = await _getBalance(const NoInput());
             if (b case Success(:final value)) balance = value;
           }

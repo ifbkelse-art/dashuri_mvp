@@ -36,7 +36,7 @@ Only claim what the live app does. Two examples:
 - Messaging privacy defaults to "everyone", so the site says users *can* limit who messages them.
 - Payouts are off, so the hosts page says withdrawals open after launch.
 
-Do not mention unreleased features, such as Verified Host, Reels, the Free Call Card or specific prices, until they are live.
+Do not mention unreleased features, such as Verified Host, Reels or specific prices, until they are live.
 
 ## Deploying to Netlify (needs the founder's go-ahead)
 

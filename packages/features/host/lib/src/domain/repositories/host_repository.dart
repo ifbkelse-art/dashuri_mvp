@@ -25,8 +25,6 @@ abstract interface class HostRepository {
 
   Future<Result<HostStatus>> setRate({required int ratePerMinute});
 
-  Future<Result<HostStatus>> setFreeCallOptIn({required bool optIn});
-
   Future<Result<HostEarnings>> getEarnings();
 
   Future<Result<Withdrawal>> requestWithdrawal({

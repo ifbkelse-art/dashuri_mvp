@@ -33,7 +33,6 @@ BeanSummary beanSummaryFromJson(JsonMap j) => BeanSummary(
   lifetimeEarned: _n(j['lifetime_earned']),
   fromCalls: _n(j['from_calls']),
   fromGifts: _n(j['from_gifts']),
-  fromFreeCalls: _n(j['from_free_calls']),
   reversed: _n(j['reversed']),
   paidOut: _n(j['paid_out']),
   earnedToday: _n(j['earned_today']),

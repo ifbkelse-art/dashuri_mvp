@@ -14,7 +14,6 @@ void main() {
     'rate_per_minute': 2400,
     'billed_seconds': 65,
     'diamonds_charged': 2600,
-    'is_free_call': false,
   };
 
   test('parses the base CallSession', () {

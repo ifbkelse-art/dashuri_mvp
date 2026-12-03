@@ -32,7 +32,6 @@ CallSession callSessionFromJson(JsonMap json) => CallSession(
   ratePerMinute: (json['rate_per_minute']! as num).toInt(),
   billedSeconds: (json['billed_seconds']! as num).toInt(),
   diamondsCharged: (json['diamonds_charged']! as num).toInt(),
-  isFreeCall: json['is_free_call']! as bool,
   endReason: json['end_reason'] as String?,
   peer: _peer(json['peer']),
   startedAt: _date(json['started_at']),

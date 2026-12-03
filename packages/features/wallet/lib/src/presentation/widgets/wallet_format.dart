@@ -52,7 +52,6 @@ abstract final class WalletFormat {
     'purchase_credit' => 'Diamonds purchased',
     'promo_grant' => 'Promotional Diamonds',
     'call_settlement' => isBeans(e) ? 'Call earnings' : 'Video call',
-    'free_call_compensation' => 'Free call earnings',
     'bean_release' => 'Beans released from hold',
     'withdrawal_requested' => 'Withdrawal requested',
     'payout_paid' => 'Payout paid',
@@ -68,7 +67,7 @@ abstract final class WalletFormat {
   static IconData icon(WalletEntry e) => switch (e.kind) {
     'purchase_credit' => Icons.download_rounded,
     'promo_grant' => Icons.card_giftcard_rounded,
-    'call_settlement' || 'free_call_compensation' => Icons.videocam_outlined,
+    'call_settlement' => Icons.videocam_outlined,
     'purchase_reversal' || 'payout_failed' => Icons.replay_rounded,
     'withdrawal_requested' || 'payout_paid' => Icons.account_balance_outlined,
     'promo_expiry' => Icons.hourglass_bottom_rounded,

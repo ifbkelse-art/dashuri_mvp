@@ -29,8 +29,6 @@ dependencies:
     path: ../../packages/features/chat
   feature_discovery:
     path: ../../packages/features/discovery
-  feature_free_call:
-    path: ../../packages/features/free_call
   feature_host:
     path: ../../packages/features/host
   feature_location:

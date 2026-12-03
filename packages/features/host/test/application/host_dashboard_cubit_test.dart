@@ -9,7 +9,6 @@ import '../helpers.dart';
 void main() {
   late MockGetHostStatus useCase;
   late MockSetAvailability setAvailability;
-  late MockSetFreeCallOptIn setOptIn;
   late MockGetMyHostProfile getProfile;
   late MockSendHeartbeat heartbeat;
   late FakeTimers timers;
@@ -18,7 +17,6 @@ void main() {
   HostDashboardCubit build() => HostDashboardCubit(
     useCase,
     setAvailability: setAvailability,
-    setFreeCallOptIn: setOptIn,
     getMyProfile: getProfile,
     presence: presence,
   );
@@ -27,7 +25,6 @@ void main() {
   setUp(() {
     useCase = MockGetHostStatus();
     setAvailability = MockSetAvailability();
-    setOptIn = MockSetFreeCallOptIn();
     getProfile = MockGetMyHostProfile();
     heartbeat = MockSendHeartbeat();
     timers = FakeTimers();
@@ -132,33 +129,6 @@ void main() {
       ),
     ],
     verify: (_) => expect(presence.isBeating, isFalse),
-  );
-
-  blocTest<HostDashboardCubit, HostDashboardState>(
-    'free-call opt-in success and failure',
-    setUp: () {
-      when(() => setOptIn(false)).thenAnswer(
-        (_) async => Success(approvedOffline.copyWith(freeCallOptIn: false)),
-      );
-      when(
-        () => setOptIn(true),
-      ).thenAnswer((_) async => const Err(NetworkFailure()));
-    },
-    build: build,
-    seed: () => const HostDashboardStateLoaded(approvedOffline),
-    act: (cubit) async {
-      await cubit.setFreeCallOptIn(optIn: false);
-      await cubit.setFreeCallOptIn(optIn: true);
-    },
-    expect: () {
-      final off = approvedOffline.copyWith(freeCallOptIn: false);
-      return [
-        const HostDashboardStateLoaded(approvedOffline, updating: true),
-        HostDashboardStateLoaded(off),
-        HostDashboardStateLoaded(off, updating: true),
-        HostDashboardStateLoaded(off, actionFailure: const NetworkFailure()),
-      ];
-    },
   );
 
   blocTest<HostDashboardCubit, HostDashboardState>(

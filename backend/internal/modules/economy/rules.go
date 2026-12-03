@@ -46,11 +46,6 @@ type Rules struct {
 	MinStartBalanceSeconds int64
 	LowBalanceWarnSeconds  int64
 
-	// Free Call Card (S4).
-	FreeCallSeconds          int64
-	FreeCallHostCompPaise    int64
-	FreeCallMaxPerHostPerDay int
-
 	// Call metering (S6). Interruptions at least this long are not billed.
 	// TECHNICAL ASSUMPTION, not a founder decision; tune with real data.
 	InterruptionThreshold time.Duration
@@ -62,28 +57,25 @@ type Rules struct {
 // UNRESOLVED are proposals and must be confirmed before launch.
 func Founder() Rules {
 	return Rules{
-		Version:                  "2026-11-23-verified-pricing",
-		BeansNumerator:           10000,
-		DiamondsDenominator:      16670,
-		PaisePerBeanNumerator:    1,
-		PaisePerBeanDenominator:  2,
-		MinRatePerMinute:         500,
-		MaxRatePerMinute:         10000,
-		LevelRateStep:            1000,
-		VerifiedRateThreshold:    3000,
-		XPDiamondWeight:          8,
-		XPBeanWeight:             1,
-		XPThresholds:             []int64{0, 32000, 100000, 250000, 600000, 1500000, 3500000, 8000000, 18000000, 40000000}, // UNRESOLVED (P12)
-		BeanHoldPeriod:           7 * 24 * time.Hour,
-		MinWithdrawalPaise:       50000, // ₹500
-		PromoDiamondTTL:          30 * 24 * time.Hour,
-		MinStartBalanceSeconds:   60,
-		LowBalanceWarnSeconds:    30,
-		FreeCallSeconds:          60,
-		FreeCallHostCompPaise:    1000, // ₹10
-		FreeCallMaxPerHostPerDay: 20,
-		InterruptionThreshold:    10 * time.Second,
-		SpendOrder:               "promotional_first",
+		Version:                 "2026-11-23-verified-pricing",
+		BeansNumerator:          10000,
+		DiamondsDenominator:     16670,
+		PaisePerBeanNumerator:   1,
+		PaisePerBeanDenominator: 2,
+		MinRatePerMinute:        500,
+		MaxRatePerMinute:        10000,
+		LevelRateStep:           1000,
+		VerifiedRateThreshold:   3000,
+		XPDiamondWeight:         8,
+		XPBeanWeight:            1,
+		XPThresholds:            []int64{0, 32000, 100000, 250000, 600000, 1500000, 3500000, 8000000, 18000000, 40000000}, // UNRESOLVED (P12)
+		BeanHoldPeriod:          7 * 24 * time.Hour,
+		MinWithdrawalPaise:      50000, // ₹500
+		PromoDiamondTTL:         30 * 24 * time.Hour,
+		MinStartBalanceSeconds:  60,
+		LowBalanceWarnSeconds:   30,
+		InterruptionThreshold:   10 * time.Second,
+		SpendOrder:              "promotional_first",
 	}
 }
 
@@ -132,7 +124,7 @@ func (r Rules) PaiseForBeans(beans int64) int64 {
 	return beans * r.PaisePerBeanNumerator / r.PaisePerBeanDenominator
 }
 
-// BeansForPaise converts a paise amount (e.g. ₹10 free-call compensation) to Beans.
+// BeansForPaise converts a paise amount (e.g. the ₹500 minimum withdrawal) to Beans.
 func (r Rules) BeansForPaise(paise int64) int64 {
 	return paise * r.PaisePerBeanDenominator / r.PaisePerBeanNumerator
 }

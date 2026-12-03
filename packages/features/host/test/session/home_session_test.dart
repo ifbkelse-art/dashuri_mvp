@@ -19,8 +19,6 @@ class _Remove extends Mock implements RemoveArrivalPhoto {}
 
 class _Profile extends Mock implements GetMyHostProfile {}
 
-class _FreeCall extends Mock implements SetFreeCallOptIn {}
-
 class _Gifts extends Mock implements GetReceivedGifts {}
 
 class _GiftSummary extends Mock implements GetReceivedGiftSummary {}
@@ -198,7 +196,6 @@ HostStatus _online() => HostStatus(
   ratePerMinute: 1500,
   minRatePerMinute: 500,
   maxRatePerMinute: 2000,
-  freeCallOptIn: false,
   level: 2,
   nextLevelMaxRatePerMinute: 3000,
   onlineSessionId: 's1',
@@ -221,7 +218,6 @@ void main() {
   late _Submit submit;
   late _Current current;
   late _Profile profile;
-  late _FreeCall freeCall;
 
   setUp(() {
     status = MockGetHostStatus();
@@ -236,7 +232,6 @@ void main() {
     submit = _Submit();
     current = _Current();
     profile = _Profile();
-    freeCall = _FreeCall();
     when(
       () => profile(any()),
     ).thenAnswer((_) async => const Success(sampleProfile));
@@ -273,7 +268,6 @@ void main() {
           create: (_) => HostDashboardCubit(
             status,
             setAvailability: setAvailability,
-            setFreeCallOptIn: freeCall,
             getMyProfile: profile,
             presence: presence,
           )..load(),

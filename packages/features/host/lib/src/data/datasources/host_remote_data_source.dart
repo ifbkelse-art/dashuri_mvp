@@ -53,13 +53,6 @@ final class HostRemoteDataSource {
     body: {'rate_per_minute': ratePerMinute},
   );
 
-  Future<Result<HostStatus>> setFreeCallOptIn({required bool optIn}) =>
-      _api.put(
-        '/v1/host/free-call-opt-in',
-        decode: objectDecoder(hostStatusFromJson),
-        body: {'opt_in': optIn},
-      );
-
   Future<Result<HostEarnings>> getEarnings() => _api.get(
     '/v1/host/earnings',
     decode: objectDecoder(hostEarningsFromJson),

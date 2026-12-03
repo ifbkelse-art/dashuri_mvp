@@ -267,23 +267,6 @@ void main() {
           expect(find.textContaining('Billing is paused'), findsOneWidget);
         });
 
-        testWidgets('V15 free minute', (t) async {
-          await pump(
-            t,
-            CallState(
-              status: CallUiStatus.active,
-              mediaJoined: true,
-              session: session(
-                free: true,
-                startedAt: DateTime.now().toUtc().subtract(
-                  const Duration(seconds: 18),
-                ),
-              ),
-            ),
-          );
-          expect(find.textContaining('FREE MINUTE'), findsOneWidget);
-        });
-
         testWidgets('V16 incoming: accept and decline', (t) async {
           final b = await pump(
             t,

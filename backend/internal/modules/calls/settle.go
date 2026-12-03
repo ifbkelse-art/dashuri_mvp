@@ -81,72 +81,50 @@ func (s *Service) settleTx(tx Tx, c Call, to Phase, reason string, now time.Time
 			return c, err
 		}
 		billable = BillableSeconds(Timeline(events, c.CallerID, c.ReceiverID), now, r.InterruptionThreshold)
-		if c.IsFreeCall {
-			billable = min(billable, r.FreeCallSeconds)
-		}
 	}
 	var charged, beans int64
 	var entryID *string
-	if !c.IsFreeCall {
-		res, found, err := tx.LockReservation(c.ID)
+	res, found, err := tx.LockReservation(c.ID)
+	if err != nil {
+		return c, err
+	}
+	if billable > 0 && found {
+		promo, purchased, err := tx.LockDiamonds(c.CallerID)
 		if err != nil {
 			return c, err
 		}
-		if billable > 0 && found {
-			promo, purchased, err := tx.LockDiamonds(c.CallerID)
+		ch, err := ComputeCharge(r, c.RatePerMinute, billable, res.Amount, promo, purchased)
+		if err != nil {
+			return c, err
+		}
+		if ch.Diamonds > 0 {
+			e, err := ledger.CallSettlement(ledger.CallCharge{
+				CallID: c.ID, CustomerID: c.CallerID, HostID: c.ReceiverID,
+				FromPromotional: ch.FromPromotional, FromPurchased: ch.FromPurchased, HostBeans: ch.HostBeans,
+				RuleSetVersion: c.RuleSetVersion, At: now,
+			})
 			if err != nil {
 				return c, err
 			}
-			ch, err := ComputeCharge(r, c.RatePerMinute, billable, res.Amount, promo, purchased)
+			id, _, err := tx.PostEntry(e)
 			if err != nil {
 				return c, err
 			}
-			if ch.Diamonds > 0 {
-				e, err := ledger.CallSettlement(ledger.CallCharge{
-					CallID: c.ID, CustomerID: c.CallerID, HostID: c.ReceiverID,
-					FromPromotional: ch.FromPromotional, FromPurchased: ch.FromPurchased, HostBeans: ch.HostBeans,
-					RuleSetVersion: c.RuleSetVersion, At: now,
-				})
-				if err != nil {
+			entryID, charged, beans = &id, ch.Diamonds, ch.HostBeans
+			if beans > 0 {
+				if err := tx.GrantXP(c.ReceiverID, "bean_earning", "call:"+c.ID, beans*r.XPBeanWeight); err != nil {
 					return c, err
 				}
-				id, _, err := tx.PostEntry(e)
-				if err != nil {
-					return c, err
-				}
-				entryID, charged, beans = &id, ch.Diamonds, ch.HostBeans
-				if beans > 0 {
-					if err := tx.GrantXP(c.ReceiverID, "bean_earning", "call:"+c.ID, beans*r.XPBeanWeight); err != nil {
-						return c, err
-					}
-				}
 			}
 		}
-		if found && res.Status == "active" {
-			status := "released"
-			if charged > 0 {
-				status = "settled"
-			}
-			if err := tx.CloseReservation(c.ID, status); err != nil {
-				return c, err
-			}
+	}
+	if found && res.Status == "active" {
+		status := "released"
+		if charged > 0 {
+			status = "settled"
 		}
-	} else {
-		wasActive := c.ConnectedAt != nil || billable > 0
-		// Host compensation (S4) is for an eligible free-call minute only:
-		// the server-observed connected time must reach the free-call cap.
-		eligible := billable >= s.deps.Rules.FreeCallSeconds
-		if to == Ended && eligible && !c.FreeCallCompensated {
-			b, err := s.compensate(tx, c, now)
-			if err != nil {
-				return c, err
-			}
-			beans = b
-		}
-		if !wasActive {
-			if err := tx.ReleaseFreeCard(c.ID); err != nil {
-				return c, err
-			}
+		if err := tx.CloseReservation(c.ID, status); err != nil {
+			return c, err
 		}
 	}
 	if err := tx.InsertSettlement(Settlement{CallID: c.ID, EntryID: entryID, BilledSeconds: billable, DiamondsCharged: charged, BeansEarned: beans}); err != nil {
@@ -165,25 +143,6 @@ func (s *Service) settleTx(tx Tx, c Call, to Phase, reason string, now time.Time
 	return c, nil
 }
 
-// compensate posts FreeCallCompensation (₹10 = 2,000 Beans) once per free call.
-func (s *Service) compensate(tx Tx, c Call, now time.Time) (int64, error) {
-	r := s.deps.Rules
-	beans := r.BeansForPaise(r.FreeCallHostCompPaise)
-	if beans <= 0 {
-		return 0, nil
-	}
-	if _, _, err := tx.PostEntry(ledger.FreeCallCompensation(c.ID, c.ReceiverID, beans, c.RuleSetVersion, now)); err != nil {
-		return 0, err
-	}
-	if err := tx.MarkFreeCallCompensated(c.ID); err != nil {
-		return 0, err
-	}
-	if err := tx.GrantXP(c.ReceiverID, "bean_earning", "free_call:"+c.ID, beans*r.XPBeanWeight); err != nil {
-		return 0, err
-	}
-	return beans, nil
-}
-
 // timelineEvents is the call's stored media events plus a presence-lost
 // event for each participant whose app has stopped checking in.
 func timelineEvents(tx Tx, callID string, now time.Time) ([]MediaEvent, error) {
@@ -200,7 +159,7 @@ func timelineEvents(tx Tx, callID string, now time.Time) ([]MediaEvent, error) {
 
 // evaluate recomputes a live call from its provider timeline: connecting →
 // active (billing starts; moderation window opens), active ↔ paused,
-// reservation extension, the low-balance warning, the free-call cap and the
+// reservation extension, the low-balance warning, the and the
 // stale timeout. Ending the call happens after the transaction commits.
 func (s *Service) evaluate(ctx context.Context, id string, now time.Time) error {
 	r := s.deps.Rules
@@ -271,17 +230,6 @@ func (s *Service) evaluate(ctx context.Context, id string, now time.Time) error 
 				return nil
 			}
 		}
-		if c.IsFreeCall {
-			if billable >= r.FreeCallSeconds {
-				if !c.FreeCallCompensated {
-					if _, err := s.compensate(tx, c, now); err != nil {
-						return err
-					}
-				}
-				endReason = "free_call_limit"
-			}
-			return nil
-		}
 		if c.Phase != Active {
 			return nil
 		}
@@ -342,7 +290,7 @@ type SweepResult struct {
 
 // Sweep is one pass of the settle-stale-calls job: ringing > 30 s → missed;
 // accepted but not active within 45 s → failed (no charge); active/paused
-// calls are re-evaluated (pause, reservation, low balance, free-call cap) and
+// calls are re-evaluated (pause, reservation, low balance) and
 // ended when nobody has been live for 90 s.
 func (s *Service) Sweep(ctx context.Context, now time.Time) (SweepResult, error) {
 	var res SweepResult

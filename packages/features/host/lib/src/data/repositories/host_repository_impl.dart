@@ -54,10 +54,6 @@ final class HostRepositoryImpl implements HostRepository {
       _remote.setRate(ratePerMinute: ratePerMinute);
 
   @override
-  Future<Result<HostStatus>> setFreeCallOptIn({required bool optIn}) =>
-      _remote.setFreeCallOptIn(optIn: optIn);
-
-  @override
   Future<Result<HostEarnings>> getEarnings() => _remote.getEarnings();
 
   @override
