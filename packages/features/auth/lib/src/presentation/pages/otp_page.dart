@@ -12,7 +12,9 @@ import '../widgets/auth_copy.dart';
 import '../widgets/auth_scaffold.dart';
 
 /// A05 code entry and A06 error state. Auto-submits on the 6th digit;
-/// resend is available after a countdown.
+/// resend is available after a countdown. Opens before the first code is
+/// sent ("Sending a code…") so the several seconds Firebase takes are
+/// spent on this page, and says "Signing you in…" while verifying.
 class OtpPage extends StatefulWidget {
   const OtpPage({super.key, this.resendAfter = const Duration(seconds: 30)});
 
@@ -31,7 +33,8 @@ class _OtpPageState extends State<OtpPage> {
   @override
   void initState() {
     super.initState();
-    _startCountdown();
+    // Before the first code is out the countdown waits for it.
+    if (context.read<SignInCubit>().state.codesSent > 0) _startCountdown();
   }
 
   @override
@@ -54,7 +57,12 @@ class _OtpPageState extends State<OtpPage> {
 
   void _onChanged(String value) {
     setState(() {});
-    if (value.length == 6) context.read<SignInCubit>().verifyCode(value);
+    final cubit = context.read<SignInCubit>();
+    // While the code is still being sent there is nothing to check yet;
+    // the listener submits it once the send finishes.
+    if (value.length == 6 && cubit.state.step != SignInStep.sendingCode) {
+      cubit.verifyCode(value);
+    }
   }
 
   @override
@@ -65,9 +73,12 @@ class _OtpPageState extends State<OtpPage> {
           a.codesSent != b.codesSent ||
           (a.failure != b.failure && b.failure != null),
       listener: (context, state) {
-        if (state.failure == null) {
+        if (state.failure != null) return;
+        _startCountdown();
+        if (state.codesSent > 1) {
           _controller.clear();
-          _startCountdown();
+        } else if (_controller.text.length == 6) {
+          context.read<SignInCubit>().verifyCode(_controller.text);
         }
       },
       builder: (context, state) {
@@ -76,9 +87,11 @@ class _OtpPageState extends State<OtpPage> {
             state.step == SignInStep.verifying ||
             state.step == SignInStep.signedIn;
         final sending = state.step == SignInStep.sendingCode;
+        // No code has gone out yet: the first send is running or failed.
+        final noCodeYet = state.codesSent == 0;
         final error = failure == null
             ? null
-            : signInFailureMessage(failure, otpStep: true);
+            : signInFailureMessage(failure, otpStep: !noCodeYet);
         return AuthScaffold(
           step: 2,
           title: 'Enter the code',
@@ -87,7 +100,7 @@ class _OtpPageState extends State<OtpPage> {
           bottom: PrimaryButton(
             label: failure == null ? 'Verify' : 'Try again',
             busy: verifying,
-            onPressed: _controller.text.length == 6
+            onPressed: _controller.text.length == 6 && !sending
                 ? () => context.read<SignInCubit>().verifyCode(_controller.text)
                 : null,
           ),
@@ -95,8 +108,18 @@ class _OtpPageState extends State<OtpPage> {
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                if (sending && noCodeYet) ...[
+                  const _Spinner(),
+                  const SizedBox(width: DashuriTokens.space2),
+                ],
                 Text(
-                  'Sent to ${IndianPhoneNumber.format(state.phone)}. ',
+                  sending && noCodeYet
+                      ? 'Sending a code to '
+                            '${IndianPhoneNumber.format(state.phone)}… '
+                      : noCodeYet
+                      ? 'Code not sent to '
+                            '${IndianPhoneNumber.format(state.phone)}. '
+                      : 'Sent to ${IndianPhoneNumber.format(state.phone)}. ',
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -116,6 +139,23 @@ class _OtpPageState extends State<OtpPage> {
               hasError: error != null,
               onChanged: _onChanged,
             ),
+            if (verifying) ...[
+              const SizedBox(height: DashuriTokens.space3),
+              Row(
+                children: [
+                  const _Spinner(),
+                  const SizedBox(width: DashuriTokens.space2),
+                  Expanded(
+                    child: Text(
+                      'Signing you in…',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (error != null) ...[
               const SizedBox(height: DashuriTokens.space3),
               Row(
@@ -142,21 +182,30 @@ class _OtpPageState extends State<OtpPage> {
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text("Didn't get it? ", style: theme.textTheme.bodyMedium),
-                if (_secondsLeft > 0)
-                  Text(
-                    'Resend code in ${DashuriFormat.duration(_secondsLeft)}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                else
+                if (noCodeYet && !sending)
                   TextButton(
-                    onPressed: sending
-                        ? null
-                        : () => context.read<SignInCubit>().resendCode(),
-                    child: const Text('Resend code'),
-                  ),
+                    onPressed: () => context.read<SignInCubit>().resendCode(),
+                    child: const Text('Send code again'),
+                  )
+                else if (noCodeYet)
+                  const SizedBox.shrink()
+                else ...[
+                  Text("Didn't get it? ", style: theme.textTheme.bodyMedium),
+                  if (_secondsLeft > 0)
+                    Text(
+                      'Resend code in ${DashuriFormat.duration(_secondsLeft)}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    TextButton(
+                      onPressed: sending
+                          ? null
+                          : () => context.read<SignInCubit>().resendCode(),
+                      child: const Text('Resend code'),
+                    ),
+                ],
               ],
             ),
           ],
@@ -164,6 +213,16 @@ class _OtpPageState extends State<OtpPage> {
       },
     );
   }
+}
+
+class _Spinner extends StatelessWidget {
+  const _Spinner();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(
+    dimension: 16,
+    child: CircularProgressIndicator(strokeWidth: 2),
+  );
 }
 
 class _CodeBoxes extends StatelessWidget {

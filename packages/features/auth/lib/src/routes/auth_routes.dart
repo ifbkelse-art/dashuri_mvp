@@ -53,11 +53,24 @@ final class AuthRoutes implements FeatureRoutes {
       // (deep link, process restore) start again from phone entry.
       redirect: (context, state) =>
           state.extra is String ? null : RoutePaths.signIn,
-      builder: (context, state) => BlocProvider(
-        create: (_) =>
-            GetIt.instance<SignInCubit>()..resume(state.extra! as String),
-        child: const OtpPage(),
-      ),
+      // `?send=1`: the phone page opened this page straight away; the code
+      // is sent from here so the wait shows as "Sending a code…".
+      builder: (context, state) {
+        final phone = state.extra! as String;
+        final send = state.uri.queryParameters['send'] == '1';
+        return BlocProvider(
+          create: (_) {
+            final cubit = GetIt.instance<SignInCubit>();
+            if (send) {
+              cubit.sendCode(phone);
+            } else {
+              cubit.resume(phone);
+            }
+            return cubit;
+          },
+          child: const OtpPage(),
+        );
+      },
     ),
     GoRoute(
       path: RoutePaths.communityRules,

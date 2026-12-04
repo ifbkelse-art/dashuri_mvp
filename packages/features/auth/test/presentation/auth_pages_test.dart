@@ -113,7 +113,10 @@ void main() {
       await tester.pump();
       expect(button().onPressed, isNotNull);
       await tester.tap(find.byType(FilledButton));
-      verify(() => cubit.sendCode('98765 43210')).called(1);
+      await tester.pumpAndSettle();
+      // The code page opens at once and sends the code itself.
+      expect(find.text('Navigated to /sign-in/verify?send=1'), findsOneWidget);
+      verifyNever(() => cubit.sendCode(any()));
     });
 
     testResponsive('shows a server failure inline', (
@@ -167,6 +170,89 @@ void main() {
       expect(find.text('Resend code in 0:03'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       expect(find.text('Resend code'), findsOneWidget);
+    });
+
+    testResponsive('says it is sending before the first code is out', (
+      tester,
+      size,
+      scale,
+    ) async {
+      final cubit = MockSignInCubit();
+      whenListen(
+        cubit,
+        const Stream<SignInState>.empty(),
+        initialState: const SignInState(
+          step: SignInStep.sendingCode,
+          phone: '+919820417735',
+        ),
+      );
+      await pumpPage(
+        tester,
+        _with<SignInCubit>(cubit, const OtpPage()),
+        size: size,
+        textScale: scale,
+      );
+      expect(
+        find.textContaining('Sending a code to +91 98204 17735'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Resend code'), findsNothing);
+      FilledButton button() =>
+          tester.widget<FilledButton>(find.byType(FilledButton));
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.pump();
+      expect(button().onPressed, isNull);
+      verifyNever(() => cubit.verifyCode(any()));
+    });
+
+    testResponsive('a failed first send offers to send again', (
+      tester,
+      size,
+      scale,
+    ) async {
+      final cubit = MockSignInCubit();
+      when(cubit.resendCode).thenAnswer((_) async {});
+      whenListen(
+        cubit,
+        const Stream<SignInState>.empty(),
+        initialState: const SignInState(
+          phone: '+919820417735',
+          failure: RateLimitedFailure(code: 'otp_daily_limit'),
+        ),
+      );
+      await pumpPage(
+        tester,
+        _with<SignInCubit>(cubit, const OtpPage()),
+        size: size,
+        textScale: scale,
+      );
+      expect(find.textContaining("today's sign-in codes"), findsOneWidget);
+      await tapVisible(tester, find.text('Send code again'));
+      verify(cubit.resendCode).called(1);
+    });
+
+    testResponsive('says it is signing in while verifying', (
+      tester,
+      size,
+      scale,
+    ) async {
+      final cubit = MockSignInCubit();
+      whenListen(
+        cubit,
+        const Stream<SignInState>.empty(),
+        initialState: const SignInState(
+          step: SignInStep.verifying,
+          phone: '+919820417735',
+          codesSent: 1,
+        ),
+      );
+      await pumpPage(
+        tester,
+        _with<SignInCubit>(cubit, const OtpPage()),
+        size: size,
+        textScale: scale,
+      );
+      expect(find.text('Signing you in…'), findsOneWidget);
     });
 
     testResponsive('error state explains the code did not match', (

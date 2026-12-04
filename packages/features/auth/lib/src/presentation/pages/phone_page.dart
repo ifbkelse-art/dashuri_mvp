@@ -38,18 +38,23 @@ class _PhonePageState extends State<PhonePage> {
 
   bool get _valid => IndianPhoneNumber.localDigits(_controller.text) != null;
 
+  /// Opens the code page at once; it sends the code and says so while
+  /// Firebase works (sending takes several seconds). A number that is not
+  /// a valid Indian mobile stays here with the error.
   void _submit() {
     if (!_valid) return;
-    context.read<SignInCubit>().sendCode(_controller.text);
+    final e164 = IndianPhoneNumber.toE164(_controller.text);
+    if (e164 == null) {
+      context.read<SignInCubit>().sendCode(_controller.text);
+      return;
+    }
+    context.push('${RoutePaths.verifyOtp}?send=1', extra: e164);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return BlocConsumer<SignInCubit, SignInState>(
-      listenWhen: (a, b) => a.codesSent != b.codesSent,
-      listener: (context, state) =>
-          context.push(RoutePaths.verifyOtp, extra: state.phone),
+    return BlocBuilder<SignInCubit, SignInState>(
       builder: (context, state) {
         final failure = state.step == SignInStep.enterPhone
             ? state.failure
