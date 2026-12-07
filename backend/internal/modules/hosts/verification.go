@@ -28,7 +28,7 @@ import (
 // audit.events row (actor, time, action, reason, application id).
 
 // RequiredEvidence must be part of every new application.
-var RequiredEvidence = []string{"face_video", "id_document_front"}
+var RequiredEvidence = []string{"face_video", "live_photo"}
 
 // EvidenceReadTTL is how long a staff evidence URL stays valid.
 const EvidenceReadTTL = 5 * time.Minute
@@ -50,6 +50,10 @@ var adminTransitions = map[string]adminTransition{
 	"request_info": {from: []string{VerificationSubmitted, VerificationUnderReview}, to: VerificationInfoRequired, app: "info_required", audit: "info_requested"},
 	"approve":      {from: []string{VerificationUnderReview}, to: VerificationVerified, app: "approved", audit: "approved"},
 	"reject": {from: []string{VerificationSubmitted, VerificationUnderReview, VerificationInfoRequired},
+		to: VerificationRejected, app: "rejected", reasonRequired: true, audit: "rejected"},
+	// under_age: the face video / live photo shows someone under 18. Rejects
+	// the badge and suspends the whole account (they can appeal).
+	"under_age": {from: []string{VerificationSubmitted, VerificationUnderReview, VerificationInfoRequired},
 		to: VerificationRejected, app: "rejected", reasonRequired: true, audit: "rejected"},
 	"suspend":   {from: []string{VerificationVerified}, to: VerificationSuspended, app: "suspended", reasonRequired: true, audit: "suspended"},
 	"reinstate": {from: []string{VerificationSuspended}, to: VerificationVerified, app: "approved", reasonRequired: true, audit: "reinstated"},
@@ -253,7 +257,8 @@ func (s *Service) ActOnVerification(ctx context.Context, p auth.Principal, hostI
 				fmt.Sprintf("cannot %s a verification in status %s", in.Action, st.Status))
 		}
 		ch := VerificationChange{ActorID: p.UserID, Action: t.audit, HostStatus: t.to, ApplicationStatus: t.app,
-			Reason: in.Reason, InfoRequest: in.InfoRequest, At: now}
+			Reason: in.Reason, InfoRequest: in.InfoRequest, At: now,
+			SuspendAccount: in.Action == "under_age"}
 		if in.Action == "approve" {
 			have := map[string]bool{}
 			for _, e := range st.Attached {

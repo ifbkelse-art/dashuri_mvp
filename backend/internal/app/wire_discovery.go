@@ -14,7 +14,8 @@ func wireDiscovery(env wiring.Env) *discovery.Service {
 		d.ArrivalPhotos = arrivalPhotoStorage(env)
 	}
 	if env.Pool != nil {
-		d.Repo = postgres.DiscoveryRepo{Pool: env.Pool, ArrivalPhotos: env.Config.ArrivalPhotosEnabled}
+		d.Repo = postgres.DiscoveryRepo{Pool: env.Pool, ArrivalPhotos: env.Config.ArrivalPhotosEnabled,
+			UnverifiedCallLimit: env.Config.UnverifiedHostCallLimit}
 	}
 	return discovery.NewService(d)
 }

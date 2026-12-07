@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 /// The host's payout method as the server shows it (masked). Payouts go to a
-/// UPI id in the host's own name (docs/payments/MANUAL_PAYOUTS.md).
+/// UPI id or bank account in the host's own name (docs/payments/MANUAL_PAYOUTS.md).
 final class PayoutMethod extends Equatable {
   const PayoutMethod({
     required this.method,
@@ -54,4 +54,11 @@ abstract final class PayoutMethodRules {
 
   static bool validVpa(String v) => _vpa.hasMatch(normalizeVpa(v));
   static bool validName(String v) => _name.hasMatch(normalizeName(v));
+
+  static final _account = RegExp(r'^[0-9]{9,18}$');
+  static final _ifsc = RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$');
+  static String normalizeAccount(String v) => v.replaceAll(' ', '').trim();
+  static String normalizeIfsc(String v) => v.trim().toUpperCase();
+  static bool validAccount(String v) => _account.hasMatch(normalizeAccount(v));
+  static bool validIfsc(String v) => _ifsc.hasMatch(normalizeIfsc(v));
 }

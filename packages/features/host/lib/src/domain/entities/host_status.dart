@@ -38,6 +38,7 @@ final class HostStatus extends Equatable {
     this.verifiedRateThreshold = 3000,
     this.onlineSessionId,
     this.onlineSince,
+    this.unverifiedCallsLeft,
   });
 
   /// The status of an account that has never applied (GET /v1/host → 404 or
@@ -77,6 +78,10 @@ final class HostStatus extends Equatable {
   final String? onlineSessionId;
   final DateTime? onlineSince;
 
+  /// Calls this unverified host may still take; 0 means customers cannot see
+  /// or call them until verified. Null for Verified Hosts or no limit.
+  final int? unverifiedCallsLeft;
+
   /// ACTIVE Verified Host (premium badge; not the hosting KYC).
   bool get isVerified => verificationStatus == 'verified';
 
@@ -110,6 +115,7 @@ final class HostStatus extends Equatable {
     verifiedRateThreshold: verifiedRateThreshold,
     onlineSessionId: onlineSessionId,
     onlineSince: onlineSince,
+    unverifiedCallsLeft: unverifiedCallsLeft,
   );
 
   @override
@@ -131,5 +137,6 @@ final class HostStatus extends Equatable {
     verifiedRateThreshold,
     onlineSessionId,
     onlineSince,
+    unverifiedCallsLeft,
   ];
 }

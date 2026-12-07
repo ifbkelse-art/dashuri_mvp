@@ -7,7 +7,7 @@ import 'package:feature_host/src/data/datasources/host_payout_method_remote_data
 // ignore: implementation_imports
 import 'package:feature_host/src/domain/usecases/get_payout_method.dart';
 // ignore: implementation_imports
-import 'package:feature_host/src/domain/usecases/set_upi_payout_method.dart';
+import 'package:feature_host/src/domain/usecases/set_payout_method.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -241,7 +241,7 @@ void main() {
             BlocProvider(
               create: (_) => HostPayoutMethodCubit(
                 GetPayoutMethod(_MockPayoutMethodSource()),
-                SetUpiPayoutMethod(_MockPayoutMethodSource()),
+                SetPayoutMethod(_MockPayoutMethodSource()),
                 payoutsEnabled: false,
               )..load(),
               child: const HostPayoutMethodPage(),
@@ -261,17 +261,21 @@ void main() {
           BlocProvider(
             create: (_) => HostPayoutMethodCubit(
               GetPayoutMethod(source),
-              SetUpiPayoutMethod(source),
+              SetPayoutMethod(source),
             )..load(),
             child: const HostPayoutMethodPage(),
           ),
           size: size,
         );
-        expect(find.text('Add your UPI ID'), findsOneWidget);
-        await tester.tap(find.text('Add UPI ID'));
+        expect(find.text('Add a payout method'), findsOneWidget);
+        await tester.tap(find.text('Add payout method'));
         await tester.pumpAndSettle();
         expect(find.byType(TextField), findsNWidgets(2));
         expect(find.text('Save UPI ID'), findsOneWidget);
+        await tester.tap(find.text('Bank account'));
+        await tester.pumpAndSettle();
+        expect(find.text('IFSC'), findsOneWidget);
+        expect(find.text('Account number again'), findsOneWidget);
       });
     }
 

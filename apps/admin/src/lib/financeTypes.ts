@@ -186,6 +186,7 @@ export interface AdminWithdrawalRow {
   vpa: string | null;
   payout_verified: boolean;
   kyc_state: string | null;
+  verification_status?: string | null;
   host_state: string | null;
   account_status: string | null;
   last_attempt_status: string | null;
@@ -198,6 +199,7 @@ export interface AdminAttempt {
   provider?: string;
   /** Manual payouts: the exact UPI id to pay. */
   pay_to?: string | null;
+  pay_to_ifsc?: string | null;
   provider_payout_id: string | null;
   status: string;
   mode: string;

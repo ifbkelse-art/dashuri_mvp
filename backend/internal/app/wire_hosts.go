@@ -15,7 +15,9 @@ import (
 // wireHosts builds the hosts module from shared infrastructure. KYC uses the
 // manual provider (a moderator decides) until a vendor is chosen.
 func wireHosts(env wiring.Env) *hosts.Service {
-	d := hosts.Deps{Rules: env.Rules, KYC: hosts.ManualKYC{}, Clock: env.Clock, Evidence: verificationEvidenceStorage(env)}
+	d := hosts.Deps{Rules: env.Rules, KYC: hosts.ManualKYC{}, Clock: env.Clock, Evidence: verificationEvidenceStorage(env),
+		ApprovalRequired:    env.Config.HostApprovalRequired,
+		UnverifiedCallLimit: env.Config.UnverifiedHostCallLimit}
 	if env.Pool != nil {
 		repo := postgres.HostsRepo{Pool: env.Pool, Tx: env.Tx, Sessions: env.Config.ArrivalPhotosEnabled}
 		d.Repo = repo
@@ -34,7 +36,7 @@ func wireHosts(env wiring.Env) *hosts.Service {
 }
 
 // verificationEvidenceStorage signs URLs for the PRIVATE Verified Host
-// evidence bucket (face video, ID images). Same server-held key as profile
+// evidence bucket (face video, live photo). Same server-held key as profile
 // photos; objects are never public and never returned by public APIs.
 func verificationEvidenceStorage(env wiring.Env) supabase.PhotoStorage {
 	return supabase.PhotoStorage{

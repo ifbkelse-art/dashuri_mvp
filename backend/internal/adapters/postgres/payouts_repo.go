@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -51,7 +50,7 @@ func (r PayoutsRepo) Eligibility(ctx context.Context, hostID string) (payouts.El
 	var e payouts.Eligibility
 	var fa *string
 	err := r.Pool.QueryRow(ctx, `
-		select coalesce(h.state = 'approved', false), coalesce(h.kyc_state = 'approved', false),
+		select coalesce(h.state = 'approved', false), coalesce(h.verification_status = 'verified', false),
 		       coalesce(b.name_verified and b.status = 'active' and b.fund_account_id is not null
 		                and b.validation_status = 'completed' and b.validation_account_status = 'active', false),
 		       b.fund_account_id, coalesce(a.status = 'active', false)
@@ -59,7 +58,7 @@ func (r PayoutsRepo) Eligibility(ctx context.Context, hostID string) (payouts.El
 		  left join hosting.hosts h on h.user_id = $1
 		  left join payouts.beneficiaries b on b.host_id = $1
 		  left join identity.accounts a on a.id = $1`, hostID).
-		Scan(&e.HostApproved, &e.KYCApproved, &e.PayoutVerified, &fa, &e.AccountActive)
+		Scan(&e.HostApproved, &e.Verified, &e.PayoutVerified, &fa, &e.AccountActive)
 	if fa != nil {
 		e.FundAccountID = *fa
 	}
@@ -661,7 +660,7 @@ func (r PayoutsRepo) PayoutTotals(ctx context.Context, from, to time.Time) (map[
 
 const adminWithdrawalCols = `w.id::text, w.host_id::text, pr.display_name, w.beans, w.amount_paise, w.tds_paise, w.status, w.requested_at,
 	w.reviewed_by::text, w.reviewed_at, w.review_note, w.paid_at, b.method, b.account_last4, b.vpa_masked,
-	coalesce(b.name_verified and b.status = 'active', false), h.kyc_state, h.state, ac.status, la.status, la.failure_reason`
+	coalesce(b.name_verified and b.status = 'active', false), h.kyc_state, h.verification_status, h.state, ac.status, la.status, la.failure_reason`
 
 const adminWithdrawalFrom = ` from payouts.withdrawals w
 	left join identity.profiles pr on pr.user_id = w.host_id
@@ -675,7 +674,7 @@ func scanAdminWithdrawal(row pgx.Row) (payouts.AdminWithdrawalRow, error) {
 	var x payouts.AdminWithdrawalRow
 	err := row.Scan(&x.Id, &x.HostId, &x.HostName, &x.Beans, &x.AmountPaise, &x.TdsPaise, &x.Status, &x.RequestedAt,
 		&x.ReviewedBy, &x.ReviewedAt, &x.ReviewNote, &x.PaidAt, &x.Method, &x.AccountLast4, &x.VPA, &x.PayoutVerified,
-		&x.KycState, &x.HostState, &x.AccountStatus, &x.LastAttemptStat, &x.LastFailure)
+		&x.KycState, &x.Verification, &x.HostState, &x.AccountStatus, &x.LastAttemptStat, &x.LastFailure)
 	return x, err
 }
 
@@ -755,10 +754,9 @@ func (r PayoutsRepo) AdminWithdrawalDetail(ctx context.Context, id string) (payo
 			rows.Close()
 			return d, false, err
 		}
-		// Manual payouts: finance needs the exact UPI id snapshotted on the attempt.
-		if vpa, ok := strings.CutPrefix(fundAccount, "upi:"); ok && a.Provider == payouts.ManualProvider {
-			a.PayTo = &vpa
-		}
+		// Manual payouts: the service reads the destination snapshotted at
+		// approval, so finance pays exactly that.
+		a.FundAccountID = fundAccount
 		d.Attempts = append(d.Attempts, a)
 	}
 	rows.Close()

@@ -39,12 +39,12 @@ func newPayoutEnv(t *testing.T) *payoutEnv {
 	return e
 }
 
-// approvedHost creates an approved, KYC-verified host with `beans` available.
+// approvedHost creates an active Verified Host with `beans` available.
 func (e *payoutEnv) approvedHost(t *testing.T, beans int64) auth.Principal {
 	t.Helper()
 	ctx := context.Background()
 	host := pgtest.NewUser(t, e.adm, true, "customer", "host")
-	if _, err := e.adm.Exec(ctx, `insert into hosting.hosts (user_id, state, kyc_state) values ($1, 'approved', 'approved')`, host); err != nil {
+	if _, err := e.adm.Exec(ctx, `insert into hosting.hosts (user_id, state, verification_status) values ($1, 'approved', 'verified')`, host); err != nil {
 		t.Fatal(err)
 	}
 	store := postgres.LedgerStore{Pool: e.api}

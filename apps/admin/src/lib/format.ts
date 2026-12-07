@@ -62,17 +62,18 @@ export const categoryLabels: Record<string, string> = {
 
 export const evidenceLabels: Record<string, string> = {
   face_video: 'Face verification video',
+  live_photo: 'Live photo (taken in the app)',
   id_document_front: 'ID document (front)',
   id_document_back: 'ID document (back)',
 };
 
 /** Staff actions allowed from a host's verification status (mirrors backend adminTransitions). */
-export const verificationActions: Record<string, ('start_review' | 'request_info' | 'approve' | 'reject' | 'suspend' | 'reinstate' | 'revoke')[]> = {
-  submitted: ['start_review', 'request_info', 'reject'],
-  under_review: ['approve', 'request_info', 'reject'],
-  info_required: ['reject'],
+export const verificationActions: Record<string, ('start_review' | 'request_info' | 'approve' | 'reject' | 'under_age' | 'suspend' | 'reinstate' | 'revoke')[]> = {
+  submitted: ['start_review', 'request_info', 'reject', 'under_age'],
+  under_review: ['approve', 'request_info', 'reject', 'under_age'],
+  info_required: ['reject', 'under_age'],
   verified: ['suspend', 'revoke'],
   suspended: ['reinstate', 'revoke'],
 };
 
-export const reasonRequired = new Set(['reject', 'suspend', 'reinstate', 'revoke']);
+export const reasonRequired = new Set(['reject', 'under_age', 'suspend', 'reinstate', 'revoke']);

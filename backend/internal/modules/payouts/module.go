@@ -36,11 +36,23 @@ type Publisher interface {
 
 // Eligibility is what a host needs before requesting a withdrawal.
 type Eligibility struct {
-	HostApproved   bool
-	KYCApproved    bool
+	HostApproved bool
+	// Verified: staff matched the face video and photo and judged the age
+	// (hosting.hosts.verification_status). No identity document.
+	Verified       bool
 	PayoutVerified bool // active beneficiary: bank validation completed + name approved by finance
 	FundAccountID  string
 	AccountActive  bool // identity.accounts.status = 'active' (not restricted/suspended/banned)
+}
+
+// HandPaid is a provider whose payouts a person makes (manual): it says
+// whether it can keep bank account details, and reads a destination back so
+// finance can pay it.
+type HandPaid interface {
+	BankAccounts() bool
+	// Destination returns the UPI id (ifsc empty) or the bank account number
+	// and IFSC held in a fund account id.
+	Destination(fundAccountID string) (payTo, ifsc string, ok bool)
 }
 
 // Withdrawal statuses (payouts.withdrawals.status).

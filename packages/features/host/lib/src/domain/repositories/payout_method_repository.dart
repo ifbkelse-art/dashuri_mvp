@@ -13,4 +13,12 @@ abstract interface class PayoutMethodRepository {
     required String vpa,
     required IdempotencyKey idempotencyKey,
   });
+
+  /// Saves a bank account; the full number is never sent back.
+  Future<Result<PayoutMethod?>> setBank({
+    required String holderName,
+    required String accountNumber,
+    required String ifsc,
+    required IdempotencyKey idempotencyKey,
+  });
 }

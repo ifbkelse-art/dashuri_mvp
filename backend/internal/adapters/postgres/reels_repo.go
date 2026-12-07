@@ -427,6 +427,19 @@ func (r ReelsRepo) FeedCandidates(ctx context.Context, viewerID string, asOf tim
 	return out, rows.Err()
 }
 
+func (r ReelsRepo) UnseenGuides(ctx context.Context, viewerID, guideCreatorID string, limit int) ([]string, error) {
+	rows, err := r.Pool.Query(ctx, `
+	  select v.id::text from reels.videos v
+	    join identity.accounts ca on ca.id = v.creator_id and ca.status = 'active'
+	   where `+rlVisibleToViewer+` and v.creator_id = $2::uuid and v.creator_id <> $1::uuid
+	     and not exists (select 1 from reels.views vw where vw.video_id = v.id and vw.viewer_id = $1::uuid)
+	   order by v.created_at, v.id limit $3`, viewerID, guideCreatorID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 func (r ReelsRepo) FollowingFeed(ctx context.Context, viewerID string, after *reels.Keyset, limit int) ([]reels.VideoRow, error) {
 	at, id := rlKeyset(after)
 	return r.videos(ctx, rlVideoSelect(`where `+rlVisibleToViewer+`

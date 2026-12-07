@@ -1,4 +1,4 @@
-# Manual host payouts (UPI from the SBI current account)
+# Manual host payouts (UPI or bank transfer from the SBI current account)
 
 Founder decision, 2 Dec 2026: for the MVP, hosts are paid **by hand** from the
 business current account (SBI) by **UPI**, and finance records each transfer
@@ -9,6 +9,7 @@ in the console. RazorpayX stays available for later (`PAYOUT_PROVIDER=razorpayx`
 | Setting | Value |
 |---|---|
 | `PAYOUT_PROVIDER` | `manual` |
+| `PAYOUT_DATA_KEY` | Secret Manager: base64 of 32 random bytes. Needed for bank accounts. Never change or lose it: saved accounts become unreadable |
 | `PAYOUTS_ENABLED` | `true` only after the CA decides TDS (see below) |
 | Migration | `20261202000100_manual_payouts.sql` (lets attempts use provider `manual`) |
 
@@ -20,13 +21,15 @@ The normal payout flow is unchanged (ledger-backed, audited, one open
 withdrawal per host, nobody acts on their own withdrawal); only the "send"
 step is done by a person:
 
-1. **Host adds a UPI id** (`PUT /v1/host/payout-method`, method `vpa`).
-   Bank accounts are refused in manual mode (`upi_only`): we would have to
-   store full account numbers to pay them, and we never do. One UPI id
-   cannot be used by two hosts (`payout_method_in_use`).
+1. **Host adds a UPI id or a bank account with IFSC**
+   (`PUT /v1/host/payout-method`, method `vpa` or `bank_account`). No identity
+   check (founder, 7 Dec 2026); the host only has to be active. Bank details
+   are stored AES-256-GCM encrypted with `PAYOUT_DATA_KEY`; without the key
+   they are refused (`upi_only`). One destination cannot be used by two hosts
+   (`payout_method_in_use`).
 2. **Finance reviews the name** (Finance → Payout methods): enter the UPI
    id in your bank's UPI app and check the name it shows matches the host's
-   verified identity, then approve. (There is no automatic penny drop.)
+   profile name, then approve. (There is no automatic penny drop.)
 3. **Host requests a withdrawal.** Beans move from available to reserved.
 4. **Finance approves** the withdrawal. A payout attempt is created and waits
    in *queued*. The withdrawal page shows **Pay by UPI** with the amount and

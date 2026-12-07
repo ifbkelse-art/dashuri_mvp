@@ -295,6 +295,9 @@ type Repository interface {
 	HasApprovedReel(ctx context.Context, creatorID string) (bool, error)
 
 	FeedCandidates(ctx context.Context, viewerID string, asOf time.Time, limit int) ([]reelsrank.Candidate, error)
+	// UnseenGuides lists the guide account's published reels the viewer has
+	// never started playing, in upload order.
+	UnseenGuides(ctx context.Context, viewerID, guideCreatorID string, limit int) ([]string, error)
 	FollowingFeed(ctx context.Context, viewerID string, after *Keyset, limit int) ([]VideoRow, error)
 	CreatorVideos(ctx context.Context, viewerID, creatorID string, includeUnpublished bool, after *Keyset, limit int) ([]VideoRow, error)
 	VideosByIDs(ctx context.Context, viewerID string, ids []string) ([]VideoRow, error)

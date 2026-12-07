@@ -897,7 +897,7 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
         "409":
-          description: "Business rule or conflict. `code`/`rule` one of: payouts_not_enabled, below_minimum_withdrawal, insufficient_available_beans, kyc_required, payout_method_missing, account_restricted, withdrawal_in_progress"
+          description: "Business rule or conflict. `code`/`rule` one of: payouts_not_enabled, below_minimum_withdrawal, insufficient_available_beans, host_not_active, verification_required, payout_method_missing, account_restricted, withdrawal_in_progress"
           content:
             application/problem+json:
               schema:
@@ -3112,7 +3112,7 @@ paths:
       operationId: submitHostVerification
       tags:
         - host
-      summary: "Submit a Verified Host application (needs face_video + id_document_front) or reply to an information request."
+      summary: "Submit a Verified Host application (needs face_video + live_photo) or reply to an information request."
       x-required-roles:
         - host
       parameters:
@@ -3398,7 +3398,8 @@ paths:
         Allowed: start_review (submitted→under_review); request_info
         (submitted|under_review→info_required, info_request required); approve
         (under_review→verified, required evidence present); reject
-        (submitted|under_review|info_required→rejected); suspend
+        (submitted|under_review|info_required→rejected); under_age (same states
+        →rejected, and the account is suspended); suspend
         (verified→suspended); reinstate (suspended→verified); revoke
         (verified|suspended→revoked). reject/suspend/reinstate/revoke need a
         reason. 403 self_review on one's own account; 409 invalid_transition.
@@ -4939,7 +4940,7 @@ paths:
       tags:
         - host
       summary: "Add or replace the payout method (bank account or UPI). Starts provider validation; finance reviews the registered name."
-      description: "The account number is sent to the provider once and never stored (last 4 digits only). Refused while a withdrawal is open. Codes: payouts_not_enabled, payouts_not_configured, kyc_required, withdrawal_in_progress, too_many_method_changes, payout_method_rejected."
+      description: "A UPI id or a bank account with IFSC. RazorpayX: the account number is sent to the provider once and only the last 4 digits are kept. Manual payouts: bank details are stored encrypted, and refused (upi_only) until PAYOUT_DATA_KEY is set. Refused while a withdrawal is open. Codes: payouts_not_enabled, payouts_not_configured, host_not_active, withdrawal_in_progress, too_many_method_changes, payout_method_rejected."
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       x-required-roles:
@@ -6815,6 +6816,9 @@ components:
         today_earned_beans:
           type: integer
           format: int64
+        unverified_calls_left:
+          type: integer
+          description: "Calls an unverified host may still take (0 = hidden until verified). Absent for Verified Hosts."
         today_calls:
           type: integer
           format: int64
@@ -6897,7 +6901,7 @@ components:
           format: uuid
         kind:
           type: string
-          enum: [face_video, id_document_front, id_document_back]
+          enum: [face_video, live_photo]
         submitted:
           type: boolean
         uploaded_at:
@@ -6910,7 +6914,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [face_video, id_document_front, id_document_back]
+          enum: [face_video, live_photo]
         content_type:
           type: string
           enum: [video/mp4, video/quicktime, image/jpeg, image/png]
@@ -6946,7 +6950,7 @@ components:
       properties:
         action:
           type: string
-          enum: [start_review, request_info, approve, reject, suspend, reinstate, revoke]
+          enum: [start_review, request_info, approve, reject, under_age, suspend, reinstate, revoke]
         reason:
           type: string
           maxLength: 1000

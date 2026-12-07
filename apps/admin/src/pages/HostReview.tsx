@@ -11,8 +11,9 @@ import { useLoad } from '../lib/useLoad';
 const ACTION_COPY: Record<VerificationAction, { label: string; kind: 'primary' | 'danger' | 'plain'; reason: string; hint: string; done: string }> = {
   start_review: { label: 'Start review', kind: 'plain', reason: 'Note (optional)', hint: 'Anything for other reviewers', done: 'Marked under review. Other staff see that it is being handled.' },
   request_info: { label: 'Request info', kind: 'plain', reason: 'What should the host send again? (shown to the host)', hint: 'e.g. The face video is too dark. Please record again in good light.', done: 'Request sent. The host sees your message in the app and can resubmit.' },
-  approve: { label: 'Approve', kind: 'primary', reason: 'Reason (recorded)', hint: 'e.g. Face video matches the ID and photos', done: 'Approved. The Verified Host badge is live and the host can raise their rate up to their level limit.' },
+  approve: { label: 'Approve', kind: 'primary', reason: 'Reason (recorded)', hint: 'e.g. Face video and live photo match the profile photos', done: 'Approved. The Verified Host badge is live, the host can withdraw earnings and can raise their rate up to their level limit.' },
   reject: { label: 'Reject', kind: 'danger', reason: 'Reason shown to the host (required)', hint: 'e.g. Face not visible in the video', done: 'Rejected. The host has been told why and can apply again.' },
+  under_age: { label: 'Under 18', kind: 'danger', reason: 'What shows they are under 18? (required)', hint: 'e.g. Face video shows a child of about 15', done: 'Rejected and the account is suspended. They can appeal.' },
   suspend: { label: 'Suspend', kind: 'danger', reason: 'Why suspend? (required)', hint: 'e.g. Under investigation for a report', done: 'Suspended. The rate was capped at 3,000/min (or the level limit) and the host was notified.' },
   reinstate: { label: 'Reinstate', kind: 'plain', reason: 'Why reinstate? (required)', hint: 'e.g. Investigation closed, no violation', done: 'Reinstated. The badge is back; the host can raise their rate again.' },
   revoke: { label: 'Revoke', kind: 'danger', reason: 'Why revoke? (required)', hint: 'e.g. The evidence belongs to someone else', done: 'Verification revoked. Badge removed, rate capped, host notified.' },
@@ -131,6 +132,13 @@ export function HostReview() {
                   <h2>Private evidence</h2>
                   <Pill tone="neutral">Staff only · every view is logged</Pill>
                 </div>
+                <p className="small" style={{ margin: 0, color: 'var(--text-2)', lineHeight: 1.5 }}>
+                  <strong>Approve only if the same real person is in the face video, the live photo and every public photo.</strong> Reject AI-generated,
+                  filtered-beyond-recognition or someone else's pictures.
+                </p>
+                <p className="small" style={{ margin: 0, color: 'var(--text-2)', lineHeight: 1.5 }}>
+                  <strong>Check their age too.</strong> If they could be under 18, choose Under 18: it rejects the badge and suspends the account.
+                </p>
                 <p className="small" style={{ margin: 0, color: 'var(--text-2)', lineHeight: 1.5 }}>
                   Never shown to customers. Each Open creates a link that works for 5 minutes and is written to the audit log. Evidence is deleted after the
                   decision under the retention policy.

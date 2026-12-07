@@ -4,6 +4,7 @@ library;
 export 'src/config/app_config.dart';
 export 'src/errors/failure.dart';
 export 'src/errors/failure_copy.dart';
+export 'src/errors/photo_rejected.dart';
 export 'src/idempotency/idempotency_key.dart';
 export 'src/observability/analytics.dart';
 export 'src/observability/logger.dart';

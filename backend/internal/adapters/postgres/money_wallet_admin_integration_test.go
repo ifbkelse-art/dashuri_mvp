@@ -49,10 +49,17 @@ func TestWithdrawalRefusedWhileDisabledAndNoBeansMove(t *testing.T) {
 
 	// Enabled path (future): eligibility, then exactly the available amount moves.
 	enabled := payouts.NewService(payouts.Deps{Rules: economy.Founder(), Repo: repo, Enabled: true})
-	if _, err := enabled.RequestWithdrawal(ctx, p, payouts.WithdrawalRequest{Beans: 100000}); ruleCode(err) != "kyc_required" {
-		t.Fatalf("want kyc_required, got %v", err)
+	if _, err := enabled.RequestWithdrawal(ctx, p, payouts.WithdrawalRequest{Beans: 100000}); ruleCode(err) != "host_not_active" {
+		t.Fatalf("want host_not_active, got %v", err)
 	}
-	if _, err := adm.Exec(ctx, `insert into hosting.hosts (user_id, state, kyc_state) values ($1, 'approved', 'approved')`, host); err != nil {
+	if _, err := adm.Exec(ctx, `insert into hosting.hosts (user_id, state, kyc_state) values ($1, 'approved', 'not_started')`, host); err != nil {
+		t.Fatal(err)
+	}
+	// Withdrawal only after verification (founder, 7 Dec 2026).
+	if _, err := enabled.RequestWithdrawal(ctx, p, payouts.WithdrawalRequest{Beans: 100000}); ruleCode(err) != "verification_required" {
+		t.Fatalf("want verification_required, got %v", err)
+	}
+	if _, err := adm.Exec(ctx, `update hosting.hosts set verification_status = 'verified' where user_id = $1`, host); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := enabled.RequestWithdrawal(ctx, p, payouts.WithdrawalRequest{Beans: 100000}); ruleCode(err) != "payout_method_missing" {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -625,5 +626,48 @@ func TestClientRolesCannotReadReels(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%s can read reels.videos", role)
 		}
+	}
+}
+
+func TestGuideReelsLeadForYouUntilWatched(t *testing.T) {
+	e := setup(t, nil)
+	guide, _ := e.user("Dashuri")
+	other, _ := e.user("Asha")
+	_, viewer := e.user("Viewer")
+	// Older than the ranked feed's 30 days: guides must not expire.
+	first := e.published(guide, 40*24*time.Hour)
+	second := e.published(guide, 90*24*time.Hour)
+	regular := e.published(other, time.Minute)
+	svc := reels.NewService(reels.Deps{Enabled: true, GuideCreatorID: guide,
+		Repo: postgres.ReelsRepo{Pool: e.api, Tx: db.TxManager{Pool: e.api}}, Provider: e.prov})
+	feed := func() []string {
+		t.Helper()
+		page, err := svc.Feed(e.ctx, viewer, "for_you", "", 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := make([]string, len(page.Items))
+		for i, it := range page.Items {
+			ids[i] = it.Id
+		}
+		return ids
+	}
+	got := feed()
+	if len(got) < 3 || got[0] != first || got[1] != second || !slices.Contains(got, regular) {
+		t.Fatalf("guides first, in upload order: %v (want %s %s)", got, first, second)
+	}
+	watch := func(id string) {
+		t.Helper()
+		if err := svc.RecordEvents(e.ctx, viewer, reels.EventsRequest{Events: []reels.EventIn{{Event: "reel_play_started", ReelId: &id}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	watch(first)
+	if got = feed(); got[0] != second || slices.Contains(got, first) {
+		t.Fatalf("a watched guide stays away: %v", got)
+	}
+	watch(second)
+	if got = feed(); slices.Contains(got, first) || slices.Contains(got, second) || !slices.Contains(got, regular) {
+		t.Fatalf("all guides watched: %v", got)
 	}
 }

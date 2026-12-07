@@ -35,15 +35,17 @@ String hostFailureMessage(Failure failure) => switch (failure.code) {
     'The minimum withdrawal is ₹500 (1,00,000 Beans).',
   'insufficient_available_beans' =>
     "You don't have that many withdrawable Beans. We've refreshed your balance.",
-  'kyc_required' => 'Finish identity verification before withdrawing.',
+  'host_not_active' => 'Only active hosts can withdraw.',
+  'verification_required' => 'Get verified before you withdraw.',
+  'unverified_call_limit' => 'Get verified to take more calls.',
   'payout_method_missing' => 'Add a payout method before withdrawing.',
-  'upi_only' => 'Payouts go to a UPI ID for now. Add your UPI ID.',
+  'upi_only' => 'Bank accounts are not open yet. Please add a UPI ID.',
   'payout_method_in_use' =>
-    'This UPI ID is already used by another account. Use a UPI ID in your own name.',
+    'This UPI ID or account is already used by another host. Use one in your own name.',
   'payout_method_rejected' =>
-    "We couldn't use that UPI ID. Check it and try again.",
+    "We couldn't use those details. Check them and try again.",
   'withdrawal_in_progress' =>
-    'You can change your UPI ID after your current withdrawal is paid.',
+    'You can change your payout method after your current withdrawal is paid.',
   'too_many_method_changes' =>
     "You've changed your payout method too many times today. Try again tomorrow.",
   'account_restricted' =>

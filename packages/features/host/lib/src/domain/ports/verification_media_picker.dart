@@ -11,6 +11,6 @@ abstract interface class VerificationMediaPicker {
   /// A short selfie video (front camera). Null when cancelled.
   Future<PickedPhoto?> recordFaceVideo();
 
-  /// A photo of an identity document. Null when cancelled.
-  Future<PickedPhoto?> pickIdImage();
+  /// A selfie taken now with the front camera. Null when cancelled.
+  Future<PickedPhoto?> takeLivePhoto();
 }

@@ -596,3 +596,27 @@ func TestBackgroundAwayEndsTheCallAfter45Seconds(t *testing.T) {
 		t.Fatalf("billed %d, want 44", got.BilledSeconds)
 	}
 }
+
+// Founder decision 7 Dec 2026: an unverified host takes only a few calls.
+func TestCallRefusedAtUnverifiedLimit(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.svc = calls.NewService(calls.Deps{Rules: economy.Founder(), Video: e.video, Clock: e.clock, ProviderName: "stream", APIKey: "pk",
+		Repo: postgres.CallsRepo{Pool: e.api, Tx: db.TxManager{Pool: e.api}}, UnverifiedCallLimit: 1})
+	host := e.host(t, 500)
+	first := e.customer(t, 10_000)
+	e.startActiveCall(t, first, host, e.clock.t)
+	if _, err := e.admin.Exec(ctx, `update calls.calls set phase = 'ended', ended_at = now() where receiver_id = $1`, host); err != nil {
+		t.Fatal(err)
+	}
+	second := e.customer(t, 10_000)
+	if _, err := e.svc.RequestCall(ctx, principal(second), calls.CallRequestBody{HostUserId: host}); rule(err) != "host_unavailable" {
+		t.Fatalf("second call: %v", err)
+	}
+	if _, err := e.admin.Exec(ctx, `update hosting.hosts set verification_status = 'verified' where user_id = $1`, host); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.RequestCall(ctx, principal(second), calls.CallRequestBody{HostUserId: host}); err != nil {
+		t.Fatalf("verified host: %v", err)
+	}
+}

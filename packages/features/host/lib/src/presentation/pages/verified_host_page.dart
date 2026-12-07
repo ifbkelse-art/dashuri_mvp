@@ -105,13 +105,14 @@ class _Body extends StatelessWidget {
         const SizedBox(height: DashuriTokens.space4),
         Text(
           v.isVerified
-              ? 'Customers see the Verified Host badge on your profile, and you '
-                    'can set rates above 3,000 Diamonds per minute (up to your '
-                    "level's limit)."
-              : 'Verified Hosts get a badge customers can trust and can charge '
-                    'more than 3,000 Diamonds per minute (up to their level '
-                    'limit). A reviewer checks a short face video against your '
-                    'ID document.',
+              ? 'Customers see the Verified Host badge on your profile. You can '
+                    'withdraw your earnings and set rates above 3,000 Diamonds '
+                    "per minute (up to your level's limit)."
+              : 'Verification is needed to withdraw your earnings. Verified '
+                    'Hosts also get a badge and can charge more than 3,000 '
+                    'Diamonds per minute (up to their level limit). A reviewer '
+                    'compares a short face video and a live photo with your '
+                    'profile photos. No ID is needed.',
           style: theme.textTheme.bodyLarge,
         ),
         if (v.note != null) ...[
@@ -139,7 +140,7 @@ class _Body extends StatelessWidget {
                   : () async {
                       final media = kind == EvidenceKind.faceVideo
                           ? await picker!.recordFaceVideo()
-                          : await picker!.pickIdImage();
+                          : await picker!.takeLivePhoto();
                       await cubit.upload(kind, media);
                     },
             ),
@@ -155,7 +156,7 @@ class _Body extends StatelessWidget {
         const HostNotice(
           icon: Icons.lock_outline_rounded,
           message:
-              'Your face video and ID are stored privately, seen only by '
+              'Your face video and live photo are stored privately, seen only by '
               'Dashuri reviewers, never shown on your profile, and deleted '
               '90 days after a decision. We do not create face templates.',
         ),
@@ -183,7 +184,7 @@ class _EvidenceTile extends StatelessWidget {
     leading: Icon(
       kind == EvidenceKind.faceVideo
           ? Icons.videocam_outlined
-          : Icons.badge_outlined,
+          : Icons.photo_camera_front_outlined,
     ),
     title: Text(kind.label),
     subtitle: Text(done ? 'Uploaded' : 'Not added yet'),

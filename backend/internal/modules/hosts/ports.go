@@ -30,6 +30,7 @@ type HostRow struct {
 	Exists        bool
 	State         string
 	KycState      string
+	CallsReceived int // connected calls received
 	IsAvailable   bool
 	RatePerMinute int64
 	// KycRejectionReason is the latest rejected KYC session's reason (H08).
@@ -84,6 +85,11 @@ type Repository interface {
 	// StartKyc records a started session (state kyc_pending, kyc in_progress)
 	// or returns the id of a session already started.
 	StartKyc(ctx context.Context, userID, sessionID, provider string) (string, error)
+	// SelfActivate makes an applied host approved and gives the host role,
+	// without a staff decision (ApprovalRequired off). It never lifts a
+	// suspension or a staff rejection; kyc_state is left as it was, so
+	// payouts still need their own identity check.
+	SelfActivate(ctx context.Context, userID string, at time.Time) error
 	SetAvailability(ctx context.Context, userID string, available bool, at time.Time) error
 	Heartbeat(ctx context.Context, userID string, at time.Time) error
 	// UpdateRate locks the host row, reads the host's pricing state (stored
@@ -142,7 +148,7 @@ type Evidence struct {
 	ID            string
 	HostID        string
 	ApplicationID *string
-	Kind          string // face_video | id_document_front | id_document_back
+	Kind          string // face_video | live_photo
 	ContentType   string
 	StoragePath   string
 	CreatedAt     time.Time
@@ -190,7 +196,9 @@ type VerificationChange struct {
 	// CapRateTo lowers the stored rate in the same transaction (revocation,
 	// suspension). Nil leaves the rate untouched (approval never raises it).
 	CapRateTo *int64
-	At        time.Time
+	// SuspendAccount suspends the account and takes the host offline.
+	SuspendAccount bool
+	At             time.Time
 }
 
 // QueueItem is one row of the admin verification queue.

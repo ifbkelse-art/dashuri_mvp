@@ -99,6 +99,11 @@ func (s *Service) RequestCall(ctx context.Context, p auth.Principal, in CallRequ
 		if !h.Exists || h.State != "approved" || h.AccountStatus != "active" || !h.AgeEligible || !h.Available {
 			return apperr.BusinessRule("host_unavailable", "the host is not available")
 		}
+		// A host who is not verified takes only a few calls (founder, 7 Dec
+		// 2026: age is judged at verification). The caller is not told why.
+		if lim := s.deps.UnverifiedCallLimit; lim > 0 && !h.Verified && h.CallsReceived >= lim {
+			return apperr.BusinessRule("host_unavailable", "the host is not available")
+		}
 		// Price authority: the stored price must be within the host's current
 		// eligibility (level max; 3,000 unless an active Verified Host). A
 		// revocation or level drop that was not yet applied is applied here,

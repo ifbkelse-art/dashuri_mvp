@@ -3,15 +3,15 @@ import 'package:dashuri_core/dashuri_core.dart';
 import '../entities/payout_method.dart';
 import '../repositories/payout_method_repository.dart';
 
-/// PUT /v1/host/payout-method with a UPI id.
+/// PUT /v1/host/payout-method: a UPI id ([call]) or a bank account ([bank]).
 // Not final: application tests may mock use cases.
-class SetUpiPayoutMethod
+class SetPayoutMethod
     implements
         UseCase<
           PayoutMethod?,
           ({String holderName, String vpa, IdempotencyKey idempotencyKey})
         > {
-  const SetUpiPayoutMethod(this._repository);
+  const SetPayoutMethod(this._repository);
 
   final PayoutMethodRepository _repository;
 
@@ -22,5 +22,17 @@ class SetUpiPayoutMethod
     holderName: input.holderName,
     vpa: input.vpa,
     idempotencyKey: input.idempotencyKey,
+  );
+
+  Future<Result<PayoutMethod?>> bank({
+    required String holderName,
+    required String accountNumber,
+    required String ifsc,
+    required IdempotencyKey idempotencyKey,
+  }) => _repository.setBank(
+    holderName: holderName,
+    accountNumber: accountNumber,
+    ifsc: ifsc,
+    idempotencyKey: idempotencyKey,
   );
 }

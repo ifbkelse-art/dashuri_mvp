@@ -286,13 +286,23 @@ class _AmountFormState extends State<_AmountForm> {
           'Minimum ₹500',
           style: theme.textTheme.bodySmall,
         ),
+        const SectionHeader(title: 'Verification'),
+        HostCard(
+          padding: EdgeInsets.zero,
+          child: HostLinkTile(
+            icon: Icons.verified_user_outlined,
+            title: 'Verified Host',
+            subtitle: 'Needed to withdraw',
+            onTap: () => context.push(RoutePaths.hostVerifiedHost),
+          ),
+        ),
         const SectionHeader(title: 'Pay to'),
         HostCard(
           padding: EdgeInsets.zero,
           child: HostLinkTile(
             icon: Icons.account_balance_outlined,
             title: 'Payout method',
-            subtitle: 'Set up when payouts launch',
+            subtitle: 'UPI ID or bank account',
             onTap: () => context.push(RoutePaths.hostPayoutMethod),
           ),
         ),
@@ -473,6 +483,17 @@ class _Unavailable extends StatelessWidget {
         const HostNotice(
           icon: Icons.notifications_active_outlined,
           message: "We'll notify you the moment withdrawals open.",
+        ),
+        const SizedBox(height: DashuriTokens.space3),
+        const HostNotice(
+          icon: Icons.verified_user_outlined,
+          message:
+              'Only Verified Hosts can withdraw. You can get verified now with '
+              'a face video and a live photo.',
+        ),
+        TextButton(
+          onPressed: () => context.push(RoutePaths.hostVerifiedHost),
+          child: const Text('Get verified'),
         ),
       ],
     );

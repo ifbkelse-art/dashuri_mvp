@@ -9,7 +9,7 @@ import 'package:feature_host/src/data/datasources/host_payout_method_remote_data
 // ignore: implementation_imports
 import 'package:feature_host/src/domain/usecases/get_payout_method.dart';
 // ignore: implementation_imports
-import 'package:feature_host/src/domain/usecases/set_upi_payout_method.dart';
+import 'package:feature_host/src/domain/usecases/set_payout_method.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -205,7 +205,7 @@ void _registerCubits(GetIt sl) {
     ..registerFactory(
       () => HostPayoutMethodCubit(
         GetPayoutMethod(_NoPayoutMethodSource()),
-        SetUpiPayoutMethod(_NoPayoutMethodSource()),
+        SetPayoutMethod(_NoPayoutMethodSource()),
         payoutsEnabled: false,
       ),
     )

@@ -21,7 +21,7 @@ func TestHostLifecycleKycAndEarnings(t *testing.T) {
 	api, admin := pgtest.Pools(t)
 	ctx := context.Background()
 	repo := postgres.HostsRepo{Pool: api, Tx: db.TxManager{Pool: api}}
-	svc := hosts.NewService(hosts.Deps{Rules: economy.Founder(), Repo: repo})
+	svc := hosts.NewService(hosts.Deps{Rules: economy.Founder(), Repo: repo, ApprovalRequired: true})
 	u := pgtest.NewUser(t, admin, true)
 	p := callstest.Principal(u)
 	mod := callstest.Principal(pgtest.NewUser(t, admin, true, "customer", "moderator"), auth.RoleModerator)

@@ -40,8 +40,10 @@ class _HostAgreementPageState extends State<HostAgreementPage> {
     (
       Icons.event_available_outlined,
       'Withdrawals',
-      'Beans become withdrawable 7 days after you earn them. Weekly payouts, '
-          'minimum ₹500, once payouts launch.',
+      'Only Verified Hosts can withdraw. Unverified hosts can take only a '
+          'few calls. Beans become withdrawable 7 days '
+          'after you earn them. Weekly payouts, minimum ₹500, once payouts '
+          'launch.',
     ),
     (
       Icons.receipt_long_outlined,
@@ -51,7 +53,7 @@ class _HostAgreementPageState extends State<HostAgreementPage> {
     (
       Icons.storage_outlined,
       'Your data',
-      'We process your ID and call data to verify you, pay you and keep calls safe.',
+      'We process your profile and call data to pay you and keep calls safe.',
     ),
   ];
 

@@ -16,11 +16,14 @@ import (
 // Deps are the ports this module needs. Add repository and provider
 // interfaces here as the module is implemented; wire them in internal/app.
 type Deps struct {
-	Rules    economy.Rules
-	Video    VideoProvider
-	Realtime RealtimePublisher
-	Repo     Repository // nil when the database is not configured → 503
-	Clock    clock.Clock
+	// UnverifiedCallLimit: calls a host may take before they must be
+	// verified. 0 means no limit.
+	UnverifiedCallLimit int
+	Rules               economy.Rules
+	Video               VideoProvider
+	Realtime            RealtimePublisher
+	Repo                Repository // nil when the database is not configured → 503
+	Clock               clock.Clock
 	// ProviderName is the {provider} webhook path segment ("stream").
 	ProviderName string
 	// APIKey is the provider's public key returned with call credentials.

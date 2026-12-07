@@ -40,6 +40,24 @@ class HostPayoutMethodRemoteDataSource implements PayoutMethodRepository {
     },
     idempotencyKey: idempotencyKey,
   );
+
+  @override
+  Future<Result<PayoutMethod?>> setBank({
+    required String holderName,
+    required String accountNumber,
+    required String ifsc,
+    required IdempotencyKey idempotencyKey,
+  }) => _api.put<PayoutMethod?>(
+    '/v1/host/payout-method',
+    decode: (json) => payoutMethodFromJson(json! as Map<String, Object?>),
+    body: {
+      'method': 'bank_account',
+      'holder_name': PayoutMethodRules.normalizeName(holderName),
+      'account_number': PayoutMethodRules.normalizeAccount(accountNumber),
+      'ifsc': PayoutMethodRules.normalizeIfsc(ifsc),
+    },
+    idempotencyKey: idempotencyKey,
+  );
 }
 
 PayoutMethod payoutMethodFromJson(Map<String, Object?> j) => PayoutMethod(

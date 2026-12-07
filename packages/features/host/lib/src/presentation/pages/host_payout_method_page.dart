@@ -8,8 +8,8 @@ import '../../domain/entities/payout_method.dart';
 import '../widgets/host_copy.dart';
 import '../widgets/host_widgets.dart';
 
-/// H20 payout method (RoutePaths.hostPayoutMethod). Payouts are sent by UPI
-/// to an id in the host's own name; finance checks the name before the first
+/// H20 payout method (RoutePaths.hostPayoutMethod). Payouts go to a UPI id or
+/// a bank account in the host's own name; finance checks the name before the first
 /// payout (docs/payments/MANUAL_PAYOUTS.md). Before withdrawals open, the page
 /// only explains the rules.
 class HostPayoutMethodPage extends StatelessWidget {
@@ -23,7 +23,7 @@ class HostPayoutMethodPage extends StatelessWidget {
             (!a.justSaved && b.justSaved),
         listener: (context, state) {
           if (state.justSaved) {
-            showHostSnack(context, 'UPI ID saved. We will check the name.');
+            showHostSnack(context, 'Saved. We will check the name.');
           } else if (state.phase != PayoutMethodPhase.loadFailed) {
             showHostSnack(context, hostFailureMessage(state.failure!));
           }
@@ -40,7 +40,7 @@ class HostPayoutMethodPage extends StatelessWidget {
             PayoutMethodPhase.disabled => const _NotOpenYet(),
             PayoutMethodPhase.viewing => _Current(method: state.method),
             PayoutMethodPhase.editing ||
-            PayoutMethodPhase.saving => _UpiForm(state: state),
+            PayoutMethodPhase.saving => _MethodForm(state: state),
           };
           return Scaffold(
             appBar: AppBar(title: const Text('Payout method')),
@@ -50,8 +50,8 @@ class HostPayoutMethodPage extends StatelessWidget {
                 children: [
                   PrimaryButton(
                     label: state.method == null
-                        ? 'Add UPI ID'
-                        : 'Change UPI ID',
+                        ? 'Add payout method'
+                        : 'Change payout method',
                     onPressed: cubit.edit,
                   ),
                 ],
@@ -79,9 +79,9 @@ class HostPayoutMethodPage extends StatelessWidget {
 const _ownNameNotice = HostNotice(
   icon: Icons.verified_user_outlined,
   message:
-      "Payouts can only go to a UPI ID in your own name. We can't pay to "
-      "family or friends' accounts. We'll check the name against your "
-      'verified ID before the first payout.',
+      'Payouts can only go to a UPI ID or bank account in your own name. We '
+      "can't pay to family or friends' accounts. We check the name before "
+      'the first payout.',
 );
 
 class _NotOpenYet extends StatelessWidget {
@@ -102,7 +102,8 @@ class _NotOpenYet extends StatelessWidget {
         ),
         const SizedBox(height: DashuriTokens.space2),
         Text(
-          "You'll be able to add your UPI ID here when withdrawals open. "
+          "You'll be able to add a UPI ID or bank account here when "
+          'withdrawals open. '
           'There is nothing to set up today, and your Beans keep growing in '
           'the meantime.',
           style: theme.textTheme.bodyMedium,
@@ -131,14 +132,14 @@ class _Current extends StatelessWidget {
         const SizedBox(height: DashuriTokens.space5),
         if (m == null) ...[
           Text(
-            'Add your UPI ID',
+            'Add a payout method',
             style: theme.textTheme.displaySmall,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: DashuriTokens.space2),
           Text(
-            'Withdrawals are sent by UPI. Add the UPI ID you use in your '
-            'payments app (for example name@oksbi).',
+            'Withdrawals go to your UPI ID or your bank account. Add '
+            'whichever you prefer.',
             style: theme.textTheme.bodyMedium,
             textAlign: TextAlign.center,
           ),
@@ -162,11 +163,11 @@ class _Current extends StatelessWidget {
                 ? Icons.error_outline
                 : Icons.hourglass_top_outlined,
             message: m.verified
-                ? 'Verified. Your withdrawals will be sent to this UPI ID.'
+                ? 'Verified. Your withdrawals will be sent here.'
                 : m.rejected
-                ? "We couldn't match the name on this UPI ID to your verified "
-                      'ID. Add a UPI ID in your own name.'
-                : "We're checking the name on this UPI ID. You can withdraw "
+                ? "We couldn't confirm the name on this account. Add one in "
+                      'your own name.'
+                : "We're checking the name on this account. You can withdraw "
                       'once it is verified.',
           ),
         ],
@@ -177,32 +178,50 @@ class _Current extends StatelessWidget {
   }
 }
 
-class _UpiForm extends StatefulWidget {
-  const _UpiForm({required this.state});
+class _MethodForm extends StatefulWidget {
+  const _MethodForm({required this.state});
 
   final HostPayoutMethodState state;
 
   @override
-  State<_UpiForm> createState() => _UpiFormState();
+  State<_MethodForm> createState() => _MethodFormState();
 }
 
-class _UpiFormState extends State<_UpiForm> {
+class _MethodFormState extends State<_MethodForm> {
   final _name = TextEditingController();
   final _vpa = TextEditingController();
+  final _account = TextEditingController();
+  final _confirm = TextEditingController();
+  final _ifsc = TextEditingController();
+  bool _bank = false;
 
   @override
   void dispose() {
-    _name.dispose();
-    _vpa.dispose();
+    for (final c in [_name, _vpa, _account, _confirm, _ifsc]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<HostPayoutMethodCubit>();
-    final saving = widget.state.phase == PayoutMethodPhase.saving;
+    final state = widget.state;
+    final saving = state.phase == PayoutMethodPhase.saving;
     return HostFormBody(
       children: [
+        const SizedBox(height: DashuriTokens.space4),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('UPI ID')),
+            ButtonSegment(value: true, label: Text('Bank account')),
+          ],
+          selected: {_bank},
+          showSelectedIcon: false,
+          onSelectionChanged: saving
+              ? null
+              : (v) => setState(() => _bank = v.first),
+        ),
         const SizedBox(height: DashuriTokens.space4),
         TextField(
           controller: _name,
@@ -211,34 +230,87 @@ class _UpiFormState extends State<_UpiForm> {
           autofillHints: const [AutofillHints.name],
           decoration: InputDecoration(
             labelText: 'Your full name (as in your bank)',
-            errorText: widget.state.nameError
+            errorText: state.nameError
                 ? 'Enter your name using letters only'
                 : null,
           ),
         ),
         const SizedBox(height: DashuriTokens.space3),
-        TextField(
-          controller: _vpa,
-          enabled: !saving,
-          keyboardType: TextInputType.emailAddress,
-          autocorrect: false,
-          decoration: InputDecoration(
-            labelText: 'UPI ID',
-            hintText: 'name@oksbi',
-            errorText: widget.state.vpaError
-                ? 'Enter a UPI ID like name@oksbi'
-                : null,
+        if (_bank) ...[
+          TextField(
+            key: const ValueKey('account'),
+            controller: _account,
+            enabled: !saving,
+            keyboardType: TextInputType.number,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: 'Account number',
+              errorText: state.accountError
+                  ? 'Enter the 9 to 18 digit account number'
+                  : null,
+            ),
           ),
-        ),
+          const SizedBox(height: DashuriTokens.space3),
+          TextField(
+            key: const ValueKey('confirm-account'),
+            controller: _confirm,
+            enabled: !saving,
+            keyboardType: TextInputType.number,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: 'Account number again',
+              errorText: state.confirmError
+                  ? "The two account numbers don't match"
+                  : null,
+            ),
+          ),
+          const SizedBox(height: DashuriTokens.space3),
+          TextField(
+            key: const ValueKey('ifsc'),
+            controller: _ifsc,
+            enabled: !saving,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: 'IFSC',
+              hintText: 'SBIN0001234',
+              errorText: state.ifscError ? 'Enter the 11 character IFSC' : null,
+            ),
+          ),
+        ] else
+          TextField(
+            key: const ValueKey('vpa'),
+            controller: _vpa,
+            enabled: !saving,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: 'UPI ID',
+              hintText: 'name@oksbi',
+              errorText: state.vpaError
+                  ? 'Enter a UPI ID like name@oksbi'
+                  : null,
+            ),
+          ),
         const SizedBox(height: DashuriTokens.space4),
         _ownNameNotice,
         const SizedBox(height: DashuriTokens.space4),
         PrimaryButton(
-          label: 'Save UPI ID',
+          label: _bank ? 'Save bank account' : 'Save UPI ID',
           busy: saving,
           onPressed: saving
               ? null
-              : () => cubit.save(holderName: _name.text, vpa: _vpa.text),
+              : () => _bank
+                    ? cubit.saveBank(
+                        holderName: _name.text,
+                        accountNumber: _account.text,
+                        confirmAccountNumber: _confirm.text,
+                        ifsc: _ifsc.text,
+                      )
+                    : cubit.save(holderName: _name.text, vpa: _vpa.text),
         ),
         const SizedBox(height: DashuriTokens.space2),
         TextButton(

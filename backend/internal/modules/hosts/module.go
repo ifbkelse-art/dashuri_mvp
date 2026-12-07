@@ -14,10 +14,13 @@ import (
 // Deps are the ports this module needs. Add repository and provider
 // interfaces here as the module is implemented; wire them in internal/app.
 type Deps struct {
-	Rules economy.Rules
-	KYC   KYCProvider
-	Repo  Repository // nil without a database → 503
-	Clock clock.Clock
+	// UnverifiedCallLimit: calls a host may take before they must be
+	// verified. 0 means no limit.
+	UnverifiedCallLimit int
+	Rules               economy.Rules
+	KYC                 KYCProvider
+	Repo                Repository // nil without a database → 503
+	Clock               clock.Clock
 	// Evidence is the private verification-evidence bucket; nil or
 	// unconfigured: evidence uploads and admin access return 503.
 	Evidence EvidenceStore
@@ -26,6 +29,11 @@ type Deps struct {
 	EvidenceRetention time.Duration
 	// OrphanEvidenceRetention removes uploads never submitted. Default 48 h.
 	OrphanEvidenceRetention time.Duration
+	// ApprovalRequired (HOST_APPROVAL_REQUIRED): a moderator must approve a
+	// host before they can go online. Off since 7 Dec 2026 (founder): any
+	// adult who accepts the host agreement can host; impersonation is
+	// handled by the Verified Host badge (face video + live photo).
+	ApprovalRequired bool
 	// Arrival configures arrival photos (ARRIVAL_PHOTOS_ENABLED; off by default).
 	Arrival ArrivalConfig
 }

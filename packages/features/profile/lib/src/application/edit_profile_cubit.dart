@@ -108,7 +108,15 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   Future<void> pickAndUploadPhoto() async {
     final picker = _picker;
     if (picker == null || state.uploadingPhoto) return;
-    final photo = _pendingPhoto ?? await picker.pick();
+    final PickedPhoto? photo;
+    try {
+      photo = _pendingPhoto ?? await picker.pick();
+    } on PhotoRejected catch (e) {
+      if (isClosed) return;
+      emit(state.copyWith(clearPhoto: true));
+      emit(state.copyWith(photoFailure: e.failure));
+      return;
+    }
     if (photo == null || isClosed) return;
     if (_pendingPhoto != photo) {
       _pendingPhoto = photo;

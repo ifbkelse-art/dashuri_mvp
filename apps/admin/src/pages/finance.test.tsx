@@ -24,7 +24,7 @@ function withdrawal(status: AdminWithdrawalDetail['withdrawal']['status'], hostI
     withdrawal: {
       id: 'w1', host_id: hostId, host_name: 'Rita', beans: 200000, amount_paise: 100000, tds_paise: 0, status,
       requested_at: '2026-11-30T10:00:00Z', reviewed_by: null, reviewed_at: null, review_note: null, paid_at: null,
-      method: 'bank_account', account_last4: '9012', vpa: null, payout_verified: true, kyc_state: 'approved',
+      method: 'bank_account', account_last4: '9012', vpa: null, payout_verified: true, kyc_state: 'approved', verification_status: 'verified',
       host_state: 'approved', account_status: 'active', last_attempt_status: null, last_failure: null,
     },
     attempts: [],
@@ -172,7 +172,7 @@ describe('payout methods', () => {
     auth.api = {
       beneficiaries: vi.fn(async () => ({
         items: [{
-          host_id: 'h1', host_name: 'Rita', kyc_state: 'approved', method: 'bank_account', holder_name: 'Rita K', account_last4: '9012',
+          host_id: 'h1', host_name: 'Rita', kyc_state: 'approved', verification_status: 'verified', method: 'bank_account', holder_name: 'Rita K', account_last4: '9012',
           ifsc: 'HDFC0001234', vpa: null, validation_status: 'pending', account_status: null, registered_name: null, name_review: 'pending',
           verified: false, status: 'active', reviewed_by: null, reviewed_at: null, updated_at: '2026-11-30T10:00:00Z',
         }],

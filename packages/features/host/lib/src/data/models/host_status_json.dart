@@ -15,6 +15,7 @@ HostStatus hostStatusFromJson(JsonMap json) => HostStatus(
   todayCalls: json['today_calls'] as int?,
   kycRejectionReason: json['kyc_rejection_reason'] as String?,
   level: json['level'] as int?,
+  unverifiedCallsLeft: json['unverified_calls_left'] as int?,
   verificationStatus: json['verification_status'] as String? ?? 'not_applied',
   verificationNote: json['verification_note'] as String?,
   levelMaxRatePerMinute: json['level_max_rate_per_minute'] as int?,

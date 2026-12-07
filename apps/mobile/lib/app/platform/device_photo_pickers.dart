@@ -1,28 +1,32 @@
 import 'dart:typed_data';
 
+import 'package:dashuri_core/dashuri_core.dart';
 import 'package:feature_host/feature_host.dart' as host;
 import 'package:feature_profile/feature_profile.dart' as profile;
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Picks one photo from the gallery, downscaled on-device (max 1600 px,
-/// JPEG quality 85) so uploads stay small. Returns null on cancel.
+import 'ai_image_check.dart';
+
+/// Picks one profile photo from the gallery. The original file is checked
+/// for AI-generator marks (throws [PhotoRejected]), then downscaled to a
+/// JPEG on the device (about 1600 px, quality 85), which also drops the
+/// photo's metadata, including any location. Returns null on cancel.
 Future<(List<int>, String)?> _pick(ImagePicker picker) async {
   final file = await picker.pickImage(
     source: ImageSource.gallery,
-    maxWidth: 1600,
-    maxHeight: 1600,
-    imageQuality: 85,
     requestFullMetadata: false,
   );
   if (file == null) return null;
-  final bytes = await file.readAsBytes();
-  final name = file.name.toLowerCase();
-  final type = name.endsWith('.png')
-      ? 'image/png'
-      : name.endsWith('.webp')
-      ? 'image/webp'
-      : 'image/jpeg';
-  return (bytes, type);
+  final original = await file.readAsBytes();
+  if (looksAiGenerated(original)) throw const PhotoRejected.aiGenerated();
+  final small = await FlutterImageCompress.compressWithList(
+    original,
+    minWidth: 1600,
+    minHeight: 1600,
+    quality: 85,
+  );
+  return (small, 'image/jpeg');
 }
 
 /// Profile (S02) photo picker backed by the platform photo picker.
@@ -55,9 +59,9 @@ final class DeviceHostPhotoPicker implements host.HostPhotoPicker {
   }
 }
 
-/// Verified Host evidence: a short front-camera face video and a camera
-/// photo of an ID document. Uploaded to a PRIVATE bucket for staff review;
-/// nothing is processed on the device.
+/// Verified Host evidence: a short front-camera face video and a live
+/// selfie, both from the camera (never the gallery). Uploaded to a PRIVATE
+/// bucket for staff review; nothing is processed on the device.
 final class DeviceVerificationMediaPicker
     implements host.VerificationMediaPicker {
   DeviceVerificationMediaPicker([ImagePicker? picker])
@@ -80,9 +84,10 @@ final class DeviceVerificationMediaPicker
   }
 
   @override
-  Future<host.PickedPhoto?> pickIdImage() async {
+  Future<host.PickedPhoto?> takeLivePhoto() async {
     final file = await _picker.pickImage(
       source: ImageSource.camera,
+      preferredCameraDevice: CameraDevice.front,
       maxWidth: 2000,
       maxHeight: 2000,
       imageQuality: 90,

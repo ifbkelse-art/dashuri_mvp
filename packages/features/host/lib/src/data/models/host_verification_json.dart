@@ -28,7 +28,7 @@ HostVerification hostVerificationFromJson(JsonMap json) {
     note: json['note'] as String?,
     evidence: evidence,
     requiredEvidence: required.isEmpty
-        ? const [EvidenceKind.faceVideo, EvidenceKind.idDocumentFront]
+        ? const [EvidenceKind.faceVideo, EvidenceKind.livePhoto]
         : required,
   );
 }

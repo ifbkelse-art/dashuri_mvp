@@ -1,3 +1,4 @@
+import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:flutter/material.dart';
@@ -123,8 +124,15 @@ class _ProfileFormState extends State<_ProfileForm> {
 
   Future<void> _addPhoto() async {
     final cubit = context.read<HostProfileSetupCubit>();
-    final photo = await widget.photoPicker!.pickPhoto();
-    if (photo != null) await cubit.addPhoto(photo);
+    try {
+      final photo = await widget.photoPicker!.pickPhoto();
+      if (photo != null) await cubit.addPhoto(photo);
+    } on PhotoRejected catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failureMessage(e.failure))));
+    }
   }
 
   @override

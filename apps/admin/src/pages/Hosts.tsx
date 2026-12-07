@@ -63,7 +63,7 @@ export function Hosts() {
       {tab === 'verified' ? (
         <>
           <p className="small" style={{ margin: 0, color: 'var(--text-2)', maxWidth: 760, lineHeight: 1.5 }}>
-            Verified Host: profile photos, a face video and ID evidence. Approval adds the badge and lets the host charge above 3,000 Diamonds/min, up to
+            Verified Host: profile photos, a face video and a live photo. Approval adds the badge and lets the host charge above 3,000 Diamonds/min, up to
             their level limit.
           </p>
           <div className="chips" role="group" aria-label="Filter by status">

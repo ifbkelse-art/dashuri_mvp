@@ -190,15 +190,22 @@ func (t callsTx) LockHost(hostID string) (calls.HostForCall, error) {
 	var h calls.HostForCall
 	err := t.tx.QueryRow(t.ctx, `
 		select h.state, h.is_available, h.rate_per_minute, a.status, a.age_eligible,
-		       h.verification_status = 'verified', `+idLifetimeXP("h.user_id")+`
+		       h.verification_status = 'verified', `+idLifetimeXP("h.user_id")+`,
+		       `+connectedCallsSQL("h.user_id")+`
 		  from hosting.hosts h join identity.accounts a on a.id = h.user_id
 		 where h.user_id = $1 for update of h`, hostID).
-		Scan(&h.State, &h.Available, &h.RatePerMinute, &h.AccountStatus, &h.AgeEligible, &h.Verified, &h.LifetimeXP)
+		Scan(&h.State, &h.Available, &h.RatePerMinute, &h.AccountStatus, &h.AgeEligible, &h.Verified, &h.LifetimeXP, &h.CallsReceived)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, nil
 	}
 	h.Exists = err == nil
 	return h, err
+}
+
+// connectedCallsSQL counts the calls a host received that actually connected
+// (missed and declined calls do not count).
+func connectedCallsSQL(hostColumn string) string {
+	return `(select count(*) from calls.calls cr where cr.receiver_id = ` + hostColumn + ` and cr.connected_at is not null)`
 }
 
 func (t callsTx) CapHostRate(hostID string, from, to int64, reason string) error {

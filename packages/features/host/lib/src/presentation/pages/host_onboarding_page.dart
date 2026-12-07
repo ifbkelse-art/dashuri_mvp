@@ -18,87 +18,87 @@ class HostOnboardingPage extends StatelessWidget {
   final HostModeEnter? hostModeEnter;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => BlocConsumer<HostApplicationCubit, HostApplicationState>(
-    listenWhen: (a, b) =>
-        a.appliedNow != b.appliedNow || a.failure != b.failure,
-    listener: (context, state) {
-      // A failed application is shown inline above the button (below): a
-      // floating SnackBar over the tall bottom bar could end up off screen
-      // at large text sizes, and this message must not vanish.
-      if (state.appliedNow) context.go(RoutePaths.hostAgreement);
-    },
-    builder: (context, state) {
-      final cubit = context.read<HostApplicationCubit>();
-      final Widget body;
-      Widget? bottom;
-      switch (state.status) {
-        case HostApplicationStatus.loading:
-          body = const LoadingView();
-        case HostApplicationStatus.loadFailed:
-          body = ErrorStateView(
-            title: "Couldn't load your application",
-            message: hostFailureMessage(state.failure!),
-            onRetry: cubit.load,
-          );
-        case HostApplicationStatus.ready || HostApplicationStatus.submitting:
-          final host = state.host ?? HostStatus.notApplied;
-          if (!host.hasApplied) {
-            body = const _Intro();
-            final failure = state.status == HostApplicationStatus.ready
-                ? state.failure
-                : null;
-            bottom = HostBottomBar(
-              children: [
-                if (failure != null) ...[
-                  InfoBanner(
-                    tone: InfoBannerTone.error,
-                    icon: Icons.info_outline,
-                    message: hostFailureMessage(failure),
-                  ),
-                  const SizedBox(height: DashuriTokens.space3),
-                ],
-                PrimaryButton(
-                  label: 'Start application',
-                  busy: state.status == HostApplicationStatus.submitting,
-                  onPressed: cubit.apply,
-                ),
-                const SizedBox(height: DashuriTokens.space2),
-                Text(
-                  'Women 18+ · Government ID and selfie verification required',
-                  style: Theme.of(context).textTheme.bodySmall,
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            );
-          } else {
-            body = _Steps(host: host);
-            bottom = HostBottomBar(
-              children: [
-                PrimaryButton(
-                  label: 'Continue',
-                  onPressed: () async {
-                    final router = GoRouter.of(context);
-                    // Approved: enter host mode first, or the router sends
-                    // the new host back to Discover (stale account).
-                    if (state.nextStep == HostApplicationStep.approved) {
-                      await hostModeEnter?.enter();
-                    }
-                    router.go(_routeFor(state.nextStep));
-                  },
-                ),
-              ],
-            );
+  Widget build(BuildContext context) =>
+      BlocConsumer<HostApplicationCubit, HostApplicationState>(
+        listenWhen: (a, b) =>
+            a.appliedNow != b.appliedNow || a.failure != b.failure,
+        listener: (context, state) {
+          // A failed application is shown inline above the button (below): a
+          // floating SnackBar over the tall bottom bar could end up off screen
+          // at large text sizes, and this message must not vanish.
+          if (state.appliedNow) context.go(RoutePaths.hostAgreement);
+        },
+        builder: (context, state) {
+          final cubit = context.read<HostApplicationCubit>();
+          final Widget body;
+          Widget? bottom;
+          switch (state.status) {
+            case HostApplicationStatus.loading:
+              body = const LoadingView();
+            case HostApplicationStatus.loadFailed:
+              body = ErrorStateView(
+                title: "Couldn't load your application",
+                message: hostFailureMessage(state.failure!),
+                onRetry: cubit.load,
+              );
+            case HostApplicationStatus.ready ||
+                HostApplicationStatus.submitting:
+              final host = state.host ?? HostStatus.notApplied;
+              if (!host.hasApplied) {
+                body = const _Intro();
+                final failure = state.status == HostApplicationStatus.ready
+                    ? state.failure
+                    : null;
+                bottom = HostBottomBar(
+                  children: [
+                    if (failure != null) ...[
+                      InfoBanner(
+                        tone: InfoBannerTone.error,
+                        icon: Icons.info_outline,
+                        message: hostFailureMessage(failure),
+                      ),
+                      const SizedBox(height: DashuriTokens.space3),
+                    ],
+                    PrimaryButton(
+                      label: 'Start application',
+                      busy: state.status == HostApplicationStatus.submitting,
+                      onPressed: cubit.apply,
+                    ),
+                    const SizedBox(height: DashuriTokens.space2),
+                    Text(
+                      '18+ only · No ID or approval needed',
+                      style: Theme.of(context).textTheme.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                );
+              } else {
+                body = _Steps(host: host);
+                bottom = HostBottomBar(
+                  children: [
+                    PrimaryButton(
+                      label: 'Continue',
+                      onPressed: () async {
+                        final router = GoRouter.of(context);
+                        // Approved: enter host mode first, or the router sends
+                        // the new host back to Discover (stale account).
+                        if (state.nextStep == HostApplicationStep.approved) {
+                          await hostModeEnter?.enter();
+                        }
+                        router.go(_routeFor(state.nextStep));
+                      },
+                    ),
+                  ],
+                );
+              }
           }
-      }
-      return Scaffold(
-        appBar: AppBar(),
-        body: body,
-        bottomNavigationBar: bottom,
+          return Scaffold(
+            appBar: AppBar(),
+            body: body,
+            bottomNavigationBar: bottom,
+          );
+        },
       );
-    },
-  );
 
   static String _routeFor(HostApplicationStep step) => switch (step) {
     HostApplicationStep.apply => RoutePaths.hostOnboarding,
@@ -209,14 +209,10 @@ class _Steps extends StatelessWidget {
     final agreementDone = !host.kycNotStarted;
     return HostFormBody(
       children: [
-        Text(
-          "Let's verify it's really you",
-          style: theme.textTheme.displaySmall,
-        ),
+        Text('Set up your hosting', style: theme.textTheme.displaySmall),
         const SizedBox(height: DashuriTokens.space2),
         Text(
-          'Every host is verified. It keeps you and the community safe. '
-          'You can leave and come back to any step.',
+          'A few quick steps. You can leave and come back to any of them.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -236,14 +232,11 @@ class _Steps extends StatelessWidget {
                 state: s(agreementDone, !agreementDone),
               ),
               HostTimelineStep(
-                title: 'Identity verification',
+                title: 'Start hosting',
                 subtitle: host.kycRejected
                     ? 'Needs attention'
-                    : 'Government ID, PAN and a live selfie, checked by our team',
-                state: s(
-                  host.kycApproved,
-                  host.kycInProgress || host.kycRejected,
-                ),
+                    : 'No ID or approval needed',
+                state: s(host.isApproved, agreementDone || host.kycRejected),
               ),
               HostTimelineStep(
                 title: 'Profile & rate',
@@ -269,7 +262,7 @@ class _Steps extends StatelessWidget {
             const SizedBox(width: DashuriTokens.space2),
             Expanded(
               child: Text(
-                'Your documents are never shown to customers.',
+                'No documents are collected to start hosting.',
                 style: theme.textTheme.bodySmall,
               ),
             ),

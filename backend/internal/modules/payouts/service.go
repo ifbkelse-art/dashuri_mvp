@@ -19,7 +19,7 @@ import (
 // Service implements host payouts:
 //
 //	Beans ledger → withdrawal request (Beans reserved at once) → eligibility
-//	(host approved, KYC approved, verified payout method) → finance review
+//	(active Verified Host, verified payout method) → finance review
 //	(approve / reject) → provider payout (RazorpayX, idempotent per attempt)
 //	→ webhook / poll confirmation → ledger (paid, or reversed / failed and
 //	then retried or released) → daily reconciliation.
@@ -138,7 +138,7 @@ func (s *Service) GetPayoutMethod(ctx context.Context, p auth.Principal) (Payout
 // SetPayoutMethod: PUT /v1/host/payout-method. The account number is sent to
 // the provider once and never stored (only the last four digits). The method
 // is usable after the provider validation completes AND finance approves the
-// bank-registered name against the host's verified identity.
+// name on it. No identity check is needed to add one (founder, 7 Dec 2026).
 func (s *Service) SetPayoutMethod(ctx context.Context, p auth.Principal, in PayoutMethodRequest) (PayoutMethod, error) {
 	if err := s.ready(); err != nil {
 		return PayoutMethod{}, err
@@ -146,15 +146,15 @@ func (s *Service) SetPayoutMethod(ctx context.Context, p auth.Principal, in Payo
 	if p.Restricted() {
 		return PayoutMethod{}, apperr.BusinessRule("account_restricted", "this account is restricted")
 	}
-	if s.manual() && in.Method != "vpa" {
+	if hp, ok := s.deps.Provider.(HandPaid); ok && in.Method == "bank_account" && !hp.BankAccounts() {
 		return PayoutMethod{}, apperr.BusinessRule("upi_only", "payouts go to a UPI id for now; add your UPI id")
 	}
 	el, err := s.deps.Repo.Eligibility(ctx, p.UserID)
 	if err != nil {
 		return PayoutMethod{}, apperr.Internal(err)
 	}
-	if !el.HostApproved || !el.KYCApproved {
-		return PayoutMethod{}, apperr.BusinessRule("kyc_required", "host verification must be approved first")
+	if !el.HostApproved {
+		return PayoutMethod{}, apperr.BusinessRule("host_not_active", "only active hosts can add a payout method")
 	}
 	open, err := s.deps.Repo.HasOpenWithdrawal(ctx, p.UserID)
 	if err != nil {
@@ -242,7 +242,7 @@ func (s *Service) providerErr(ctx context.Context, op string, err error) error {
 
 // RequestWithdrawal: POST /v1/host/withdrawals.
 //  1. 503 payouts_not_enabled until PAYOUTS_ENABLED (checked first: no Beans move).
-//  2. Account not restricted; host approved with KYC; payout method verified.
+//  2. Account not restricted; active Verified Host; payout method verified.
 //  3. One transaction: lock bean_available; one open withdrawal per host;
 //     MinWithdrawalBeans ≤ beans ≤ available; post ledger.WithdrawalRequested
 //     (Beans reserved) and insert the withdrawal (status requested).
@@ -264,8 +264,11 @@ func (s *Service) RequestWithdrawal(ctx context.Context, p auth.Principal, in Wi
 	if err != nil {
 		return Withdrawal{}, apperr.Internal(err)
 	}
-	if !el.HostApproved || !el.KYCApproved {
-		return Withdrawal{}, apperr.BusinessRule("kyc_required", "host verification must be approved first")
+	if !el.HostApproved {
+		return Withdrawal{}, apperr.BusinessRule("host_not_active", "only active hosts can withdraw")
+	}
+	if !el.Verified {
+		return Withdrawal{}, apperr.BusinessRule("verification_required", "complete Verified Host verification before withdrawing")
 	}
 	if !el.PayoutVerified {
 		return Withdrawal{}, apperr.BusinessRule("payout_method_missing", "add and verify a payout method first")
@@ -358,8 +361,11 @@ func (s *Service) riskCheck(ctx context.Context, w WithdrawalRecord) (Eligibilit
 	if !el.AccountActive {
 		return el, BeneficiaryRecord{}, apperr.BusinessRule("account_restricted", "the host account is restricted, suspended or banned")
 	}
-	if !el.HostApproved || !el.KYCApproved {
-		return el, BeneficiaryRecord{}, apperr.BusinessRule("kyc_required", "the host is no longer approved / KYC verified")
+	if !el.HostApproved {
+		return el, BeneficiaryRecord{}, apperr.BusinessRule("host_not_active", "the host is no longer active")
+	}
+	if !el.Verified {
+		return el, BeneficiaryRecord{}, apperr.BusinessRule("verification_required", "the host is not a Verified Host")
 	}
 	if !el.PayoutVerified {
 		return el, BeneficiaryRecord{}, apperr.BusinessRule("payout_method_missing", "the host has no verified payout method")

@@ -44,6 +44,7 @@ type AdminWithdrawalRow struct {
 	VPA             *string    `json:"vpa"`
 	PayoutVerified  bool       `json:"payout_verified"`
 	KycState        *string    `json:"kyc_state"`
+	Verification    *string    `json:"verification_status"`
 	HostState       *string    `json:"host_state"`
 	AccountStatus   *string    `json:"account_status"`
 	LastAttemptStat *string    `json:"last_attempt_status"`
@@ -53,8 +54,11 @@ type AdminWithdrawalRow struct {
 type AdminAttempt struct {
 	Id       string `json:"id"`
 	Provider string `json:"provider"`
-	// PayTo is the UPI id finance must pay (manual payouts only).
+	// PayTo is the UPI id or bank account number finance must pay, and
+	// PayToIFSC the bank's IFSC (manual payouts only).
 	PayTo            *string    `json:"pay_to,omitempty"`
+	PayToIFSC        *string    `json:"pay_to_ifsc,omitempty"`
+	FundAccountID    string     `json:"-"`
 	ProviderPayoutId *string    `json:"provider_payout_id"`
 	Status           string     `json:"status"`
 	Mode             string     `json:"mode"`
@@ -160,6 +164,23 @@ func (s *Service) AdminWithdrawalDetail(ctx context.Context, id string) (AdminWi
 	}
 	if !ok {
 		return d, apperr.NotFound("withdrawal")
+	}
+	if hp, ok := s.deps.Provider.(HandPaid); ok {
+		for i := range d.Attempts {
+			at := &d.Attempts[i]
+			if at.Provider != ManualProvider {
+				continue
+			}
+			payTo, ifsc, ok := hp.Destination(at.FundAccountID)
+			if !ok {
+				slog.ErrorContext(ctx, "manual payout destination cannot be read", "attempt_id", at.Id)
+				continue
+			}
+			at.PayTo = &payTo
+			if ifsc != "" {
+				at.PayToIFSC = &ifsc
+			}
+		}
 	}
 	return d, nil
 }

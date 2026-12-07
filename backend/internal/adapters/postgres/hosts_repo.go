@@ -45,13 +45,14 @@ func (r HostsRepo) Host(ctx context.Context, userID string) (hosts.HostRow, erro
 		    (select k.reason from hosting.kyc_sessions k where k.host_id = h.user_id and k.status = 'rejected'
 		      order by coalesce(k.completed_at, k.created_at) desc limit 1) end,
 		  h.verification_status,
+		  `+connectedCallsSQL("h.user_id")+`,
 		  (select case when h.verification_status = 'info_required' then va.info_request
 		               when h.verification_status in ('rejected','suspended','revoked') then va.decision_reason end
 		     from hosting.verification_applications va where va.host_id = h.user_id
 		    order by va.submitted_at desc limit 1),
 		  `+r.openSessionColumns()+`
 		from hosting.hosts h where h.user_id = $1`, userID).Scan(&h.State, &h.KycState, &h.IsAvailable,
-		&h.RatePerMinute, &h.KycRejectionReason, &h.VerificationStatus, &h.VerificationNote, &h.OnlineSessionID, &h.OnlineSince)
+		&h.RatePerMinute, &h.KycRejectionReason, &h.VerificationStatus, &h.CallsReceived, &h.VerificationNote, &h.OnlineSessionID, &h.OnlineSince)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, nil
 	}
@@ -129,6 +130,23 @@ func (r HostsRepo) StartKyc(ctx context.Context, userID, sessionID, provider str
 		return err
 	})
 	return out, err
+}
+
+// SelfActivate: see hosts.Repository.
+func (r HostsRepo) SelfActivate(ctx context.Context, userID string, at time.Time) error {
+	return r.Tx.WithTx(ctx, pgx.ReadCommitted, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `update hosting.hosts set state = 'approved', approved_at = coalesce(approved_at, $2)
+			where user_id = $1 and state in ('applied','kyc_pending') and kyc_state <> 'rejected'`, userID, at)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `update identity.accounts
+			set roles = case when 'host' = any(roles) then roles else array_append(roles, 'host') end
+			where id = $1`, userID); err != nil {
+			return err
+		}
+		return callsAudit(ctx, tx, userID, "host.self_activated", userID, nil)
+	})
 }
 
 func (r HostsRepo) SetAvailability(ctx context.Context, userID string, available bool, at time.Time) error {

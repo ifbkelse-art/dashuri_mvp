@@ -38,7 +38,7 @@ export interface VerificationQueueItem {
 
 export interface EvidenceItem {
   id: string;
-  kind: 'face_video' | 'id_document_front' | 'id_document_back';
+  kind: 'face_video' | 'live_photo' | 'id_document_front' | 'id_document_back';
   submitted: boolean;
   uploaded_at: string | null;
 }
@@ -75,6 +75,7 @@ export type VerificationAction =
   | 'start_review'
   | 'request_info'
   | 'approve'
+  | 'under_age'
   | 'reject'
   | 'suspend'
   | 'reinstate'

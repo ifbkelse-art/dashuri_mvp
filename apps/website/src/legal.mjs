@@ -123,7 +123,8 @@ export const legalPages = [
 <tr><td>Reports, blocks, appeals and complaints</td><td>Safety, enforcement and handling your complaints.</td></tr>
 <tr><td>Device data: push token, a hashed device identifier, Google Play Integrity results, app version</td><td>Notifications, preventing abuse of offers and fake devices, security.</td></tr>
 <tr><td>Technical logs: IP address, request times, errors</td><td>Security, fraud prevention and fixing problems.</td></tr>
-<tr><td>Hosts only: identity document details checked during activation, availability, price, earnings; and, when payouts start, PAN and bank or UPI details</td><td>Verifying identity and age, paying hosts, tax deduction and reporting required by law.</td></tr>
+<tr><td>Hosts only: availability, price and earnings; and, when payouts start, PAN and bank or UPI details</td><td>Running hosting, paying hosts, tax deduction and reporting required by law.</td></tr>
+<tr><td>Verified Host badge (optional to host, needed to withdraw): a short face video and a live photo</td><td>Our reviewers compare them with your profile photos to stop impersonation, and check that you appear to be 18 or older. Seen only by reviewers, deleted 90 days after a decision; we do not create face templates.</td></tr>
 </tbody>
 </table>
 <p>We do not sell your personal data, show third-party advertising or use advertising trackers. We do not use your data to train AI models.</p>`],
@@ -200,7 +201,7 @@ export const legalPages = [
       ['Prevention', `
 <ul>
 <li>Every user must confirm a date of birth of 18 or older; under-18 declarations are refused.</li>
-<li>Hosts complete an identity and age check before they can take calls.</li>
+<li>Profile photos are reviewed before they are shown, and hosts can earn a Verified badge by sending a face video and a live photo that our reviewers compare.</li>
 <li>Still frames from the first minutes of each call are checked automatically for nudity, and flagged calls can be ended immediately.</li>
 <li>Messages block the sharing of contact details that could move a conversation off the platform.</li>
 <li>Our reviewers look for signs of a minor or of grooming in every report they handle.</li>
@@ -274,7 +275,7 @@ export const legalPages = [
     summary: 'The terms for hosts: independent status, earnings in Beans, withdrawals, tax and conduct.',
     sections: [
       ['1. This agreement', '<p>This Host Agreement is between you and {operator}, {address} (“Dashuri”). It applies in addition to the <a href="/terms/">Terms of Service</a>, the <a href="/community-guidelines/">Community Guidelines</a> and the <a href="/privacy/">Privacy Policy</a>. You accept it in the app when you apply to host.</p>'],
-      ['2. Eligibility and activation', '<p>You must be 18 or older, live in India and complete our identity and age check. We review every application by hand and may accept or decline it. You must keep your details true and tell us if they change.</p>'],
+      ['2. Eligibility and activation', '<p>You must be 18 or older and live in India. No prior approval is needed to start hosting; we may refuse, suspend or end hosting if you break this agreement or the Community Guidelines. You must use your own photos, not another person’s or AI-generated ones. The Verified Host badge is optional and needs a face video and a live photo that match your profile. We may ask for identity documents before paying out earnings. You must keep your details true and tell us if they change.</p>'],
       ['3. Independent status', '<p>You are an independent service provider, not an employee, agent or partner of Dashuri. You decide whether, when and for how long you are available, and which calls you take. Nothing in this agreement creates employment. You are free to work on other platforms.</p>'],
       ['4. Your price', '<p>You set your price in Diamonds per minute within the limits the app shows for your level. A new price applies to new calls only. We may lower a price that is above your current limit, and we tell you when we do.</p>'],
       ['5. Earnings in Beans', `
@@ -287,14 +288,15 @@ export const legalPages = [
       ['6. Withdrawals', `
 <p>Withdrawals are not yet available. When they open (we will announce it in the app):</p>
 <ul>
+<li>you must first be a Verified Host (until then you can take only a limited number of calls): you send a short face video and a live photo, and our reviewers check that the faces match and that you appear to be 18 or older. We do not collect identity documents;</li>
 <li>Beans become withdrawable 7 days after you earn them;</li>
 <li>withdrawals are processed weekly, with a minimum of ₹500;</li>
-<li>payment goes only to a bank account or UPI ID in your own name, after a PAN check.</li>
+<li>payment goes only to a bank account or UPI ID in your own name.</li>
 </ul>
 <p>We may hold a withdrawal while we investigate suspected fraud or a breach of the rules, and tell you why.</p>`],
       ['7. Tax', '<p>You are responsible for your own income tax and, where it applies to you, GST registration. We deduct or collect tax at source from payouts where income-tax or GST law requires it, deposit it with the government and give you the related certificates. PAN is mandatory for withdrawals; without it, tax may be deducted at a higher rate.</p>'],
       ['8. Conduct', '<p>You must follow the Community Guidelines in every call and message. In particular: no nudity or sexual content, no sexual services, no meetings or payments outside Dashuri, no sharing of contact details, and no calls with anyone who appears to be under 18 (end the call and report it). Breaking these rules can lead to removal of earnings from the calls concerned, suspension or a ban.</p>'],
-      ['9. Your data', '<p>We use your identity, call and earnings data to verify you, pay you, meet tax obligations and keep calls safe, as described in the <a href="/privacy/">Privacy Policy</a>.</p>'],
+      ['9. Your data', '<p>We use your profile, verification, call and earnings data to pay you, meet tax obligations and keep calls safe, as described in the <a href="/privacy/">Privacy Policy</a>.</p>'],
       ['10. Ending this agreement', '<p>You can stop hosting at any time. We may end this agreement under the Terms of Service. Withdrawable Beans earned under the rules remain payable once withdrawals are available; you cannot delete your account while you still have Beans, so withdraw them first.</p>'],
       ['11. Contact', '<p>Host questions: <a href="mailto:{email}">{email}</a>.</p>'],
     ],

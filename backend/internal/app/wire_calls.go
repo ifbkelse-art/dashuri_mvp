@@ -16,11 +16,12 @@ func wireCalls(env wiring.Env) *calls.Service { return BuildCalls(env) }
 // video_not_configured; without a database the service returns 503.
 func BuildCalls(env wiring.Env) *calls.Service {
 	d := calls.Deps{
-		Rules:        env.Rules,
-		Video:        stream.New(env.Config.StreamAPIKey, env.Config.StreamAPISecret, env.HTTP),
-		Clock:        env.Clock,
-		ProviderName: "stream",
-		APIKey:       env.Config.StreamAPIKey,
+		Rules:               env.Rules,
+		Video:               stream.New(env.Config.StreamAPIKey, env.Config.StreamAPISecret, env.HTTP),
+		Clock:               env.Clock,
+		UnverifiedCallLimit: env.Config.UnverifiedHostCallLimit,
+		ProviderName:        "stream",
+		APIKey:              env.Config.StreamAPIKey,
 	}
 	if env.Realtime != nil {
 		d.Realtime = env.Realtime

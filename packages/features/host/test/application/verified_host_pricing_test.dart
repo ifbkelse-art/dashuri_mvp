@@ -246,7 +246,7 @@ void main() {
         ),
         VerificationEvidence(
           id: 'e2',
-          kind: EvidenceKind.idDocumentFront,
+          kind: EvidenceKind.livePhoto,
           submitted: false,
         ),
       ],
@@ -277,7 +277,7 @@ void main() {
           {'id': 'a', 'kind': 'face_video', 'submitted': true},
           {'id': 'b', 'kind': 'selfie', 'submitted': false},
         ],
-        'required_evidence': ['face_video', 'id_document_front'],
+        'required_evidence': ['face_video', 'live_photo'],
       });
       expect(v.evidence, hasLength(1));
       expect(v.note, 'Please re-take the video');

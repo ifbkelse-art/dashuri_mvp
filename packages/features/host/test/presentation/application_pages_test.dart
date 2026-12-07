@@ -83,7 +83,7 @@ void main() {
         () => getStatus(any()),
       ).thenAnswer((_) async => const Success(kycPendingHost));
       await pumpHostPage(tester, page(), size: tablet);
-      expect(find.text("Let's verify it's really you"), findsOneWidget);
+      expect(find.text('Set up your hosting'), findsOneWidget);
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text('stub:/host/verification'), findsOneWidget);
@@ -136,13 +136,13 @@ void main() {
     );
 
     for (final MapEntry(key: name, value: size) in testSizes.entries) {
-      testWidgets('manual verification step at $name', (tester) async {
+      testWidgets('ready-to-host step at $name', (tester) async {
         when(
           () => getStatus(any()),
         ).thenAnswer((_) async => const Success(appliedHost));
         await pumpHostPage(tester, page(), size: size);
-        expect(find.text('Verify your identity'), findsOneWidget);
-        expect(find.text('Manual review'), findsOneWidget);
+        expect(find.text('Ready to host'), findsOneWidget);
+        expect(find.text('Start hosting'), findsOneWidget);
       });
     }
 
@@ -158,7 +158,7 @@ void main() {
             const Success(KycSession(sessionId: 'kyc_1', redirectUrl: null)),
       );
       await pumpHostPage(tester, page());
-      await tester.tap(find.text('Request verification'));
+      await tester.tap(find.text('Start hosting'));
       await tester.pumpAndSettle();
       expect(find.text('stub:/host/profile-setup?flow=apply'), findsOneWidget);
     });
@@ -171,7 +171,7 @@ void main() {
         await pumpHostPage(tester, page(), size: size);
         expect(find.text("You're almost there"), findsOneWidget);
         expect(
-          find.text('Our team will contact you to verify your ID'),
+          find.text('Our team is checking your application'),
           findsOneWidget,
         );
       });
@@ -181,7 +181,7 @@ void main() {
           () => getStatus(any()),
         ).thenAnswer((_) async => const Success(kycRejectedHost));
         await pumpHostPage(tester, page(), size: size);
-        expect(find.text('Verification needs attention'), findsOneWidget);
+        expect(find.text('Application needs attention'), findsOneWidget);
         expect(find.textContaining('did not match'), findsOneWidget);
       });
 

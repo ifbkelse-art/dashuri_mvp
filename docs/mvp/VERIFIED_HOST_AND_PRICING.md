@@ -2,6 +2,8 @@
 
 Founder spec "DASHURI — VERIFIED HOST SYSTEM & LEVEL-BASED DIAMOND PRICING", as built. Decision record: ADR-014. Migration: `supabase/migrations/20261123000300_verified_hosts_and_level_pricing.sql`. Rule set: `2026-11-23-verified-pricing`.
 
+**Changed 7 Dec 2026 (founder):** hosting needs no approval (`HOST_APPROVAL_REQUIRED=false`; accepting the host agreement activates the host, `kyc_state` stays as it was, so payouts still need an identity check). Verified Host evidence is a face video and a live in-app photo, compared by staff with the profile photos; no ID documents. The app refuses gallery pictures that carry AI-generator marks (`apps/mobile/lib/app/platform/ai_image_check.dart`; a deterrent only). Where the text below says ID document or KYC approval, this note replaces it.
+
 ## 1. Two separate statuses
 
 | | Hosting approval (existing) | Verified Host (new) |

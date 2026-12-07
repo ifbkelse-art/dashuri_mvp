@@ -104,6 +104,10 @@ func (s *Service) status(ctx context.Context, userID string) (HostStatus, error)
 	}
 	out.VerificationStatus, out.IsVerified, out.VerificationNote = h.VerificationStatus, verified, h.VerificationNote
 	out.MaxRatePerMinute = r.EligibleMaxRate(level, verified)
+	if lim := s.deps.UnverifiedCallLimit; lim > 0 && !verified {
+		left := max(lim-h.CallsReceived, 0)
+		out.UnverifiedCallsLeft = &left
+	}
 	// The price customers pay on the next call: the stored rate, capped to
 	// current eligibility (call creation persists the same cap).
 	out.RatePerMinute = r.CapRate(h.RatePerMinute, level, verified)
@@ -158,6 +162,9 @@ func (s *Service) StartKyc(ctx context.Context, p auth.Principal) (KycSession, e
 	if h.State == "suspended" {
 		return KycSession{}, apperr.BusinessRule("account_restricted", "hosting is suspended")
 	}
+	if !s.deps.ApprovalRequired {
+		return s.selfActivate(ctx, p, h.KycState)
+	}
 	sid, redirect, err := s.deps.KYC.StartSession(ctx, p.UserID)
 	if err != nil {
 		return KycSession{}, apperr.Unavailable("kyc_unavailable", "verification could not be started")
@@ -171,6 +178,24 @@ func (s *Service) StartKyc(ctx context.Context, p auth.Principal) (KycSession, e
 		out.RedirectUrl = &redirect
 	}
 	return out, nil
+}
+
+// selfActivate is StartKyc without a staff review: the app calls it after
+// the host agreement, and the host is approved at once.
+func (s *Service) selfActivate(ctx context.Context, p auth.Principal, kycState string) (KycSession, error) {
+	if !p.AgeEligible {
+		return KycSession{}, apperr.BusinessRule("not_age_eligible", "hosts must be 18 or older")
+	}
+	if p.Restricted() {
+		return KycSession{}, apperr.BusinessRule("account_restricted", "this account cannot host")
+	}
+	if kycState == "rejected" {
+		return KycSession{}, apperr.BusinessRule("kyc_rejected", "our team did not approve this account to host")
+	}
+	if err := s.deps.Repo.SelfActivate(ctx, p.UserID, s.deps.Clock.Now()); err != nil {
+		return KycSession{}, mapErr(err)
+	}
+	return KycSession{SessionId: "self-activated"}, nil
 }
 
 func (s *Service) approvedHost(ctx context.Context, p auth.Principal) error {
@@ -194,6 +219,15 @@ func (s *Service) SetAvailability(ctx context.Context, p auth.Principal, in SetA
 	}
 	if in.IsAvailable && p.Restricted() {
 		return HostStatus{}, apperr.BusinessRule("account_restricted", "calls are restricted on this account")
+	}
+	if lim := s.deps.UnverifiedCallLimit; in.IsAvailable && lim > 0 {
+		h, err := s.deps.Repo.Host(ctx, p.UserID)
+		if err != nil {
+			return HostStatus{}, mapErr(err)
+		}
+		if h.VerificationStatus != VerificationVerified && h.CallsReceived >= lim {
+			return HostStatus{}, apperr.BusinessRule("unverified_call_limit", "get verified to take more calls")
+		}
 	}
 	if err := s.deps.Repo.SetAvailability(ctx, p.UserID, in.IsAvailable, s.deps.Clock.Now()); err != nil {
 		return HostStatus{}, mapErr(err)

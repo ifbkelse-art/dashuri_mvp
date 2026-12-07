@@ -30,8 +30,7 @@ abstract final class VerificationStatuses {
 /// ever sees ids and kinds, never URLs.
 enum EvidenceKind {
   faceVideo('face_video', 'Face video'),
-  idDocumentFront('id_document_front', 'ID document (front)'),
-  idDocumentBack('id_document_back', 'ID document (back, optional)');
+  livePhoto('live_photo', 'Live photo');
 
   const EvidenceKind(this.wire, this.label);
 
@@ -68,7 +67,7 @@ final class HostVerification extends Equatable {
     this.evidence = const [],
     this.requiredEvidence = const [
       EvidenceKind.faceVideo,
-      EvidenceKind.idDocumentFront,
+      EvidenceKind.livePhoto,
     ],
   });
 

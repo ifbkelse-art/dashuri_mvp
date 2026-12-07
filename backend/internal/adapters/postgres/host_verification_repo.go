@@ -135,6 +135,23 @@ func (r HostsRepo) ChangeVerification(ctx context.Context, hostID string, decide
 				return errors.New("hosts: evidence changed during submission")
 			}
 		}
+		if ch.SuspendAccount {
+			if _, err := tx.Exec(ctx, `update identity.accounts set status = 'suspended'
+				where id = $1 and status in ('active','restricted')`, hostID); err != nil {
+				return err
+			}
+			// An enforcement row so the account can appeal like any suspension.
+			if _, err := tx.Exec(ctx, `insert into safety.enforcement_actions (user_id, action, reason, created_at)
+				values ($1, 'suspend', $2, $3)`, hostID, "appears to be under 18: "+ch.Reason, ch.At); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `select set_config('dashuri.offline_reason', 'host_ineligible', true)`); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `update hosting.hosts set is_available = false where user_id = $1`, hostID); err != nil {
+				return err
+			}
+		}
 		// Price cap first: the CHECK constraint refuses a non-verified status
 		// while the stored rate is above 3,000.
 		details := map[string]any{"application_id": appID, "from": from, "to": ch.HostStatus}
@@ -143,6 +160,9 @@ func (r HostsRepo) ChangeVerification(ctx context.Context, hostID string, decide
 				return err
 			}
 			details["rate_capped_from"], details["rate_capped_to"] = st.Pricing.RatePerMinute, *ch.CapRateTo
+		}
+		if ch.SuspendAccount {
+			details["account_suspended"] = "under_age"
 		}
 		if _, err := tx.Exec(ctx, `update hosting.hosts set verification_status = $2, verification_changed_at = $3,
 			verified_at = case when $2 = 'verified' then coalesce(case when verification_status = 'verified' then verified_at end, $3)

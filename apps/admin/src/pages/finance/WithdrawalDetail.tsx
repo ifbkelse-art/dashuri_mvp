@@ -81,8 +81,8 @@ export function WithdrawalDetail() {
   const blockers = w
     ? [
         w.account_status !== 'active' && `Host account is ${w.account_status}`,
-        w.kyc_state !== 'approved' && 'Host KYC is not approved',
         !w.payout_verified && 'Payout method is not verified',
+        w.verification_status !== 'verified' && 'Host is not a Verified Host',
       ].filter(Boolean)
     : [];
   return (
@@ -165,18 +165,24 @@ export function WithdrawalDetail() {
 
           {manualLive && (
             <section className="card" aria-labelledby="pay-by-upi">
-              <h2 id="pay-by-upi">Pay by UPI</h2>
+              <h2 id="pay-by-upi">{manualLive.pay_to_ifsc ? 'Pay by bank transfer' : 'Pay by UPI'}</h2>
               <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
                 <li>
-                  In your bank app (SBI), pay <strong>{formatRupeesFromPaise(manualLive.amount_paise)}</strong> to UPI id{' '}
-                  <strong>{manualLive.pay_to ?? '—'}</strong>{' '}
+                  In your bank app (SBI), pay <strong>{formatRupeesFromPaise(manualLive.amount_paise)}</strong> to {manualLive.pay_to_ifsc ? 'account number' : 'UPI id'}{' '}
+                  <strong>{manualLive.pay_to ?? '—'}</strong>
+                  {manualLive.pay_to_ifsc && (
+                    <>
+                      {' '}
+                      with IFSC <strong>{manualLive.pay_to_ifsc}</strong>
+                    </>
+                  )}{' '}
                   {manualLive.pay_to && (
                     <button type="button" className="btn btn-outline" onClick={() => void navigator.clipboard?.writeText(manualLive.pay_to ?? '')}>
-                      Copy UPI id
+                      {manualLive.pay_to_ifsc ? 'Copy account number' : 'Copy UPI id'}
                     </button>
                   )}
                 </li>
-                <li>Check the name your UPI app shows matches {w.host_name ?? 'the host'} before you pay.</li>
+                <li>Check the name your bank or UPI app shows matches {w.host_name ?? 'the host'} before you pay.</li>
                 <li>Copy the UTR / transaction reference from the bank's receipt and record it below.</li>
               </ol>
               {canAct ? (
@@ -210,7 +216,7 @@ export function WithdrawalDetail() {
               d.data.attempts.map((a) => (
                 <div key={a.id} className="row small" style={{ justifyContent: 'space-between' }}>
                   <span>
-                    {formatDateTime(a.created_at)} · {a.mode} · {formatRupeesFromPaise(a.amount_paise)} · {a.provider === 'manual' ? `manual UPI${a.pay_to ? ` to ${a.pay_to}` : ''}` : (a.provider_payout_id ?? 'awaiting RazorpayX')}
+                    {formatDateTime(a.created_at)} · {a.mode} · {formatRupeesFromPaise(a.amount_paise)} · {a.provider === 'manual' ? `manual${a.pay_to ? ` to ${a.pay_to}${a.pay_to_ifsc ? ` (${a.pay_to_ifsc})` : ''}` : ''}` : (a.provider_payout_id ?? 'awaiting RazorpayX')}
                     {a.utr ? ` · UTR ${a.utr}` : ''}
                     {a.fees_paise != null ? ` · fee ${formatRupeesFromPaise(a.fees_paise)}` : ''}
                     {a.failure_reason ? ` · ${a.failure_reason}` : ''}

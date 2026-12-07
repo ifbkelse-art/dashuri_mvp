@@ -112,7 +112,7 @@ function hosts(site) {
     <p class="eyebrow">What you need</p>
     <ul class="checks">
       <li>You are 18 or older and live in India.</li>
-      <li>A government ID for a one-time identity check.</li>
+      <li>Your own photos. No ID is needed to start.</li>
       <li>A phone with a front camera and a steady internet connection.</li>
       <li>You agree to the <a href="/host-agreement/">Host Agreement</a> and <a href="/community-guidelines/">Community Guidelines</a>.</li>
     </ul>
@@ -122,7 +122,7 @@ function hosts(site) {
 <section class="section"><div class="wrap">
   <div class="section-head"><p class="eyebrow">How hosting works</p><h2 class="h2">From application to your first call</h2></div>
   <div class="grid grid-2">
-    ${card('id', 'Apply in the app', 'Fill in your host profile and complete the ID check. Our team reviews every application by hand.')}
+    ${card('id', 'Start in the app', 'Accept the host agreement, add your photos and rate, and you can go online. A Verified badge is optional.')}
     ${card('clock', 'Go online when you want', 'Switch to available whenever you are free. Callers see that you are online and can call you.')}
     ${card('coin', 'Set your rate', 'Choose your price per minute. The highest rate you can set grows as your level grows.')}
     ${card('video', 'Earn Beans', 'You earn Beans for the minutes you talk. Your earnings screen shows every call.')}

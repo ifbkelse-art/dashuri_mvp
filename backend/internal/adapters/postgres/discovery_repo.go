@@ -18,6 +18,17 @@ type DiscoveryRepo struct {
 	// ArrivalPhotos reads the current approved arrival photo of an open
 	// online session (migration 20261126000100).
 	ArrivalPhotos bool
+	// UnverifiedCallLimit hides hosts who are not verified once they have
+	// taken that many calls. 0 means no limit.
+	UnverifiedCallLimit int
+}
+
+// within is the discovery condition for the unverified call limit.
+func (r DiscoveryRepo) within() string {
+	if r.UnverifiedCallLimit <= 0 {
+		return ``
+	}
+	return fmt.Sprintf(` and (h.verification_status = 'verified' or %s < %d)`, connectedCallsSQL("h.user_id"), r.UnverifiedCallLimit)
 }
 
 var _ discovery.Repository = DiscoveryRepo{}
@@ -107,7 +118,7 @@ func (r DiscoveryRepo) ListHosts(ctx context.Context, q discovery.ListQuery) ([]
 	   and ($2::text = '' or $2::text = any(p.languages))
 	   and ($3::text = '' or p.city_id = $3::text)
 	   and ($10::text = '' or ($10::text = 'verified') = (h.verification_status = 'verified'))
-	   and $9::bigint >= 0`, r.ArrivalPhotos), k1, k2, idHostColumns)
+	   and $9::bigint >= 0`+r.within(), r.ArrivalPhotos), k1, k2, idHostColumns)
 	var after bool
 	var a1, a2 int64
 	afterID := "00000000-0000-0000-0000-000000000000"
@@ -131,7 +142,7 @@ func (r DiscoveryRepo) ListHosts(ctx context.Context, q discovery.ListQuery) ([]
 }
 
 func (r DiscoveryRepo) Host(ctx context.Context, viewerID, hostID string) (discovery.HostRow, error) {
-	h, err := idScanHost(r.Pool.QueryRow(ctx, `select `+idHostColumns+` from (`+idHostCandidates(`and h.user_id = $2::uuid`, r.ArrivalPhotos)+`) x`, viewerID, hostID))
+	h, err := idScanHost(r.Pool.QueryRow(ctx, `select `+idHostColumns+` from (`+idHostCandidates(`and h.user_id = $2::uuid`+r.within(), r.ArrivalPhotos)+`) x`, viewerID, hostID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, discovery.ErrNotFound
 	}
@@ -146,6 +157,6 @@ func (r DiscoveryRepo) Host(ctx context.Context, viewerID, hostID string) (disco
 
 func (r DiscoveryRepo) OnlineCount(ctx context.Context, viewerID string) (int, error) {
 	var n int
-	err := r.Pool.QueryRow(ctx, `select count(*) from (`+idHostCandidates(`and h.user_id <> $1::uuid`, false)+`) x where online or busy`, viewerID).Scan(&n)
+	err := r.Pool.QueryRow(ctx, `select count(*) from (`+idHostCandidates(`and h.user_id <> $1::uuid`+r.within(), false)+`) x where online or busy`, viewerID).Scan(&n)
 	return n, err
 }

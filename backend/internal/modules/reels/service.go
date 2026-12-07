@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -520,6 +521,17 @@ func (s *Service) forYou(ctx context.Context, repo Repository, p auth.Principal,
 	if err != nil {
 		return Page[Reel]{}, internal(err)
 	}
+	// Guide reels never compete in the ranking: they lead the first page
+	// until watched, and then leave For you for good.
+	var guides []string
+	if guide := s.deps.GuideCreatorID; isUUID(guide) {
+		cands = slices.DeleteFunc(cands, func(c reelsrank.Candidate) bool { return c.CreatorID == guide })
+		if cur == nil {
+			if guides, err = repo.UnseenGuides(ctx, p.UserID, guide, FeedPageMax); err != nil {
+				return Page[Reel]{}, internal(err)
+			}
+		}
+	}
 	ranked := reelsrank.Rank(cands, reelsrank.Viewer{Languages: langs}, asOf, reelsrank.DefaultWeights)
 	page := reelsrank.After(ranked, cur, limit+1)
 	out := Page[Reel]{Items: []Reel{}}
@@ -530,9 +542,9 @@ func (s *Service) forYou(ctx context.Context, repo Repository, p auth.Principal,
 		out.NextCursor = &next
 	}
 	page = reelsrank.Diversify(page)
-	ids := make([]string, len(page))
-	for i, r := range page {
-		ids[i] = r.VideoID
+	ids := guides
+	for _, r := range page {
+		ids = append(ids, r.VideoID)
 	}
 	rows, err := repo.VideosByIDs(ctx, p.UserID, ids)
 	if err != nil {

@@ -92,7 +92,7 @@ func (e vEnv) moderator(t *testing.T) auth.Principal {
 func (e vEnv) verify(t *testing.T, hostID string, hp, mod auth.Principal) {
 	t.Helper()
 	face, _ := e.svc.CreateEvidenceUpload(e.ctx, hp, hosts.EvidenceUploadRequest{Kind: "face_video", ContentType: "video/mp4"})
-	id, _ := e.svc.CreateEvidenceUpload(e.ctx, hp, hosts.EvidenceUploadRequest{Kind: "id_document_front", ContentType: "image/jpeg"})
+	id, _ := e.svc.CreateEvidenceUpload(e.ctx, hp, hosts.EvidenceUploadRequest{Kind: "live_photo", ContentType: "image/jpeg"})
 	if _, err := e.svc.SubmitVerification(e.ctx, hp, hosts.SubmitVerificationRequest{EvidenceIds: []string{face.EvidenceId, id.EvidenceId}}); err != nil {
 		t.Fatal(err)
 	}
@@ -117,6 +117,37 @@ func (e vEnv) audits(t *testing.T, hostID, action string) int {
 	var n int
 	_ = e.admin.QueryRow(e.ctx, `select count(*) from audit.events where target = $1 and action = $2`, hostID, action).Scan(&n)
 	return n
+}
+
+// Founder decision 7 Dec 2026: staff judge age from the face video and live
+// photo; someone who looks under 18 is rejected and suspended.
+func TestUnderAgeRejectsAndSuspends(t *testing.T) {
+	e := newVEnv(t)
+	hid, hp := e.host(t, 1)
+	mod := e.moderator(t)
+	face, _ := e.svc.CreateEvidenceUpload(e.ctx, hp, hosts.EvidenceUploadRequest{Kind: "face_video", ContentType: "video/mp4"})
+	live, _ := e.svc.CreateEvidenceUpload(e.ctx, hp, hosts.EvidenceUploadRequest{Kind: "live_photo", ContentType: "image/jpeg"})
+	if _, err := e.svc.SubmitVerification(e.ctx, hp, hosts.SubmitVerificationRequest{EvidenceIds: []string{face.EvidenceId, live.EvidenceId}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ActOnVerification(e.ctx, mod, hid, hosts.VerificationActionRequest{Action: "under_age"}); callstest.Rule(err) != "validation_failed" {
+		t.Fatalf("no reason: %v", err)
+	}
+	d, err := e.svc.ActOnVerification(e.ctx, mod, hid, hosts.VerificationActionRequest{Action: "under_age", Reason: "looks about 15"})
+	if err != nil || d.Status != "rejected" {
+		t.Fatalf("%+v %v", d, err)
+	}
+	var status string
+	var online bool
+	if err := e.admin.QueryRow(e.ctx, `select a.status, h.is_available from identity.accounts a
+		join hosting.hosts h on h.user_id = a.id where a.id = $1`, hid).Scan(&status, &online); err != nil {
+		t.Fatal(err)
+	}
+	var actions int
+	_ = e.admin.QueryRow(e.ctx, `select count(*) from safety.enforcement_actions where user_id = $1 and action = 'suspend'`, hid).Scan(&actions)
+	if status != "suspended" || online || actions != 1 {
+		t.Fatalf("status=%s online=%v actions=%d", status, online, actions)
+	}
 }
 
 // Every level 1–10, verified and not: 499/500, max, max+1, 3,000/3,001.
@@ -205,7 +236,7 @@ func TestVerificationWorkflowAuditAndPriceCaps(t *testing.T) {
 	if _, err := e.svc.SubmitVerification(e.ctx, hp, hosts.SubmitVerificationRequest{EvidenceIds: []string{face.EvidenceId}}); callstest.Rule(err) != "validation_failed" {
 		t.Fatalf("submit without ID document: %v", err)
 	}
-	idDoc, _ := e.svc.CreateEvidenceUpload(e.ctx, hp, hosts.EvidenceUploadRequest{Kind: "id_document_front", ContentType: "image/jpeg"})
+	idDoc, _ := e.svc.CreateEvidenceUpload(e.ctx, hp, hosts.EvidenceUploadRequest{Kind: "live_photo", ContentType: "image/jpeg"})
 	// Another host's evidence cannot be attached.
 	otherID, otherP := e.host(t, 1)
 	other, _ := e.svc.CreateEvidenceUpload(e.ctx, otherP, hosts.EvidenceUploadRequest{Kind: "face_video", ContentType: "video/mp4"})
@@ -260,7 +291,7 @@ func TestVerificationWorkflowAuditAndPriceCaps(t *testing.T) {
 	if st, _ := e.svc.GetHostStatus(e.ctx, hp); st.VerificationStatus != "info_required" || st.VerificationNote == nil || *st.VerificationNote != "ID photo is blurred" {
 		t.Fatalf("%+v", st)
 	}
-	back, _ := e.svc.CreateEvidenceUpload(e.ctx, hp, hosts.EvidenceUploadRequest{Kind: "id_document_back", ContentType: "image/png"})
+	back, _ := e.svc.CreateEvidenceUpload(e.ctx, hp, hosts.EvidenceUploadRequest{Kind: "live_photo", ContentType: "image/png"})
 	if v, err := e.svc.SubmitVerification(e.ctx, hp, hosts.SubmitVerificationRequest{EvidenceIds: []string{back.EvidenceId}}); err != nil || v.Status != "submitted" || *v.ApplicationId != appID {
 		t.Fatalf("resubmit %+v %v", v, err)
 	}
@@ -545,7 +576,7 @@ func TestDiscoveryVerificationFilterAndRanking(t *testing.T) {
 	// Public card JSON never carries verification evidence.
 	card, _ := s.GetHost(e.ctx, callstest.Principal(viewer), ver)
 	raw, _ := json.Marshal(card)
-	for _, leak := range []string{"evidence", "face_video", "id_document", "verification_status"} {
+	for _, leak := range []string{"evidence", "face_video", "live_photo", "verification_status"} {
 		if strings.Contains(string(raw), leak) {
 			t.Fatalf("public card leaks %s: %s", leak, raw)
 		}

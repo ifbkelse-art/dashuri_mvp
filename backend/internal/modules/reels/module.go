@@ -79,7 +79,9 @@ var DefaultThresholds = Thresholds{RejectSexual: 0.80, ReviewSexual: 0.20, Revie
 // Classifier may be unconfigured (explicit 503 / fail-closed review).
 type Deps struct {
 	Enabled bool
-	Repo    Repository
+	// GuideCreatorID posts the app guides (see forYou); empty = none.
+	GuideCreatorID string
+	Repo           Repository
 	// Provider receives new uploads (REELS_VIDEO_PROVIDER, default r2).
 	Provider VideoProvider
 	// Legacy providers still serve, moderate and purge reels stored with

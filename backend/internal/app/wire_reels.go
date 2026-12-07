@@ -42,13 +42,14 @@ func BuildReels(env wiring.Env) *reels.Service {
 		slog.Warn("reels: unknown REELS_VIDEO_PROVIDER; using r2", "value", c.ReelsVideoProvider)
 	}
 	d := reels.Deps{
-		Enabled:       c.ReelsEnabled,
-		Provider:      upload,
-		Legacy:        legacy,
-		Classifier:    sightengine.NewFrameClassifier(c.SightengineUser, c.SightengineSecret, c.ReelsModerationModels, env.HTTP),
-		Photos:        supabase.PhotoStorage{BaseURL: c.SupabaseURL, APIKey: c.StorageServiceKey, Bucket: "profile-photos", Client: env.HTTP},
-		Clock:         env.Clock,
-		FrameInterval: time.Duration(c.ReelsModerationFrameSecs) * time.Second,
+		Enabled:        c.ReelsEnabled,
+		GuideCreatorID: c.ReelsGuideCreatorID,
+		Provider:       upload,
+		Legacy:         legacy,
+		Classifier:     sightengine.NewFrameClassifier(c.SightengineUser, c.SightengineSecret, c.ReelsModerationModels, env.HTTP),
+		Photos:         supabase.PhotoStorage{BaseURL: c.SupabaseURL, APIKey: c.StorageServiceKey, Bucket: "profile-photos", Client: env.HTTP},
+		Clock:          env.Clock,
+		FrameInterval:  time.Duration(c.ReelsModerationFrameSecs) * time.Second,
 	}
 	if c.ReelsMediaJob != "" {
 		// This process has no ffmpeg: start the media worker when videos wait.

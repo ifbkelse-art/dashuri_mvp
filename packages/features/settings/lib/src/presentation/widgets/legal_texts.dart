@@ -113,7 +113,7 @@ const legalDocuments = <LegalDocument>[
       ),
       (
         'Age checks',
-        'Every user declares their date of birth; hosts are verified with ID. '
+        'Every user declares their date of birth. '
             'Under-18 declarations are refused.',
       ),
       (

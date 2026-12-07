@@ -226,6 +226,8 @@ class _HostDashboardPageState extends State<HostDashboardPage> {
                     BlocBuilder<HostSessionBloc, HostSessionState>(
                       builder: (context, session) => HostCardGrid(
                         children: [
+                          if (loaded.data.unverifiedCallsLeft != null)
+                            _CallLimitCard(host: loaded.data),
                           HomeAvailabilityCard(
                             session: session,
                             dashboard: loaded,
@@ -252,6 +254,42 @@ class _HostDashboardPageState extends State<HostDashboardPage> {
       },
     ),
   );
+}
+
+/// Unverified hosts take only a few calls.
+class _CallLimitCard extends StatelessWidget {
+  const _CallLimitCard({required this.host});
+
+  final HostStatus host;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = host.unverifiedCallsLeft!;
+    return HostCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HostNotice(
+            tone: left == 0 ? StatusTone.warning : StatusTone.info,
+            icon: Icons.verified_user_outlined,
+            message: left == 0
+                ? "Call limit reached. Customers can't see or call you until "
+                      "you're verified."
+                : 'You can take $left more ${left == 1 ? 'call' : 'calls'} '
+                      'before you need to be verified.',
+          ),
+          TextButton(
+            onPressed: () async {
+              final cubit = context.read<HostDashboardCubit>();
+              await context.push(RoutePaths.hostVerifiedHost);
+              await cubit.refresh();
+            },
+            child: const Text('Get verified'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {
@@ -342,7 +380,7 @@ class _ApplicationCard extends StatelessWidget {
     final (title, body, label, route) = switch (host) {
       HostStatus(hasApplied: false) => (
         'Become a host',
-        'Apply to host, get verified and start earning Beans.',
+        'Set up hosting and start earning Beans.',
         'Start application',
         RoutePaths.hostOnboarding,
       ),

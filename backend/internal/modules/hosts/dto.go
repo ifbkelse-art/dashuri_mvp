@@ -30,6 +30,9 @@ type HostStatus struct {
 	// highest price this host may set now; LevelMaxRatePerMinute is the
 	// level's own ceiling (level × 1,000), reachable above
 	// VerifiedRateThreshold only as an active Verified Host.
+	// UnverifiedCallsLeft is how many more calls an unverified host may take
+	// (0 = hidden until verified). Absent for Verified Hosts.
+	UnverifiedCallsLeft       *int    `json:"unverified_calls_left,omitempty"`
 	VerificationStatus        string  `json:"verification_status"`
 	IsVerified                bool    `json:"is_verified"`
 	VerificationNote          *string `json:"verification_note,omitempty"`
@@ -178,9 +181,10 @@ type EvidenceUploadRequest struct {
 }
 
 var evidenceTypes = map[string]map[string]bool{
-	"face_video":        {"video/mp4": true, "video/quicktime": true},
-	"id_document_front": {"image/jpeg": true, "image/png": true},
-	"id_document_back":  {"image/jpeg": true, "image/png": true},
+	"face_video": {"video/mp4": true, "video/quicktime": true},
+	// A camera selfie taken in the app, compared with the face video and
+	// the profile photos. No ID documents are collected (7 Dec 2026).
+	"live_photo": {"image/jpeg": true, "image/png": true},
 }
 
 func (r EvidenceUploadRequest) validate() map[string]string {

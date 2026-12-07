@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
@@ -127,6 +128,49 @@ func TestManualPayoutFailedThenReleased(t *testing.T) {
 	}
 	if a, p := balance(t, e.api, host.UserID, ledger.UserBeanAvailable), balance(t, e.api, host.UserID, ledger.UserBeanPayoutPending); a != 100000 || p != 0 {
 		t.Fatalf("available=%d pending=%d", a, p)
+	}
+}
+
+// Founder decision 7 Dec 2026: payouts need a Verified Host and a bank account
+// with IFSC or a UPI id. No identity document.
+func TestManualPayoutToBankWithoutIdentityCheck(t *testing.T) {
+	e := newManualPayoutEnv(t)
+	ctx := context.Background()
+	provider, err := manualpayout.New(bytes.Repeat([]byte{3}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc = payouts.NewService(payouts.Deps{Rules: economy.Founder(), Repo: postgres.PayoutsRepo{Pool: e.api, Tx: db.TxManager{Pool: e.api}},
+		Provider: provider, Enabled: true, Clock: clock.System{}})
+	host := e.approvedHost(t, 100000)
+	if _, err := e.adm.Exec(ctx, `update hosting.hosts set kyc_state = 'not_started' where user_id = $1`, host.UserID); err != nil {
+		t.Fatal(err)
+	}
+	in := payouts.PayoutMethodRequest{Method: "bank_account", HolderName: "Asha Kumari", AccountNumber: "123456789012", IFSC: "HDFC0001234"}
+	m, err := e.svc.SetPayoutMethod(ctx, host, in)
+	if err != nil || m.AccountLast4 == nil || *m.AccountLast4 != "9012" {
+		t.Fatalf("%+v %v", m, err)
+	}
+	if n := count(t, e.adm, `select count(*) from payouts.beneficiaries where fund_account_id like '%123456789012%' or beneficiary_ref like '%123456789012%'`); n != 0 {
+		t.Fatal("account number stored in the clear")
+	}
+	if _, err := e.svc.SetPayoutMethod(ctx, e.approvedHost(t, 1000), in); ruleCode(err) != "payout_method_in_use" {
+		t.Fatalf("shared account: %v", err)
+	}
+	if _, err := e.svc.ReviewBeneficiary(ctx, e.fin, host.UserID, payouts.BeneficiaryReviewRequest{Decision: "approve", Note: "name checked"}); err != nil {
+		t.Fatal(err)
+	}
+	w, err := e.svc.RequestWithdrawal(ctx, host, payouts.WithdrawalRequest{Beans: 100000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := e.svc.ApproveWithdrawal(ctx, e.fin, w.Id, payouts.ReviewRequest{})
+	if err != nil || len(d.Attempts) != 1 {
+		t.Fatalf("%+v %v", d, err)
+	}
+	a := d.Attempts[0]
+	if a.Mode != "IMPS" || a.PayTo == nil || *a.PayTo != "123456789012" || a.PayToIFSC == nil || *a.PayToIFSC != "HDFC0001234" {
+		t.Fatalf("attempt %+v %v %v", a, a.PayTo, a.PayToIFSC)
 	}
 }
 

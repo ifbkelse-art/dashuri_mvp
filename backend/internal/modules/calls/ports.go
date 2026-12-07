@@ -83,6 +83,8 @@ type HostForCall struct {
 	// Pricing eligibility, read under the same lock (never from the client).
 	LifetimeXP int64
 	Verified   bool // ACTIVE Verified Host
+	// CallsReceived counts connected calls (for the unverified call limit).
+	CallsReceived int
 }
 
 // Reservation is a ledger.diamond_reservations row.

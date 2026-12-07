@@ -60,7 +60,6 @@ export function Withdrawals() {
                   <td>{w.method === 'vpa' ? w.vpa : w.account_last4 ? `Bank ••${w.account_last4}` : '—'}</td>
                   <td>
                     <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                      <Pill tone={w.kyc_state === 'approved' ? 'ok' : 'danger'}>KYC {w.kyc_state ?? '—'}</Pill>
                       <Pill tone={w.payout_verified ? 'ok' : 'danger'}>{w.payout_verified ? 'Bank verified' : 'Bank not verified'}</Pill>
                       {w.account_status !== 'active' && <Pill tone="danger">Account {w.account_status}</Pill>}
                     </span>

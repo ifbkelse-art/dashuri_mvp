@@ -4,6 +4,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"fmt"
 	"os"
 	"strconv"
@@ -92,6 +93,12 @@ type Config struct {
 	// or "manual" (finance pays by UPI from the business bank account and
 	// records the UTR in the console; UPI ids only). 2 Dec 2026.
 	PayoutProvider string
+	// PayoutDataKey (PAYOUT_DATA_KEY, base64 of 32 bytes) encrypts bank
+	// account details for manual payouts. Empty: UPI ids only.
+	PayoutDataKey string
+	// UnverifiedHostCallLimit (UNVERIFIED_HOST_CALL_LIMIT, default 5): calls
+	// a host may take before they must be verified. 0 means no limit.
+	UnverifiedHostCallLimit int
 
 	// Cashfree PG (legacy rail; production application rejected). Off by default.
 	CashfreeEnabled      bool
@@ -140,6 +147,9 @@ type Config struct {
 	// EXPERIMENT — Dashuri Reels (docs/reels). Off by default: every Reels
 	// endpoint answers 503 reels_disabled and nothing else changes.
 	ReelsEnabled bool
+	// ReelsGuideCreatorID is the account whose reels are the app guides, shown
+	// first in For you until each viewer has watched them. Empty = none.
+	ReelsGuideCreatorID string
 	// ReelsVideoProvider receives new uploads: "r2" (target, default) or
 	// "mux" (transition only). Reels stored with the other provider keep
 	// being served while its credentials are set.
@@ -176,6 +186,9 @@ type Config struct {
 	// Host arrival photos (docs/host/HOST_HOME_SESSION_AND_ARRIVAL_PHOTO.md).
 	// Needs migration 20261126000100. Default off.
 	ArrivalPhotosEnabled bool
+	// HostApprovalRequired (HOST_APPROVAL_REQUIRED, default false): staff
+	// approve each host before they can go online.
+	HostApprovalRequired bool
 	// ArrivalPhotoAutoApproveUnscanned publishes a validated arrival photo
 	// without an automated nudity scan when no classifier is configured.
 	// Default false: such photos wait for a moderator. Refused in production
@@ -211,6 +224,7 @@ func Load() (Config, error) {
 		SupabaseDevJWTSecret:   os.Getenv("SUPABASE_DEV_JWT_SECRET"),
 		ShutdownTimeout:        20 * time.Second,
 		PayoutsEnabled:         getBool("PAYOUTS_ENABLED", false),
+		HostApprovalRequired:   getBool("HOST_APPROVAL_REQUIRED", false),
 		SupportEmail:           get("SUPPORT_EMAIL", "support@dashuri.app"),
 		PlayPackageName:        os.Getenv("PLAY_PACKAGE_NAME"),
 		GoogleCredentialsFile:  os.Getenv("GOOGLE_APPLICATION_CREDENTIALS"),
@@ -236,6 +250,7 @@ func Load() (Config, error) {
 		RazorpayXWebhookSecret: os.Getenv("RAZORPAYX_WEBHOOK_SECRET"),
 		PayoutMode:             get("PAYOUT_MODE", "IMPS"),
 		PayoutProvider:         get("PAYOUT_PROVIDER", "razorpayx"),
+		PayoutDataKey:          get("PAYOUT_DATA_KEY", ""),
 		CashfreeEnabled:        getBool("CASHFREE_ENABLED", false),
 		CashfreeEnv:            get("CASHFREE_ENV", "sandbox"),
 		CashfreeClientID:       os.Getenv("CASHFREE_CLIENT_ID"),
@@ -255,6 +270,7 @@ func Load() (Config, error) {
 		StorageServiceKey:      os.Getenv("SUPABASE_STORAGE_SERVICE_KEY"),
 
 		ReelsEnabled:             getBool("REELS_ENABLED", false),
+		ReelsGuideCreatorID:      os.Getenv("REELS_GUIDE_CREATOR_ID"),
 		ReelsVideoProvider:       get("REELS_VIDEO_PROVIDER", "r2"),
 		ReelsMediaJob:            os.Getenv("REELS_MEDIA_JOB"),
 		R2AccountID:              os.Getenv("R2_ACCOUNT_ID"),
@@ -279,10 +295,11 @@ func Load() (Config, error) {
 
 		AdminOrigins: getList("ADMIN_ORIGINS"),
 
-		FirebaseProjectID:    strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID")),
-		SupabaseAuthAdminKey: strings.TrimSpace(os.Getenv("SUPABASE_AUTH_ADMIN_KEY")),
-		OTPDailyLimit:        getInt("OTP_DAILY_LIMIT_PER_NUMBER", 3),
-		OTPUnlimitedNumbers:  getList("OTP_UNLIMITED_NUMBERS"),
+		FirebaseProjectID:       strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID")),
+		SupabaseAuthAdminKey:    strings.TrimSpace(os.Getenv("SUPABASE_AUTH_ADMIN_KEY")),
+		OTPDailyLimit:           getInt("OTP_DAILY_LIMIT_PER_NUMBER", 3),
+		UnverifiedHostCallLimit: getInt("UNVERIFIED_HOST_CALL_LIMIT", 5),
+		OTPUnlimitedNumbers:     getList("OTP_UNLIMITED_NUMBERS"),
 
 		DiscoveryVerifiedBoostXP: getNonNegativeInt64("DISCOVERY_VERIFIED_BOOST_XP", DefaultDiscoveryVerifiedBoostXP),
 	}
@@ -324,6 +341,11 @@ func (c Config) Validate() error {
 	}
 	if c.RazorpayEnabled && (c.RazorpayKeyID == "" || c.RazorpayKeySecret == "" || c.RazorpayWebhookSecret == "") {
 		return fmt.Errorf("config: RAZORPAY_ENABLED needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET")
+	}
+	if c.PayoutDataKey != "" {
+		if k, err := base64.StdEncoding.DecodeString(c.PayoutDataKey); err != nil || len(k) != 32 {
+			return fmt.Errorf("config: PAYOUT_DATA_KEY must be base64 of 32 bytes")
+		}
 	}
 	if c.PayoutProvider != "" && c.PayoutProvider != "razorpayx" && c.PayoutProvider != "manual" {
 		return fmt.Errorf("config: PAYOUT_PROVIDER must be razorpayx or manual")

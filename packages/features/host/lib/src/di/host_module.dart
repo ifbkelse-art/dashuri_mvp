@@ -47,8 +47,8 @@ import '../domain/usecases/request_withdrawal.dart';
 import '../domain/usecases/send_heartbeat.dart';
 import '../domain/usecases/session_usecases.dart';
 import '../domain/usecases/set_availability.dart';
+import '../domain/usecases/set_payout_method.dart';
 import '../domain/usecases/set_rate.dart';
-import '../domain/usecases/set_upi_payout_method.dart';
 import '../domain/usecases/start_kyc.dart';
 import '../domain/usecases/update_host_profile.dart';
 import '../domain/usecases/upload_host_photo.dart';
@@ -172,7 +172,7 @@ void registerHostFeature(GetIt sl) {
     ..registerFactory<HostPayoutMethodCubit>(
       () => HostPayoutMethodCubit(
         GetPayoutMethod(sl<PayoutMethodRepository>()),
-        SetUpiPayoutMethod(sl<PayoutMethodRepository>()),
+        SetPayoutMethod(sl<PayoutMethodRepository>()),
         payoutsEnabled: sl.isRegistered<HostPayoutsEnabled>(),
       ),
     )

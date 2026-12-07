@@ -72,13 +72,13 @@ func TestSetRateRequestIntegerOnly(t *testing.T) {
 
 func TestEvidenceUploadValidation(t *testing.T) {
 	ok := []EvidenceUploadRequest{{"face_video", "video/mp4"}, {"face_video", "video/quicktime"},
-		{"id_document_front", "image/jpeg"}, {"id_document_back", "image/png"}}
+		{"live_photo", "image/jpeg"}, {"live_photo", "image/png"}}
 	for _, r := range ok {
 		if errs := r.validate(); len(errs) != 0 {
 			t.Fatalf("%+v: %v", r, errs)
 		}
 	}
-	bad := []EvidenceUploadRequest{{"face_video", "image/jpeg"}, {"selfie", "image/jpeg"}, {"id_document_front", "application/pdf"}}
+	bad := []EvidenceUploadRequest{{"face_video", "image/jpeg"}, {"selfie", "image/jpeg"}, {"live_photo", "application/pdf"}}
 	for _, r := range bad {
 		if errs := r.validate(); len(errs) == 0 {
 			t.Fatalf("%+v accepted", r)

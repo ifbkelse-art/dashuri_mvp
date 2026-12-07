@@ -1,4 +1,5 @@
 import 'failure.dart';
+import 'photo_rejected.dart';
 
 /// Plain-language copy for a [Failure], for use when a page has no more
 /// specific message for the failure's code. Never shows raw server detail.
@@ -17,6 +18,8 @@ String failureMessage(Failure failure) => switch (failure) {
   PlatformFailure() => 'Something on this device stopped this from working.',
   ServerFailure(code: 'database_unavailable') ||
   ServerFailure() => 'Our servers are having trouble. Please try again soon.',
+  BusinessRuleFailure(code: PhotoRejected.aiGeneratedCode) =>
+    'This picture looks AI-generated. Please use a real photo of yourself.',
   ConflictFailure() ||
   BusinessRuleFailure() => "This can't be done right now. Please try again.",
   UnexpectedFailure() => 'Something went wrong on our side. Please try again.',

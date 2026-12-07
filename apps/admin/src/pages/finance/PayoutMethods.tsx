@@ -41,7 +41,7 @@ export function PayoutMethods() {
     <>
       <PageHead
         title="Payout methods"
-        lede="Razorpay checks the account exists (penny drop). You check that the name the bank returned belongs to the KYC-verified host."
+        lede="Check that the payout name is the host's own. With manual payouts, your bank or UPI app shows the registered name when you pay."
       />
       <FinanceNav />
       {msg && <Banner tone={msg.ok ? 'ok' : 'error'}>{msg.text}</Banner>}
@@ -66,7 +66,6 @@ export function PayoutMethods() {
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <strong>{b.host_name ?? b.host_id}</strong>
                 <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  <Pill tone={b.kyc_state === 'approved' ? 'ok' : 'danger'}>KYC {b.kyc_state ?? '—'}</Pill>
                   <StatusPill value={b.validation_status} />
                   {b.account_status && <Pill tone={b.account_status === 'active' ? 'ok' : 'danger'}>Account {b.account_status}</Pill>}
                   <Pill tone={b.verified ? 'ok' : 'warn'}>{b.verified ? 'Verified' : `Name ${b.name_review}`}</Pill>
@@ -92,7 +91,7 @@ export function PayoutMethods() {
                       id={`bn-${b.host_id}`}
                       value={notes[b.host_id] ?? ''}
                       onChange={(e) => setNotes({ ...notes, [b.host_id]: e.target.value })}
-                      placeholder="e.g. matches the name on the verified ID"
+                      placeholder="e.g. name fits the host profile"
                     />
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -103,7 +102,7 @@ export function PayoutMethods() {
                       Doesn't match
                     </button>
                   </div>
-                  {!validated && <span className="small muted">Approval unlocks once Razorpay confirms the account is active.</span>}
+                  {!validated && <span className="small muted">Approval unlocks once the account is confirmed active.</span>}
                 </>
               )}
             </section>

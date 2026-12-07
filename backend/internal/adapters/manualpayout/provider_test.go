@@ -1,8 +1,10 @@
 package manualpayout
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"dashuri/backend/internal/modules/payouts"
@@ -12,7 +14,7 @@ func TestFundAccountUPIOnly(t *testing.T) {
 	p := Provider{}
 	ctx := context.Background()
 	id, err := p.CreateFundAccount(ctx, "c", payouts.PayoutMethodInput{Method: "vpa", VPA: "  Asha.K@OkAxis "})
-	if err != nil || id != "upi:asha.k@okaxis" || PayTo(id) != "asha.k@okaxis" {
+	if err != nil || id != "upi:asha.k@okaxis" {
 		t.Fatalf("%q %v", id, err)
 	}
 	for _, in := range []payouts.PayoutMethodInput{
@@ -25,8 +27,41 @@ func TestFundAccountUPIOnly(t *testing.T) {
 			t.Errorf("%+v accepted: %v", in, err)
 		}
 	}
-	if PayTo("fa_123") != "" {
+	if to, ifsc, ok := p.Destination(id); !ok || to != "asha.k@okaxis" || ifsc != "" {
+		t.Errorf("destination %q %q %v", to, ifsc, ok)
+	}
+	if _, _, ok := p.Destination("fa_123"); ok {
 		t.Error("non-manual fund account has a pay-to")
+	}
+}
+
+func TestBankAccountsAreEncrypted(t *testing.T) {
+	ctx := context.Background()
+	p, err := New(bytes.Repeat([]byte{7}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := payouts.PayoutMethodInput{Method: "bank_account", AccountNumber: "123456789012", IFSC: "HDFC0001234"}
+	id, err := p.CreateFundAccount(ctx, "c", in)
+	if err != nil || strings.Contains(id, "123456789012") || strings.Contains(id, "HDFC") {
+		t.Fatalf("stored in the clear: %q %v", id, err)
+	}
+	// The same account gives the same id, so two hosts cannot share it.
+	if again, _ := p.CreateFundAccount(ctx, "other", in); again != id {
+		t.Fatalf("%q != %q", again, id)
+	}
+	if to, ifsc, ok := p.Destination(id); !ok || to != "123456789012" || ifsc != "HDFC0001234" {
+		t.Fatalf("%q %q %v", to, ifsc, ok)
+	}
+	if _, err := p.CreatePayout(ctx, payouts.PayoutRequest{ReferenceID: "a", FundAccountID: id}); err != nil {
+		t.Fatal(err)
+	}
+	other, _ := New(bytes.Repeat([]byte{8}, 32))
+	if _, _, ok := other.Destination(id); ok {
+		t.Fatal("read with the wrong key")
+	}
+	if _, err := New([]byte("short")); err == nil {
+		t.Fatal("short key accepted")
 	}
 }
 

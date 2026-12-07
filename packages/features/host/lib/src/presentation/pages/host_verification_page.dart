@@ -84,7 +84,7 @@ class _HostVerificationPageState extends State<HostVerificationPage> {
             body = const EmptyStateView(
               icon: Icons.badge_outlined,
               title: 'Start your host application first',
-              message: 'Identity verification opens after you apply to host.',
+              message: 'This step opens after you apply to host.',
             );
             bottom = HostBottomBar(
               children: [
@@ -96,11 +96,11 @@ class _HostVerificationPageState extends State<HostVerificationPage> {
             );
           case HostApplicationStep.agreement ||
               HostApplicationStep.verification:
-            body = const _ManualVerification();
+            body = const _ReadyToHost();
             bottom = HostBottomBar(
               children: [
                 PrimaryButton(
-                  label: 'Request verification',
+                  label: 'Start hosting',
                   busy: starting,
                   onPressed: () {
                     _firstStart = true;
@@ -192,24 +192,24 @@ class _HostVerificationPageState extends State<HostVerificationPage> {
   );
 }
 
-class _ManualVerification extends StatelessWidget {
-  const _ManualVerification();
+class _ReadyToHost extends StatelessWidget {
+  const _ReadyToHost();
 
-  static const _checks = [
+  static const _points = [
     (
-      Icons.badge_outlined,
-      'Government ID',
-      'Confirms your name and that you are 18 or over.',
+      Icons.cake_outlined,
+      'Adults only',
+      'You confirm you are 18 or over. Under-18 accounts are removed.',
     ),
     (
-      Icons.credit_card_outlined,
-      'PAN',
-      'Needed for tax on payouts. Matched to your ID name.',
+      Icons.photo_camera_front_outlined,
+      'Use your own photos',
+      'No other people, no AI-generated pictures. Photos are reviewed.',
     ),
     (
-      Icons.face_retouching_natural_outlined,
-      'Live selfie',
-      'A quick video check that it is really you.',
+      Icons.verified_outlined,
+      'Verified badge (optional)',
+      'Send a face video and a live photo later to earn the badge.',
     ),
   ];
 
@@ -218,12 +218,11 @@ class _ManualVerification extends StatelessWidget {
     final theme = Theme.of(context);
     return HostFormBody(
       children: [
-        Text('Verify your identity', style: theme.textTheme.displaySmall),
+        Text('Ready to host', style: theme.textTheme.displaySmall),
         const SizedBox(height: DashuriTokens.space2),
         Text(
-          'Every host is verified by our team before going online. '
-          'When you request verification, our team will contact you to verify '
-          'your ID. Nothing is uploaded from this screen.',
+          'No ID or approval is needed. Start now, then add your photos '
+          'and rate.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -233,18 +232,7 @@ class _ManualVerification extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              LabelValueRow(
-                label: Text(
-                  'What our team will check',
-                  style: theme.textTheme.titleMedium,
-                ),
-                value: const StatusTag(
-                  label: 'Manual review',
-                  tone: StatusTone.info,
-                ),
-              ),
-              const SizedBox(height: DashuriTokens.space3),
-              for (final (icon, title, body) in _checks)
+              for (final (icon, title, body) in _points)
                 Padding(
                   padding: const EdgeInsets.only(bottom: DashuriTokens.space3),
                   child: Row(
@@ -266,13 +254,6 @@ class _ManualVerification extends StatelessWidget {
                 ),
             ],
           ),
-        ),
-        const SizedBox(height: DashuriTokens.space4),
-        const HostNotice(
-          icon: Icons.lock_outline_rounded,
-          message:
-              'We use your ID only to confirm you are over 18 and to match '
-              'your payouts. Your documents are never shown to customers.',
         ),
       ],
     );
@@ -315,10 +296,10 @@ class _UnderReview extends StatelessWidget {
                 state: TimelineState.done,
               ),
               HostTimelineStep(
-                title: 'Identity & age verification',
+                title: 'Application check',
                 subtitle: idDone
                     ? 'Verified'
-                    : 'Our team will contact you to verify your ID',
+                    : 'Our team is checking your application',
                 state: idDone ? TimelineState.done : TimelineState.current,
               ),
               HostTimelineStep(
@@ -370,13 +351,13 @@ class _Attention extends StatelessWidget {
         ),
         const SizedBox(height: DashuriTokens.space5),
         Text(
-          'Verification needs attention',
+          'Application needs attention',
           style: theme.textTheme.displaySmall,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: DashuriTokens.space2),
         Text(
-          "Our team couldn't complete your identity check.",
+          "Our team couldn't approve your application.",
           style: theme.textTheme.bodyMedium,
           textAlign: TextAlign.center,
         ),
