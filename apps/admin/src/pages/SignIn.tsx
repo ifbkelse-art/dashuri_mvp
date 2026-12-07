@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { Banner } from '../components/ui';
+import { RECAPTCHA_CONTAINER_ID } from '../auth/firebasePhone';
+import { ApiError, describeError } from '../lib/api';
 
 export function SignIn() {
   const { sendCode, verifyCode, notice, status } = useAuth();
@@ -22,7 +24,7 @@ export function SignIn() {
       await sendCode(phone);
       setStep('code');
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't send the code.");
+      setError(err instanceof ApiError ? describeError(err) : err instanceof Error ? err.message : describeError(err));
     } finally {
       setBusy(false);
     }
@@ -39,7 +41,7 @@ export function SignIn() {
     try {
       await verifyCode(phone, code);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'That code did not work.');
+      setError(err instanceof ApiError ? describeError(err) : err instanceof Error ? err.message : describeError(err));
     } finally {
       setBusy(false);
     }
@@ -126,6 +128,8 @@ export function SignIn() {
             </form>
           )}
         </section>
+        {/* Host for Firebase's invisible reCAPTCHA (production sign-in). */}
+        <div id={RECAPTCHA_CONTAINER_ID} />
         <p className="small muted" style={{ lineHeight: 1.5, margin: 0 }}>
           Staff roles are granted only in the database, never here. The server checks your role again on every action, and every decision is written to the
           audit log.

@@ -59,19 +59,30 @@ Use `'moderator'` or `'finance'` for narrower access. Remove a role with `array_
 
 ## Deploy (Firebase Hosting, free tier)
 
-Not deployed yet. Each step needs the founder's go-ahead.
+**Live since 7 Dec 2026:** https://dashuri-admin.web.app (Firebase Hosting site `dashuri-admin` in project `dashuri-prod`), talking to the production API. The API allows it through CORS (`ADMIN_ORIGINS=https://dashuri-admin.web.app`, revision dashuri-api-00010-cj8).
 
-1. Build with the production values:
+Sign-in is the same Firebase phone sign-in as the app (`src/auth/firebasePhone.ts`): the API checks the number's daily SMS allowance, Firebase texts the code, and the API swaps the Firebase token for a Supabase session (`/v1/auth/phone/session`). Then `GET /v1/admin/me` decides whether the account is staff. Without `VITE_FIREBASE_API_KEY` the console falls back to Supabase's built-in SMS, which only the local stack sends.
+
+Firebase pieces (dashuri-prod):
+- Web app "Dashuri Admin" (`1:72063431127:web:bd9f0d3b659008cd6d5b92`).
+- Its browser API key is restricted to the console's addresses (`dashuri-admin.web.app`, `dashuri-admin.firebaseapp.com`, `localhost:5173`) and to the Identity Toolkit and Secure Token APIs only.
+- `dashuri-admin.web.app` and `dashuri-admin.firebaseapp.com` are authorised sign-in domains.
+
+To redeploy:
 
 ```sh
-VITE_API_BASE_URL=https://<cloud-run-url> \
-VITE_SUPABASE_URL=https://<ref>.supabase.co \
-VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key> \
-npm run build
+VITE_API_BASE_URL=https://dashuri-api-72063431127.asia-south1.run.app \
+VITE_SUPABASE_URL=https://qrexseposyzqzjpyxslv.supabase.co \
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_3SZe0iJESlMDd5nlv13kZg_CQ6vVYl8 \
+VITE_FIREBASE_API_KEY=AIzaSyBSL-B1fGXmlTsDmrIzGf42qycqlyy8JHE \
+VITE_FIREBASE_AUTH_DOMAIN=dashuri-prod.firebaseapp.com \
+VITE_FIREBASE_PROJECT_ID=dashuri-prod \
+VITE_FIREBASE_APP_ID=1:72063431127:web:bd9f0d3b659008cd6d5b92 \
+npx vite build --mode production
+firebase deploy --only hosting:dashuri-admin --project dashuri-prod   # needs a Firebase CLI login with access to dashuri-prod
 ```
 
-2. Deploy `dist/` with `firebase deploy --only hosting` (config: `firebase.json`). It serves the app as a single page, with security headers, `noindex` and no framing.
-3. Add the site's address (for example `https://dashuri-dev.web.app`) to the backend's `ADMIN_ORIGINS` and redeploy the backend.
+All of these values are public (they ship in the page). A process environment variable overrides `.env.local`, so a local `.env.local` never leaks into a production build; check `dist/` has no `localhost` or `sb_secret` before deploying.
 
 ## Security notes
 

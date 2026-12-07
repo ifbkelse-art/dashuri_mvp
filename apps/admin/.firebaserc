@@ -1,0 +1,4 @@
+{
+  "projects": { "default": "dashuri-prod" },
+  "targets": { "dashuri-prod": { "hosting": { "dashuri-admin": ["dashuri-admin"] } } }
+}

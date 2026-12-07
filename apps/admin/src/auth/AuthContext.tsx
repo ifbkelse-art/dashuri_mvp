@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AdminApi, ApiError, describeError } from '../lib/api';
 import type { Role, StaffMe } from '../lib/types';
+import { postPublic, type PhoneVerifier } from './firebasePhone';
 
 type Status = 'loading' | 'signed_out' | 'checking' | 'ready';
 
@@ -33,7 +34,21 @@ export function toE164(raw: string): string {
   return `+${d}`;
 }
 
-export function AuthProvider({ supabase, apiBaseUrl, children }: { supabase: SupabaseClient; apiBaseUrl: string; children: ReactNode }) {
+/**
+ * phone: Firebase phone sign-in (production). Without it the console falls
+ * back to Supabase's built-in SMS, which only the local stack sends.
+ */
+export function AuthProvider({
+  supabase,
+  apiBaseUrl,
+  phone = null,
+  children,
+}: {
+  supabase: SupabaseClient;
+  apiBaseUrl: string;
+  phone?: PhoneVerifier | null;
+  children: ReactNode;
+}) {
   const [status, setStatus] = useState<Status>('loading');
   const [staff, setStaff] = useState<StaffMe | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -91,21 +106,40 @@ export function AuthProvider({ supabase, apiBaseUrl, children }: { supabase: Sup
   }, [supabase, checkStaff]);
 
   const sendCode = useCallback(
-    async (phone: string) => {
-      const { error } = await supabase.auth.signInWithOtp({ phone: toE164(phone), options: { shouldCreateUser: false } });
-      if (error) throw new Error(error.message);
+    async (raw: string) => {
+      const e164 = toE164(raw);
+      if (!phone) {
+        const { error } = await supabase.auth.signInWithOtp({ phone: e164, options: { shouldCreateUser: false } });
+        if (error) throw new Error(error.message);
+        return;
+      }
+      // The API checks the number's daily SMS allowance before Firebase texts.
+      await postPublic(apiBaseUrl, '/v1/auth/phone/allowance', { phone: e164 });
+      await phone.send(e164);
     },
-    [supabase],
+    [supabase, apiBaseUrl, phone],
   );
 
   const verifyCode = useCallback(
-    async (phone: string, code: string) => {
-      const { data, error } = await supabase.auth.verifyOtp({ phone: toE164(phone), token: code, type: 'sms' });
+    async (raw: string, code: string) => {
+      const e164 = toE164(raw);
+      if (!phone) {
+        const { data, error } = await supabase.auth.verifyOtp({ phone: e164, token: code, type: 'sms' });
+        if (error) throw new Error(error.message);
+        tokenRef.current = data.session?.access_token ?? null;
+        await checkStaff();
+        return;
+      }
+      const idToken = await phone.verify(e164, code);
+      const s = await postPublic<{ access_token: string; refresh_token: string }>(apiBaseUrl, '/v1/auth/phone/session', { id_token: idToken });
+      await phone.signOut();
+      const { error } = await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
       if (error) throw new Error(error.message);
-      tokenRef.current = data.session?.access_token ?? null;
+      tokenRef.current = s.access_token;
+      // The backend, not the console, decides whether this is a staff account.
       await checkStaff();
     },
-    [supabase, checkStaff],
+    [supabase, apiBaseUrl, phone, checkStaff],
   );
 
   const signOut = useCallback(async () => {

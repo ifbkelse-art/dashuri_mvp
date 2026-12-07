@@ -109,10 +109,10 @@ Existing code behaviour that is **not** a founder decision is preserved until de
 
 | ID | Pri | Decision | Current build | Status |
 |---|---|---|---|---|
-| B-G1 | P0 | Activate gifts in production | Off (backend + app flags) | **Open** |
-| B-G2 | P0 | Gift host earnings rule | Same versioned rule set as calls (today 16,670 D → 10,000 B); no gift commission; 5:4 NOT active | **Open** (confirm; if B-01 is approved, gifts follow the new rule set from its effective date) |
-| B-G3 | P1 | May promotional Diamonds be gifted? | Yes, promotional first (like calls), flagged `promotional_diamonds` | **Open** |
-| B-G4 | P1 | Limits | 6 per call per minute; 1,000,000 D per sender per 24 h; risk flags only above that | **Open** (engineering proposal) |
+| B-G1 | P0 | Activate gifts in production | Off (backend + app flags) | **Decided 7 Dec: ON** (prod rev 00011-g7n, app +20) |
+| B-G2 | P0 | Gift host earnings rule | Same versioned rule set as calls (today 16,670 D → 10,000 B); no gift commission; 5:4 NOT active | **Decided 7 Dec: same as calls** |
+| B-G3 | P1 | May promotional Diamonds be gifted? | Yes, promotional first (like calls), flagged `promotional_diamonds` | **Decided 7 Dec: yes** (any gift the Diamonds cover) |
+| B-G4 | P1 | Limits | 6 per call per minute; 1,000,000 D per sender per 24 h; risk flags only above that | **Decided 7 Dec: keep as built** (6/min, 1M D/24 h) |
 | B-G5 | P0 | Chargeback clawback of gift Beans | No automated path (same gap as calls: `BeanClawback` has no caller) | **Open** — must close before real money |
 | B-G6 | P0 | Play policy on paid gifts that become creator earnings | Not reviewed | **Open** — joins C-01 |
 

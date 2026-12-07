@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { App } from './App';
 import { AuthProvider } from './auth/AuthContext';
+import { FirebasePhone } from './auth/firebasePhone';
 import { missingConfig, readConfig } from './lib/config';
 import './styles.css';
 
@@ -25,9 +26,10 @@ if (missing.length) {
   const supabase = createClient(cfg.supabaseUrl, cfg.supabaseKey, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: 'dashuri-admin-auth' },
   });
+  const phone = cfg.firebase ? new FirebasePhone(cfg.firebase) : null;
   root.render(
     <StrictMode>
-      <AuthProvider supabase={supabase} apiBaseUrl={cfg.apiBaseUrl}>
+      <AuthProvider supabase={supabase} apiBaseUrl={cfg.apiBaseUrl} phone={phone}>
         <App />
       </AuthProvider>
     </StrictMode>,
