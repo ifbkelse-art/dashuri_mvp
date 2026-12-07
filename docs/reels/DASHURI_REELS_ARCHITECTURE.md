@@ -98,7 +98,7 @@ POST /v1/reels/uploads ─▶ awaiting_upload ──(Mux: upload.asset_created |
 processing ──(Mux: asset.ready, duration 14.1–60.9 s)──▶ pending_moderation        (outside the range ─▶ failed)
 pending_moderation ──(reels-moderate)──▶ published        (clean, and creator already has a human-approved reel)
                                     └──▶ in_review        (first reel / uncertain / classifier unavailable)
-                                    └──▶ rejected         (clear violation; appealable; media held 90 days)
+                                    └──▶ rejected         (clear violation; appealable; media held 180 days)
 in_review ──(moderator)──▶ published | rejected
 published ──(minor_safety/nudity report, or 3 reporters)──▶ in_review ──▶ published | removed
 rejected | removed ──(appeal + moderator restore)──▶ published

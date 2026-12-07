@@ -40,7 +40,7 @@ void main() {
     when(() => c.flush()).thenAnswer((_) async {});
   });
 
-  testResponsive('a long caption is clipped to 3 lines and expands', (
+  testResponsive('a long caption is clipped to 2 lines and expands', (
     t,
     size,
     scale,
@@ -62,7 +62,7 @@ void main() {
     expect(t.takeException(), isNull);
     expect(find.text('more'), findsOneWidget);
     final clipped = t.widget<Text>(find.text(_long));
-    expect(clipped.maxLines, 3);
+    expect(clipped.maxLines, 2);
 
     // Scroll only the info panel (ensureVisible would also nudge the
     // vertical PageView).

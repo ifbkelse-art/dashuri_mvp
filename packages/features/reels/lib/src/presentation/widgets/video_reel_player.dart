@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../domain/entities/reel.dart';
 import 'reel_player.dart';
+import 'reel_video_pool.dart';
 
 /// What the reel player needs to know about a video (a seam over
 /// `VideoPlayerValue`, so widget tests need no platform player).
@@ -97,19 +98,27 @@ final class _PlatformReelVideoController implements ReelVideoController {
 
 /// Real playback for Reels (progressive MP4 from short-lived R2 URLs).
 ///
-/// Memory and data: a controller exists only for the active reel and the
-/// next one (preloaded, paused, muted); every other reel holds none, so at
-/// most two videos are ever open.
+/// Memory and data: a video is open only for the active reel and the next
+/// [ReelVideoPool.maxWarm] reels (preloaded, paused, silent, so a swipe
+/// starts at once); every other reel holds none.
+///
+/// The video is shown whole, in its own shape (never zoomed or cropped),
+/// centred on black.
 ///
 /// Playback stops when the reel is not active, the user paused, the app is
 /// in the background, or the feed is not on screen (another tab, or a route
 /// pushed on top such as an incoming call or a creator profile: both turn
 /// [TickerMode] off for the feed).
 final class VideoPlayerReelFactory implements ReelPlayerFactory {
-  const VideoPlayerReelFactory({ReelVideoControllerFactory? create})
-    : _create = create;
+  VideoPlayerReelFactory({ReelVideoControllerFactory? create})
+    : pool = ReelVideoPool(create ?? _PlatformReelVideoController.new);
 
-  final ReelVideoControllerFactory? _create;
+  /// The open videos, shared by every reel page.
+  final ReelVideoPool pool;
+
+  @override
+  void warm(List<ReelPlayback> upcoming) =>
+      pool.warm(upcoming.map((p) => p.url));
 
   @override
   Widget build({
@@ -127,7 +136,7 @@ final class VideoPlayerReelFactory implements ReelPlayerFactory {
     muted: muted,
     paused: paused,
     callbacks: callbacks,
-    create: _create ?? _PlatformReelVideoController.new,
+    pool: pool,
   );
 }
 
@@ -139,14 +148,14 @@ class ReelVideoPlayer extends StatefulWidget {
     required this.muted,
     required this.paused,
     required this.callbacks,
-    required this.create,
+    required this.pool,
     super.key,
   });
 
   final ReelPlayback playback;
   final bool active, preload, muted, paused;
   final ReelPlayerCallbacks callbacks;
-  final ReelVideoControllerFactory create;
+  final ReelVideoPool pool;
 
   @override
   State<ReelVideoPlayer> createState() => _ReelVideoPlayerState();
@@ -154,7 +163,9 @@ class ReelVideoPlayer extends StatefulWidget {
 
 class _ReelVideoPlayerState extends State<ReelVideoPlayer>
     with WidgetsBindingObserver {
-  ReelVideoController? _controller;
+  ReelVideoEntry? _entry;
+  ReelVideoPool? _pool; // the pool _entry came from
+  ReelVideoController? get _controller => _entry?.controller;
   ReelVideoState _value = const ReelVideoState();
   bool _failed = false;
   bool _foreground = true;
@@ -231,25 +242,25 @@ class _ReelVideoPlayerState extends State<ReelVideoPlayer>
   }
 
   ReelVideoController _open() {
-    final c = widget.create(widget.playback.url);
-    _controller = c;
-    c.addListener(_onValue);
-    unawaited(_initialize(c));
-    return c;
+    final e = widget.pool.acquire(widget.playback.url);
+    _entry = e;
+    _pool = widget.pool;
+    e.controller.addListener(_onValue);
+    unawaited(_initialize(e));
+    return e.controller;
   }
 
-  Future<void> _initialize(ReelVideoController c) async {
+  Future<void> _initialize(ReelVideoEntry e) async {
     try {
-      await c.initialize();
-      await c.setLooping(true);
+      await e.ready; // at once for a preloaded reel
     } on Object {
-      if (identical(c, _controller) && mounted) {
+      if (identical(e, _entry) && mounted) {
         setState(() => _failed = true);
         _release();
       }
       return;
     }
-    if (!identical(c, _controller) || !mounted) return;
+    if (!identical(e, _entry) || !mounted) return;
     _onValue();
     _sync();
   }
@@ -259,6 +270,7 @@ class _ReelVideoPlayerState extends State<ReelVideoPlayer>
     if (c == null || !mounted) return;
     final v = c.value;
     if (v.hasError) {
+      _entry?.failed = true;
       setState(() => _failed = true);
       _release();
       return;
@@ -286,12 +298,12 @@ class _ReelVideoPlayerState extends State<ReelVideoPlayer>
   }
 
   void _release() {
-    final c = _controller;
-    if (c == null) return;
-    _controller = null;
+    final e = _entry;
+    if (e == null) return;
+    _entry = null;
     _value = const ReelVideoState();
-    c.removeListener(_onValue);
-    unawaited(c.dispose());
+    e.controller.removeListener(_onValue);
+    _pool?.release(e);
   }
 
   void _retry() {
@@ -311,22 +323,27 @@ class _ReelVideoPlayerState extends State<ReelVideoPlayer>
         if (!ready && widget.playback.thumbnailUrl.isNotEmpty)
           Image.network(
             widget.playback.thumbnailUrl,
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
         if (ready)
           Semantics(
             label: 'Reel video',
-            child: FittedBox(
-              fit: BoxFit.cover,
-              clipBehavior: Clip.hardEdge,
-              child: SizedBox(
-                width: 1000 * _value.aspectRatio,
-                height: 1000,
+            // Whole video in its own shape: black bars, never cropped.
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: _value.aspectRatio,
                 child: c.view(),
               ),
             ),
+          ),
+        if (ready && widget.active)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _Progress(controller: c),
           ),
         if (widget.active && !_failed && (!ready || _value.buffering))
           const Center(
@@ -344,6 +361,31 @@ class _ReelVideoPlayerState extends State<ReelVideoPlayer>
       ],
     );
   }
+}
+
+/// Thin bar along the bottom showing how far the reel has played.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.controller});
+  final ReelVideoController controller;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: AnimatedBuilder(
+      animation: controller,
+      builder: (_, _) {
+        final v = controller.value;
+        final total = v.duration.inMilliseconds;
+        return LinearProgressIndicator(
+          value: total <= 0
+              ? 0
+              : (v.position.inMilliseconds / total).clamp(0.0, 1.0),
+          minHeight: 2,
+          color: Colors.white,
+          backgroundColor: Colors.white24,
+        );
+      },
+    ),
+  );
 }
 
 class _PlaybackError extends StatelessWidget {

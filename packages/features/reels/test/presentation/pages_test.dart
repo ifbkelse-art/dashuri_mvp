@@ -19,6 +19,12 @@ class MockUploadCubit extends MockCubit<ReelUploadState>
     implements ReelUploadCubit {}
 
 class _FakePlayer implements ReelPlayerFactory {
+  final warmed = <List<String>>[];
+
+  @override
+  void warm(List<ReelPlayback> upcoming) =>
+      warmed.add([for (final p in upcoming) p.url]);
+
   @override
   Widget build({
     required ReelPlayback playback,
@@ -129,7 +135,7 @@ void main() {
         await pumpPage(t, feed(c));
         // No separate profile button: the creator's name opens the profile.
         expect(find.text('View host profile'), findsNothing);
-        expect(find.byType(FilledButton), findsNothing);
+        expect(find.byIcon(Icons.videocam), findsNothing);
         expect(find.text('Offline'), findsOneWidget);
       },
     );
@@ -145,6 +151,66 @@ void main() {
       );
       await t.tap(find.byTooltip('Unmute'));
       verify(c.toggleMute).called(1);
+    });
+
+    testWidgets('hold pauses and lifting plays; a tap does neither', (t) async {
+      when(() => c.state).thenReturn(
+        ReelsFeedLoaded(FeedTab.forYou, items: [reel('b')], nextCursor: null),
+      );
+      await pumpPage(t, feed(c, player: _FakePlayer()));
+      final at = t.getCenter(find.textContaining('player '));
+      await t.tapAt(at);
+      await t.pump(const Duration(milliseconds: 400));
+      verifyNever(() => c.setHeld(any()));
+      verifyNever(c.togglePause);
+
+      final g = await t.startGesture(at);
+      await t.pump(const Duration(milliseconds: 300));
+      verify(() => c.setHeld(true)).called(1);
+      // While held the overlay hides and takes no touches.
+      expect(
+        t
+            .widget<AnimatedOpacity>(
+              find.ancestor(
+                of: find.text('Follow'),
+                matching: find.byType(AnimatedOpacity),
+              ),
+            )
+            .opacity,
+        0,
+      );
+      await g.up();
+      await t.pump();
+      verify(() => c.setHeld(false)).called(1);
+    });
+
+    testWidgets('a paused reel shows a Play button that resumes it', (t) async {
+      when(() => c.state).thenReturn(
+        ReelsFeedLoaded(
+          FeedTab.forYou,
+          items: [hostReel],
+          nextCursor: null,
+          paused: true,
+        ),
+      );
+      await pumpPage(t, feed(c, player: _FakePlayer()));
+      await t.tap(find.byTooltip('Play'));
+      verify(c.togglePause).called(1);
+    });
+
+    testWidgets('the feed opens the next two reels ahead of time', (t) async {
+      final p = _FakePlayer();
+      when(() => c.state).thenReturn(
+        ReelsFeedLoaded(
+          FeedTab.forYou,
+          items: [reel('a'), reel('b'), reel('c'), reel('d')],
+          nextCursor: null,
+        ),
+      );
+      await pumpPage(t, feed(c, player: p));
+      expect(p.warmed.last, [
+        for (final id in ['b', 'c']) reel(id).playback!.url,
+      ]);
     });
 
     testWidgets('like, follow and report actions reach the cubit', (t) async {

@@ -22,7 +22,7 @@ When the provider reports the asset ready, the job samples **one frame every 2 s
 
 | Result | Threshold (default) | Outcome |
 |---|---|---|
-| Sexual activity, sexual display or erotica | ≥ 0.80 | **Reject** (`sexual_content`), appealable, media held 90 days as evidence |
+| Sexual activity, sexual display or erotica | ≥ 0.80 | **Reject** (`sexual_content`), appealable, media held 180 days as evidence |
 | Gore or offensive | ≥ 0.85 | **Reject** (`graphic_or_offensive`) |
 | Sexual ≥ 0.20, or very suggestive ≥ 0.50 | — | **Human review**, priority 2 |
 | Other ≥ 0.30 | — | **Human review**, priority 3 |
@@ -88,8 +88,8 @@ A creator may appeal a rejected or removed reel once (`POST /v1/reels/{id}/appea
 
 | Situation | What is kept | For how long |
 |---|---|---|
-| Rejected or removed by moderation | Provider media (for review and legal requests) | 90 days (`evidence_hold_until`), then purged by `reels-purge-media` |
-| Creator deletes a reel that had reports, an open case, or a rejection | Media | 90 days, then purged |
+| Rejected or removed by moderation | Provider media (for review and legal requests) | 180 days (`evidence_hold_until`), then purged by `reels-purge-media` |
+| Creator deletes a reel that had reports, an open case, or a rejection | Media | 180 days, then purged |
 | Creator deletes a clean reel | Nothing | Media purged within the hour |
 | Account deletion | Reports and decisions (ids, no media) for audit | Kept. Reels, likes and follows are deleted by `reels-account-cleanup` |
 

@@ -17,9 +17,7 @@ import '../presentation/widgets/video_reel_player.dart';
 /// [ReelPlayerFactory] first.
 void registerReelsFeature(GetIt sl) {
   if (!sl.isRegistered<ReelPlayerFactory>()) {
-    sl.registerLazySingleton<ReelPlayerFactory>(
-      () => const VideoPlayerReelFactory(),
-    );
+    sl.registerLazySingleton<ReelPlayerFactory>(VideoPlayerReelFactory.new);
   }
   sl
     ..registerLazySingleton<ReelsRepository>(

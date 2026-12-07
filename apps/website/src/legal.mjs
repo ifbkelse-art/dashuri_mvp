@@ -117,6 +117,8 @@ export const legalPages = [
 <tr><td>Call records: who, when, how long, price, and connection events</td><td>Billing, host earnings, call history, safety reviews and resolving disputes. Calls are <strong>not</strong> recorded.</td></tr>
 <tr><td>Still frames from the first minutes of a call</td><td>Automated nudity checks to keep calls safe. Frames are not stored unless a check flags them or they are linked to a report.</td></tr>
 <tr><td>Messages</td><td>Delivering your chats and blocking shared phone numbers, social handles and payment details.</td></tr>
+<tr><td>Reels you upload: the video, its sound, caption and language</td><td>Reviewing it for safety and, once approved, showing it to other users.</td></tr>
+<tr><td>Reels activity: what you watch and for how long, likes, follows and shares</td><td>Choosing which reels to show you, counting views and keeping Reels safe.</td></tr>
 <tr><td>Purchases and wallet: Google Play order id, product, amount, Diamond and Bean balances and history</td><td>Crediting Diamonds exactly once, preventing fraud, refunds, accounting and tax.</td></tr>
 <tr><td>Reports, blocks, appeals and complaints</td><td>Safety, enforcement and handling your complaints.</td></tr>
 <tr><td>Device data: push token, a hashed device identifier, Google Play Integrity results, app version</td><td>Notifications, preventing abuse of offers and fake devices, security.</td></tr>
@@ -128,27 +130,29 @@ export const legalPages = [
       ['3. Legal basis', `
 <p>We process your personal data on the basis of your consent, which you give when you create an account and accept this notice, and for the legitimate uses the DPDP Act allows, such as complying with the law, court orders and safety obligations. Optional features (location, marketing messages, optional analytics) have their own consent, which you can withdraw in Settings at any time. Withdrawing consent does not affect processing already done; if you withdraw consent needed to run your account, the way to do that is to delete your account.</p>`],
       ['4. Who receives your data', `
-<p>Other users see only your public profile and what you share in calls and chats. We use these service providers (“Data Processors”), under contracts that limit them to processing on our instructions:</p>
+<p>Other users see only your public profile, your published reels and what you share in calls and chats. We use these service providers (“Data Processors”), under contracts that limit them to processing on our instructions:</p>
 <ul>
 <li>Google Cloud (servers, Mumbai region) and Supabase (database, sign-in and file storage, Mumbai region);</li>
 <li>Stream (video call delivery);</li>
+<li>Cloudflare (storage and delivery of Reels videos);</li>
 <li>Sightengine (automated image checks for nudity);</li>
 <li>Google Play (payments and Play Integrity) and Firebase Cloud Messaging (notifications);</li>
 <li>an SMS provider that delivers sign-in codes.</li>
 </ul>
 <p>We share data with government agencies, courts and law enforcement only when Indian law requires or permits it, including reporting child sexual abuse. If Dashuri is sold or merged, your data passes to the new operator under this notice.</p>`],
-      ['5. Data stored outside India', '<p>Our main database and servers are in India. Some providers (video delivery, image checks, notifications, payments) may process data in other countries. We transfer data only to countries the Government of India has not restricted under the DPDP Act, and only as needed for the purposes above.</p>'],
+      ['5. Data stored outside India', '<p>Our main database and servers are in India. Some providers (video delivery, Reels storage, image checks, notifications, payments) may process data in other countries. We transfer data only to countries the Government of India has not restricted under the DPDP Act, and only as needed for the purposes above.</p>'],
       ['6. How long we keep data', `
 <ul>
 <li>Account and profile data: while your account is open. When you delete your account, profile details, photos, devices and consents are erased after the 7-day grace period.</li>
 <li>Messages: a conversation belongs to both people. After you delete your account, messages you sent remain in the other person’s chat history, shown as from “Deleted user”.</li>
 <li>Payment, wallet, call and earnings records: up to 8 years, because tax, GST and accounting laws require it. They are kept separately from your profile after deletion.</li>
+<li>Reels: while they are on your profile. A reel you delete is removed from view at once and its video file is deleted soon after. Reels that are rejected or removed, or deleted while reported or under review, are kept for 180 days for appeals, safety and the law, and longer while an appeal is open.</li>
 <li>Flagged call frames and safety evidence: 180 days, or longer if needed for an ongoing investigation, a legal claim or a request from an authority.</li>
 <li>Records of content removed under the IT Rules: at least 180 days, as those Rules require.</li>
 <li>Security and access logs: at least one year, as the DPDP Rules require.</li>
 </ul>
 <p>When the period ends, we delete the data or make it anonymous.</p>`],
-      ['7. Security', '<p>We use encryption in transit, private storage for photos and evidence, role-based staff access with audit logs, and server-side checks for every payment. If a personal data breach affects you, we will tell you and the Data Protection Board of India as the DPDP Act requires.</p>'],
+      ['7. Security', '<p>We use encryption in transit, private storage for photos, videos and evidence, role-based staff access with audit logs, and server-side checks for every payment. If a personal data breach affects you, we will tell you and the Data Protection Board of India as the DPDP Act requires.</p>'],
       ['8. Your rights', `
 <p>Under the DPDP Act you can:</p>
 <ul>

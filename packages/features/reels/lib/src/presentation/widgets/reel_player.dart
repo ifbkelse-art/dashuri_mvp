@@ -2,6 +2,7 @@ import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/reel.dart';
+import 'reel_video_pool.dart';
 
 /// Callbacks a real player reports (analytics and completion).
 final class ReelPlayerCallbacks {
@@ -36,6 +37,11 @@ abstract interface class ReelPlayerFactory {
     required ReelPlayerCallbacks callbacks,
     bool preload = false,
   });
+
+  /// The reels that come next, in order. Implementations may open the
+  /// first [ReelVideoPool.maxWarm] of them paused and silent so a swipe
+  /// starts at once; pass an empty list when the feed leaves the screen.
+  void warm(List<ReelPlayback> upcoming);
 }
 
 /// Poster frame with an honest "playback unavailable" label.
@@ -54,7 +60,7 @@ class ReelPosterView extends StatelessWidget {
         if (url != null)
           Image.network(
             url,
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
         Align(

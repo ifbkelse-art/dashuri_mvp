@@ -9,6 +9,7 @@
 package reels
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"regexp"
@@ -31,9 +32,9 @@ const (
 	PhotoTTL            = time.Hour
 	FeedCandidateLimit  = 400
 	FeedPageMax         = 20
-	ReportHideThreshold = 3 // distinct reporters hide a video pending review
-	EvidenceHold        = 90 * 24 * time.Hour
-	AttributionWindow   = 30 // minutes from a reel CTA click to a call start
+	ReportHideThreshold = 3                    // distinct reporters hide a video pending review
+	EvidenceHold        = 180 * 24 * time.Hour // IT Rules 2021 r.3(1)(g): removed content, 180 days
+	AttributionWindow   = 30                   // minutes from a reel CTA click to a call start
 	ModerationGiveUp    = 30 * time.Minute
 	ProcessingGiveUp    = 2 * time.Hour // transient processing errors, then failed
 	// MaxProcessingAttempts also ends retries (whichever comes first).
@@ -84,12 +85,15 @@ type Deps struct {
 	// Legacy providers still serve, moderate and purge reels stored with
 	// them (reels.videos.provider) while uploads go to Provider. This is
 	// how Mux stays available during the move to R2.
-	Legacy        []VideoProvider
-	Classifier    FrameClassifier
-	Photos        PhotoSigner
-	Clock         clock.Clock
-	Thresholds    Thresholds
-	FrameInterval time.Duration // seconds between moderation frames (default 2 s)
+	Legacy     []VideoProvider
+	Classifier FrameClassifier
+	Photos     PhotoSigner
+	Clock      clock.Clock
+	// StartProcessor starts the separate media worker when this process
+	// cannot transcode; nil in the worker itself.
+	StartProcessor func(context.Context) error
+	Thresholds     Thresholds
+	FrameInterval  time.Duration // seconds between moderation frames (default 2 s)
 }
 
 func validationError(errs map[string]string) error { return apperr.Validation(errs) }

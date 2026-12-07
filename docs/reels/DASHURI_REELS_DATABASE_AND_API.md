@@ -58,7 +58,7 @@ Everything is in a new **`reels`** schema. Existing tables are only referenced (
 Unapproved videos are therefore never reachable through PostgREST or Realtime. This is tested: both client roles get `permission denied`.
 
 **Deletion.**
-- **Creator delete:** status `deleted`. Media is purged by the job, unless a report, an open case or a rejection exists, in which case a 90-day evidence hold applies.
+- **Creator delete:** status `deleted`. Media is purged by the job, unless a report, an open case or a rejection exists, in which case a 180-day evidence hold applies.
 - **Account deletion:** the existing job anonymises the account; `reels-account-cleanup` then deletes its reels, likes and follows and clears the bio.
 - **Kept for audit:** reports and decisions (ids only).
 

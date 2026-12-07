@@ -144,12 +144,15 @@ type Config struct {
 	// "mux" (transition only). Reels stored with the other provider keep
 	// being served while its credentials are set.
 	ReelsVideoProvider string
-	R2AccountID        string
-	R2AccessKeyID      string // secret
-	R2SecretAccessKey  string // secret
-	R2Bucket           string
-	R2Endpoint         string // optional override (S3-compatible fake for local testing)
-	R2KeepOriginals    bool   // keep reels/<id>/original after processing (default off)
+	// ReelsMediaJob is the Cloud Run job that processes uploads
+	// ("projects/P/locations/L/jobs/J"), started by the API when videos wait.
+	ReelsMediaJob     string
+	R2AccountID       string
+	R2AccessKeyID     string // secret
+	R2SecretAccessKey string // secret
+	R2Bucket          string
+	R2Endpoint        string // optional override (S3-compatible fake for local testing)
+	R2KeepOriginals   bool   // keep reels/<id>/original after processing (default off)
 
 	MuxTokenID               string // secret
 	MuxTokenSecret           string // secret
@@ -253,6 +256,7 @@ func Load() (Config, error) {
 
 		ReelsEnabled:             getBool("REELS_ENABLED", false),
 		ReelsVideoProvider:       get("REELS_VIDEO_PROVIDER", "r2"),
+		ReelsMediaJob:            os.Getenv("REELS_MEDIA_JOB"),
 		R2AccountID:              os.Getenv("R2_ACCOUNT_ID"),
 		R2AccessKeyID:            os.Getenv("R2_ACCESS_KEY_ID"),
 		R2SecretAccessKey:        os.Getenv("R2_SECRET_ACCESS_KEY"),

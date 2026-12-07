@@ -225,6 +225,12 @@ func (s *Service) ProcessMedia(ctx context.Context, limit int) (int, error) {
 			for _, rest := range claims[i:] { // hand every claim back untouched
 				release(rest.Video.ID, nil, true)
 			}
+			if s.deps.StartProcessor != nil {
+				if err := s.deps.StartProcessor(ctx); err != nil {
+					return n, err
+				}
+				slog.InfoContext(ctx, "reels media worker started")
+			}
 			return n, nil
 		case errors.As(err, &me):
 			if repo.MarkFailed(ctx, v.ID, me.Code) == nil {

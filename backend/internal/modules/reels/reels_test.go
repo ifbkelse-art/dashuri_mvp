@@ -43,7 +43,7 @@ func TestEvaluateThresholds(t *testing.T) {
 			t.Errorf("%s: got %s/%s", c.name, o.Decision, o.ReasonCode)
 		}
 		if o.Decision == "reject" && (o.EvidenceHold == nil || o.EvidenceHold.Sub(now) != EvidenceHold) {
-			t.Errorf("%s: rejects keep 90-day evidence", c.name)
+			t.Errorf("%s: rejects keep 180-day evidence", c.name)
 		}
 	}
 }

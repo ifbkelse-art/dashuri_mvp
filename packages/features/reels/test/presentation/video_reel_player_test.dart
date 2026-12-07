@@ -257,4 +257,79 @@ void main() {
     await t.pump();
     expect(videos.single.disposed, isTrue);
   });
+
+  group('preloading', () {
+    ReelPlayback pb(String id) => ReelPlayback(
+      url: 'https://r2.example/$id/playback.mp4?sig',
+      thumbnailUrl: '',
+      expiresAt: DateTime.utc(2030),
+    );
+
+    testWidgets('the next two reels open ahead; swiping reuses them', (
+      t,
+    ) async {
+      final f = factory() as VideoPlayerReelFactory;
+      f.warm([pb('r2'), pb('r3'), pb('r4')]);
+      await t.pump();
+      expect(videos.map((v) => v.url), [pb('r2').url, pb('r3').url]);
+      expect(videos.every((v) => v.calls.contains('init')), isTrue);
+      expect(videos.every((v) => v.volume == 0), isTrue);
+
+      // The user swipes to r2: it plays the already-open video.
+      await t.pumpWidget(
+        MaterialApp(
+          home: f.build(
+            playback: pb('r2'),
+            active: true,
+            muted: false,
+            paused: false,
+            callbacks: callbacks(),
+          ),
+        ),
+      );
+      await t.pump();
+      expect(videos, hasLength(2), reason: 'no second download');
+      expect(videos.first.calls.last, 'play');
+      expect(videos.first.volume, 1);
+
+      // The feed moves on: r3 and r4 are next; r2 is in use, so it stays.
+      f.warm([pb('r3'), pb('r4')]);
+      await t.pump();
+      expect(videos.map((v) => v.url), contains(pb('r4').url));
+      expect(videos.first.disposed, isFalse);
+      expect(f.pool.openCount, 3);
+
+      // Leaving the feed closes everything.
+      await t.pumpWidget(const MaterialApp(home: SizedBox()));
+      f.warm(const []);
+      await t.pump();
+      expect(videos.every((v) => v.disposed), isTrue);
+      expect(f.pool.openCount, 0);
+    });
+
+    testWidgets('unused preloaded videos are closed when no longer next', (
+      t,
+    ) async {
+      final f = factory() as VideoPlayerReelFactory;
+      f.warm([pb('r2'), pb('r3')]);
+      await t.pump();
+      f.warm([pb('r5')]);
+      await t.pump();
+      expect(videos.where((v) => v.disposed).map((v) => v.url), [
+        pb('r2').url,
+        pb('r3').url,
+      ]);
+      expect(f.pool.openCount, 1);
+    });
+  });
+
+  testWidgets('the video is shown whole in its own shape, never cropped', (
+    t,
+  ) async {
+    await t.pumpWidget(host());
+    await t.pump();
+    expect(find.byType(AspectRatio), findsOneWidget);
+    expect(find.byType(FittedBox), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
 }

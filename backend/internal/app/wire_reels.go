@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"time"
 
+	"dashuri/backend/internal/adapters/cloudrun"
 	"dashuri/backend/internal/adapters/ffmpeg"
 	"dashuri/backend/internal/adapters/mux"
 	"dashuri/backend/internal/adapters/postgres"
@@ -48,6 +49,10 @@ func BuildReels(env wiring.Env) *reels.Service {
 		Photos:        supabase.PhotoStorage{BaseURL: c.SupabaseURL, APIKey: c.StorageServiceKey, Bucket: "profile-photos", Client: env.HTTP},
 		Clock:         env.Clock,
 		FrameInterval: time.Duration(c.ReelsModerationFrameSecs) * time.Second,
+	}
+	if c.ReelsMediaJob != "" {
+		// This process has no ffmpeg: start the media worker when videos wait.
+		d.StartProcessor = cloudrun.Job{Name: c.ReelsMediaJob, HTTP: env.HTTP}.Start
 	}
 	if env.Pool != nil {
 		d.Repo = postgres.ReelsRepo{Pool: env.Pool, Tx: env.Tx}

@@ -35,7 +35,7 @@ func init() {
 	})
 	Register(Job{
 		Name: "reels-purge-media", Schedule: "hourly",
-		Doc: "Deletes provider media of deleted/rejected/removed reels after any 90-day evidence hold.",
+		Doc: "Deletes provider media of deleted/rejected/removed reels after any 180-day evidence hold.",
 		Run: reelsJob("purged", func(ctx context.Context, env wiring.Env) (int, error) {
 			return app.BuildReels(env).PurgeMedia(ctx, 200)
 		}),

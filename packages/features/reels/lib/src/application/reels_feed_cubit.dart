@@ -259,6 +259,15 @@ class ReelsFeedCubit extends Cubit<ReelsFeedState> {
     if (s is ReelsFeedLoaded) emit(s.copyWith(paused: !s.paused));
   }
 
+  /// Hold to pause: the reel pauses while a finger is held on it and plays
+  /// again when it is lifted.
+  void setHeld(bool held) {
+    final s = state;
+    if (s is ReelsFeedLoaded && s.paused != held) {
+      emit(s.copyWith(paused: held));
+    }
+  }
+
   Reel? _find(String id) {
     final s = state;
     if (s is! ReelsFeedLoaded) return null;

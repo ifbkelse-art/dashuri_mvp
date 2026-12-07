@@ -45,8 +45,8 @@ export const site = {
 
   // Policy version shown on every policy page. Bump both on any change and
   // tell users in the app (Terms §17).
-  policyVersion: '1.1',
-  effectiveDate: '1 December 2026',
+  policyVersion: '1.2',
+  effectiveDate: '7 December 2026',
 };
 
 export const required = ['operatorName', 'registeredAddress', 'supportPhone', 'grievanceOfficer', 'jurisdictionCity'];

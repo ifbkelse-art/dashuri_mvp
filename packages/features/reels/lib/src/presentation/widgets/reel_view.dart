@@ -1,5 +1,6 @@
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/creator_profile.dart';
@@ -19,6 +20,7 @@ final class ReelActions {
     required this.onTogglePause,
     required this.callbacks,
     this.onBlocked,
+    this.onHold,
   });
 
   final VoidCallback onLike;
@@ -33,6 +35,9 @@ final class ReelActions {
 
   /// The block flow confirmed a block of this reel's creator.
   final VoidCallback? onBlocked;
+
+  /// A finger was put on the video (true) or lifted (false): hold to pause.
+  final void Function(bool held)? onHold;
 }
 
 /// Shadows that keep white overlay text readable over any video frame,
@@ -55,8 +60,10 @@ StatusTone _availabilityTone(ReelHost h) => switch (h.availability) {
 };
 
 /// One full-screen reel: video (or poster), creator, caption, actions and,
-/// for approved hosts, availability and the call CTA. Responsive: the 9:16
-/// video is centred with actions beside it on wide windows.
+/// for approved hosts, availability and the call CTA. The video keeps its
+/// own shape (black bars, never cropped). Tap pauses; the centre button
+/// resumes. Responsive: on wide windows the video is centred with the
+/// actions beside it.
 class ReelView extends StatelessWidget {
   const ReelView({
     required this.reel,
@@ -118,7 +125,12 @@ class ReelView extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.bottomLeft,
-                    child: _ActionColumn(reel: reel, actions: actions),
+                    child: _ActionColumn(
+                      reel: reel,
+                      actions: actions,
+                      muted: muted,
+                      sound: player != null && reel.playback != null,
+                    ),
                   ),
                 ),
               ),
@@ -130,7 +142,7 @@ class ReelView extends StatelessWidget {
   );
 }
 
-class _Video extends StatelessWidget {
+class _Video extends StatefulWidget {
   const _Video({
     required this.reel,
     required this.player,
@@ -148,19 +160,66 @@ class _Video extends StatelessWidget {
   final ReelActions actions;
 
   @override
+  State<_Video> createState() => _VideoState();
+}
+
+class _VideoState extends State<_Video> {
+  /// A finger is held on the video: it is paused and the overlay hides, so
+  /// the frame can be seen clearly.
+  bool _holding = false;
+
+  void _hold(bool on) {
+    if (_holding == on) return;
+    setState(() => _holding = on);
+    widget.actions.onHold?.call(on);
+  }
+
+  @override
+  void didUpdateWidget(_Video old) {
+    super.didUpdateWidget(old);
+    if (old.active && !widget.active) _holding = false;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final reel = widget.reel;
+    final actions = widget.actions;
+    final active = widget.active;
+    final paused = widget.paused;
+    final muted = widget.muted;
+    final showActionsInside = widget.showActionsInside;
     final pb = reel.playback;
+    final player = widget.player;
     final canPlay = player != null && pb != null;
+    final overlay = !_holding;
     return Stack(
       fit: StackFit.expand,
       children: [
         if (canPlay)
-          GestureDetector(
-            onTap: actions.onTogglePause,
-            child: player!.build(
+          // Hold to pause, lift to play. A quick hold (200 ms) so it feels
+          // immediate; moving the finger first still swipes to the next reel.
+          RawGestureDetector(
+            behavior: HitTestBehavior.opaque,
+            gestures: {
+              LongPressGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    LongPressGestureRecognizer
+                  >(
+                    () => LongPressGestureRecognizer(
+                      duration: const Duration(milliseconds: 200),
+                    ),
+                    (r) {
+                      r
+                        ..onLongPressStart = ((_) => _hold(true))
+                        ..onLongPressEnd = ((_) => _hold(false))
+                        ..onLongPressCancel = (() => _hold(false));
+                    },
+                  ),
+            },
+            child: player.build(
               playback: pb,
               active: active,
-              preload: preload,
+              preload: widget.preload,
               muted: muted,
               paused: paused,
               callbacks: actions.callbacks,
@@ -168,74 +227,87 @@ class _Video extends StatelessWidget {
           )
         else
           ReelPosterView(playback: pb),
-        // Readability gradient behind the text.
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.transparent, Colors.transparent, Colors.black87],
-              stops: [0, 0.55, 1],
-            ),
-          ),
-        ),
-        if (canPlay) ...[
-          Positioned(
-            top: DashuriTokens.space3,
-            right: DashuriTokens.space3,
-            child: SafeArea(
-              child: IconButton.filledTonal(
-                tooltip: muted ? 'Unmute' : 'Mute',
-                onPressed: actions.onToggleMute,
-                icon: Icon(muted ? Icons.volume_off : Icons.volume_up),
-              ),
-            ),
-          ),
-          if (paused)
-            const Center(
-              child: Icon(
-                Icons.play_arrow_rounded,
-                size: 88,
-                color: Colors.white70,
-              ),
-            ),
-        ],
-        // Bounded below the app bar: on short windows (landscape, large
-        // text) the info used to grow past the top edge, hiding the
-        // creator, Follow and caption. It now scrolls instead. Clamping
-        // physics only takes drags when it really overflows, so swiping
-        // to the next reel keeps working everywhere else.
-        Positioned(
-          left: DashuriTokens.space4,
-          right: showActionsInside ? 76 : DashuriTokens.space4,
-          bottom: DashuriTokens.space4,
-          top: MediaQuery.paddingOf(context).top + kToolbarHeight,
-          child: SafeArea(
-            top: false,
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: SingleChildScrollView(
-                reverse: true,
-                physics: const ClampingScrollPhysics(),
-                child: _Info(reel: reel, actions: actions),
+        // Readability shading, top (app bar) and bottom (text). It must
+        // never take touches: it covers the whole video, and it used to
+        // swallow every tap meant for the player.
+        IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: overlay ? 1 : 0,
+            duration: DashuriTokens.motionMedium,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x66000000),
+                    Colors.transparent,
+                    Colors.transparent,
+                    Color(0xB3000000),
+                  ],
+                  stops: [0, 0.16, 0.6, 1],
+                ),
               ),
             ),
           ),
         ),
-        if (showActionsInside)
-          Positioned(
-            right: DashuriTokens.space2,
-            bottom: DashuriTokens.space6,
-            top: MediaQuery.paddingOf(context).top + kToolbarHeight,
-            child: SafeArea(
-              top: false,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.bottomRight,
-                child: _ActionColumn(reel: reel, actions: actions),
-              ),
+        // Reduced motion starts reels paused: this button plays them.
+        if (canPlay && active && paused && !_holding)
+          Center(child: _ResumeButton(onPressed: actions.onTogglePause)),
+        // Creator, caption and buttons; hidden while the video is held.
+        IgnorePointer(
+          ignoring: !overlay,
+          child: AnimatedOpacity(
+            opacity: overlay ? 1 : 0,
+            duration: DashuriTokens.motionMedium,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Bounded below the app bar: on short windows (landscape, large
+                // text) the info used to grow past the top edge, hiding the
+                // creator, Follow and caption. It now scrolls instead. Clamping
+                // physics only takes drags when it really overflows, so swiping
+                // to the next reel keeps working everywhere else.
+                Positioned(
+                  left: DashuriTokens.space4,
+                  right: showActionsInside ? 76 : DashuriTokens.space4,
+                  bottom: DashuriTokens.space4,
+                  top: MediaQuery.paddingOf(context).top + kToolbarHeight,
+                  child: SafeArea(
+                    top: false,
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: SingleChildScrollView(
+                        reverse: true,
+                        physics: const ClampingScrollPhysics(),
+                        child: _Info(reel: reel, actions: actions),
+                      ),
+                    ),
+                  ),
+                ),
+                if (showActionsInside)
+                  Positioned(
+                    right: DashuriTokens.space2,
+                    bottom: DashuriTokens.space6,
+                    top: MediaQuery.paddingOf(context).top + kToolbarHeight,
+                    child: SafeArea(
+                      top: false,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.bottomRight,
+                        child: _ActionColumn(
+                          reel: reel,
+                          actions: actions,
+                          muted: muted,
+                          sound: canPlay,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
+        ),
       ],
     );
   }
@@ -269,7 +341,19 @@ class _Info extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  UserAvatar(name: c.displayName, url: c.photoUrl, radius: 18),
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(blurRadius: 6, color: Color(0x66000000)),
+                      ],
+                    ),
+                    child: UserAvatar(
+                      name: c.displayName,
+                      url: c.photoUrl,
+                      radius: 20,
+                    ),
+                  ),
                   const SizedBox(width: DashuriTokens.space2),
                   // Takes what is left of the row (never a fixed width), so
                   // the chip fits narrow overlays and large text.
@@ -297,20 +381,34 @@ class _Info extends StatelessWidget {
                 ],
               ),
             ),
+            // A white pill (like Subscribe on Shorts); a quiet outlined
+            // pill once followed.
             if (!reel.isMine)
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: c.followedByMe
-                      ? DashuriColors.mediaScrim
-                      : Colors.transparent,
-                  side: const BorderSide(color: Colors.white70),
-                  visualDensity: VisualDensity.compact,
-                  minimumSize: const Size(64, 36),
-                ),
-                onPressed: actions.onFollow,
-                child: Text(c.followedByMe ? 'Following' : 'Follow'),
-              ),
+              c.followedByMe
+                  ? OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        backgroundColor: DashuriColors.mediaScrim,
+                        side: const BorderSide(color: Colors.white54),
+                        shape: const StadiumBorder(),
+                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(64, 36),
+                      ),
+                      onPressed: actions.onFollow,
+                      child: const Text('Following'),
+                    )
+                  : FilledButton(
+                      style: FilledButton.styleFrom(
+                        foregroundColor: DashuriTokens.neutral900,
+                        backgroundColor: Colors.white,
+                        shape: const StadiumBorder(),
+                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(64, 36),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      onPressed: actions.onFollow,
+                      child: const Text('Follow'),
+                    ),
           ],
         ),
         if (reel.caption.isNotEmpty) ...[
@@ -348,7 +446,7 @@ class _Info extends StatelessWidget {
   }
 }
 
-/// Caption: three lines, then "more" expands it in place (long captions
+/// Caption: two lines, then "more" expands it in place (long captions
 /// never push the actions off screen: the expanded text scrolls).
 class _Caption extends StatefulWidget {
   const _Caption({required this.text, required this.style});
@@ -368,7 +466,7 @@ class _CaptionState extends State<_Caption> {
     builder: (context, c) {
       final painter = TextPainter(
         text: TextSpan(text: widget.text, style: widget.style),
-        maxLines: 3,
+        maxLines: 2,
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
       )..layout(maxWidth: c.maxWidth);
@@ -376,7 +474,7 @@ class _CaptionState extends State<_Caption> {
       painter.dispose();
       final text = Text(
         widget.text,
-        maxLines: _open ? null : 3,
+        maxLines: _open ? null : 2,
         overflow: _open ? null : TextOverflow.ellipsis,
         style: widget.style,
       );
@@ -410,16 +508,68 @@ class _CaptionState extends State<_Caption> {
   );
 }
 
+/// Big round Play button in the middle of a paused reel.
+class _ResumeButton extends StatelessWidget {
+  const _ResumeButton({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0.7, end: 1),
+    duration: DashuriTokens.motionMedium,
+    curve: Curves.easeOutBack,
+    builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+    child: Tooltip(
+      message: 'Play',
+      child: Material(
+        color: DashuriColors.mediaScrim,
+        shape: const CircleBorder(
+          side: BorderSide(color: Colors.white54, width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: const SizedBox.square(
+            dimension: 84,
+            child: Icon(
+              Icons.play_arrow_rounded,
+              size: 56,
+              color: Colors.white,
+              semanticLabel: 'Play',
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _ActionColumn extends StatelessWidget {
-  const _ActionColumn({required this.reel, required this.actions});
+  const _ActionColumn({
+    required this.reel,
+    required this.actions,
+    required this.muted,
+    required this.sound,
+  });
 
   final Reel reel;
   final ReelActions actions;
+  final bool muted;
+
+  /// Whether there is a playing video whose sound can be switched.
+  final bool sound;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
+      if (sound)
+        _Action(
+          icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+          label: muted ? 'Sound off' : 'Sound on',
+          tooltip: muted ? 'Unmute' : 'Mute',
+          onTap: actions.onToggleMute,
+        ),
       _Action(
         icon: reel.likedByMe ? Icons.favorite : Icons.favorite_border,
         color: reel.likedByMe ? DashuriTokens.burgundy300 : Colors.white,
@@ -464,13 +614,13 @@ class _Action extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: DashuriTokens.space3),
+    padding: const EdgeInsets.only(bottom: DashuriTokens.space4),
     child: Column(
       children: [
         IconButton(
           tooltip: tooltip,
           onPressed: onTap,
-          iconSize: 30,
+          iconSize: 32,
           icon: TweenAnimationBuilder<double>(
             key: ValueKey(animateKey),
             tween: Tween(begin: animateKey == null ? 1 : 0.6, end: 1),
@@ -487,8 +637,8 @@ class _Action extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
             shadows: _overlayShadows,
           ),
         ),
