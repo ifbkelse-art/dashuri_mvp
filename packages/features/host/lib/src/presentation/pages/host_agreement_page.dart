@@ -123,9 +123,7 @@ class _HostAgreementPageState extends State<HostAgreementPage> {
                   onChanged: (v) => setState(() => _accepted = v ?? false),
                   controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    "I've read and accept the Host Agreement (draft)",
-                  ),
+                  title: const Text("I've read and accept the Host Agreement"),
                 ),
                 PrimaryButton(
                   label: 'Accept and continue',
