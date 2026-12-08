@@ -629,32 +629,39 @@ func TestClientRolesCannotReadReels(t *testing.T) {
 	}
 }
 
-func TestGuideReelsLeadForYouUntilWatched(t *testing.T) {
+func TestGuideReelsLeadForYouThenStay(t *testing.T) {
 	e := setup(t, nil)
 	guide, _ := e.user("Dashuri")
 	other, _ := e.user("Asha")
 	_, viewer := e.user("Viewer")
-	// Older than the ranked feed's 30 days: guides must not expire.
-	first := e.published(guide, 40*24*time.Hour)
-	second := e.published(guide, 90*24*time.Hour)
+	first := e.published(guide, 2*time.Hour)
+	second := e.published(guide, time.Hour)
 	regular := e.published(other, time.Minute)
 	svc := reels.NewService(reels.Deps{Enabled: true, GuideCreatorID: guide,
 		Repo: postgres.ReelsRepo{Pool: e.api, Tx: db.TxManager{Pool: e.api}}, Provider: e.prov})
 	feed := func() []string {
 		t.Helper()
-		page, err := svc.Feed(e.ctx, viewer, "for_you", "", 20)
-		if err != nil {
-			t.Fatal(err)
+		// Every page: a watched reel ranks lower, like any reel.
+		var ids []string
+		cursor := ""
+		for {
+			page, err := svc.Feed(e.ctx, viewer, "for_you", cursor, 20)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, it := range page.Items {
+				ids = append(ids, it.Id)
+			}
+			if page.NextCursor == nil {
+				return ids
+			}
+			cursor = *page.NextCursor
 		}
-		ids := make([]string, len(page.Items))
-		for i, it := range page.Items {
-			ids[i] = it.Id
-		}
-		return ids
 	}
 	got := feed()
-	if len(got) < 3 || got[0] != first || got[1] != second || !slices.Contains(got, regular) {
-		t.Fatalf("guides first, in upload order: %v (want %s %s)", got, first, second)
+	// Guides first, in shuffled order (founder, 8 Dec 2026).
+	if len(got) < 3 || !slices.Contains(got[:2], first) || !slices.Contains(got[:2], second) || !slices.Contains(got, regular) {
+		t.Fatalf("guides first: %v (want %s %s)", got, first, second)
 	}
 	watch := func(id string) {
 		t.Helper()
@@ -663,11 +670,11 @@ func TestGuideReelsLeadForYouUntilWatched(t *testing.T) {
 		}
 	}
 	watch(first)
-	if got = feed(); got[0] != second || slices.Contains(got, first) {
-		t.Fatalf("a watched guide stays away: %v", got)
+	if got = feed(); got[0] != second || !slices.Contains(got, first) {
+		t.Fatalf("unwatched guide first, watched guide stays in the feed: %v", got)
 	}
 	watch(second)
-	if got = feed(); slices.Contains(got, first) || slices.Contains(got, second) || !slices.Contains(got, regular) {
-		t.Fatalf("all guides watched: %v", got)
+	if got = feed(); !slices.Contains(got, first) || !slices.Contains(got, second) || !slices.Contains(got, regular) {
+		t.Fatalf("all guides watched, all still in the feed: %v", got)
 	}
 }

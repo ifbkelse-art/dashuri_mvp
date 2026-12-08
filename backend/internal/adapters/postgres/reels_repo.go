@@ -408,7 +408,7 @@ func (r ReelsRepo) FeedCandidates(ctx context.Context, viewerID string, asOf tim
 	    join identity.accounts ca on ca.id = v.creator_id and ca.status in ('active','restricted')
 	    left join hosting.hosts h on h.user_id = v.creator_id
 	   where `+rlVisibleToViewer+` and v.creator_id <> $1::uuid
-	     and v.published_at <= $2 and v.published_at > $2 - interval '30 days'
+	     and v.published_at <= $2 and v.published_at > $2 - interval '60 days'
 	   order by v.published_at desc, v.id desc
 	   limit $3`, viewerID, asOf, limit)
 	if err != nil {
@@ -433,7 +433,7 @@ func (r ReelsRepo) UnseenGuides(ctx context.Context, viewerID, guideCreatorID st
 	    join identity.accounts ca on ca.id = v.creator_id and ca.status = 'active'
 	   where `+rlVisibleToViewer+` and v.creator_id = $2::uuid and v.creator_id <> $1::uuid
 	     and not exists (select 1 from reels.views vw where vw.video_id = v.id and vw.viewer_id = $1::uuid)
-	   order by v.created_at, v.id limit $3`, viewerID, guideCreatorID, limit)
+	   order by random() limit $3`, viewerID, guideCreatorID, limit)
 	if err != nil {
 		return nil, err
 	}

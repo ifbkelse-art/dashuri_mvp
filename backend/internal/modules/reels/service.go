@@ -521,15 +521,17 @@ func (s *Service) forYou(ctx context.Context, repo Repository, p auth.Principal,
 	if err != nil {
 		return Page[Reel]{}, internal(err)
 	}
-	// Guide reels never compete in the ranking: they lead the first page
-	// until watched, and then leave For you for good.
+	// Unwatched guide reels lead the first page, shuffled. Once
+	// watched, a guide reel stays in For you like any other reel (founder,
+	// 8 Dec 2026: no limit; he removes guides himself when needed).
 	var guides []string
 	if guide := s.deps.GuideCreatorID; isUUID(guide) {
-		cands = slices.DeleteFunc(cands, func(c reelsrank.Candidate) bool { return c.CreatorID == guide })
-		if cur == nil {
-			if guides, err = repo.UnseenGuides(ctx, p.UserID, guide, FeedPageMax); err != nil {
-				return Page[Reel]{}, internal(err)
-			}
+		if guides, err = repo.UnseenGuides(ctx, p.UserID, guide, FeedPageMax); err != nil {
+			return Page[Reel]{}, internal(err)
+		}
+		cands = slices.DeleteFunc(cands, func(c reelsrank.Candidate) bool { return slices.Contains(guides, c.VideoID) })
+		if cur != nil {
+			guides = nil
 		}
 	}
 	ranked := reelsrank.Rank(cands, reelsrank.Viewer{Languages: langs}, asOf, reelsrank.DefaultWeights)
