@@ -38,7 +38,8 @@ const legalDocuments = <LegalDocument>[
       ),
       (
         'Calls',
-        'Calls are billed per minute at the rate shown before the call, '
+        'Calls are billed per second at the per-minute rate shown before '
+            'the call, '
             'measured by our servers. Calls that never connect are not '
             'charged.',
       ),

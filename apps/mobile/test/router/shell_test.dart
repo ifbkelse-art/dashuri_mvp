@@ -148,6 +148,20 @@ void main() {
     expect(find.text('HOST CALLS'), findsOneWidget);
   });
 
+  testWidgets('back on another tab returns to the first tab', (tester) async {
+    final router = GoRouter(
+      initialLocation: RoutePaths.hostDashboard,
+      routes: composeRoutes(const [_ProfileTab(), _HostTabs()]).routes,
+    );
+    await pumpRouter(tester, router, const Size(390, 844));
+    await tester.tap(find.text('Calls'));
+    await tester.pumpAndSettle();
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('HOST HOME'), findsOneWidget);
+    expect(find.text('HOST CALLS'), findsNothing);
+  });
+
   group('buildRouter end to end', () {
     late FakeAuthRepository repo;
     late SessionCubit session;

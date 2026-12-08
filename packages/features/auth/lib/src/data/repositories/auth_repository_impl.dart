@@ -23,7 +23,17 @@ final class AuthRepositoryImpl implements AuthRepository {
   Future<Result<AuthSession>> verifyOtp({
     required String e164Phone,
     required String code,
-  }) => _session.verifyPhoneOtp(e164Phone: e164Phone, code: code);
+  }) async {
+    final result = await _session.verifyPhoneOtp(
+      e164Phone: e164Phone,
+      code: code,
+    );
+    // Signing in again is how a user cancels an account deletion. Only a
+    // fresh sign-in does this, never a restored session. A failure here must
+    // not block the sign-in.
+    if (result is Success<AuthSession>) await _account.cancelAccountDeletion();
+    return result;
+  }
 
   @override
   Future<Result<AccountStatus>> getAccountStatus() =>

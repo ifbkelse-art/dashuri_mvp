@@ -400,6 +400,19 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/me/deletion-requests/cancel:
+    post:
+      operationId: cancelAccountDeletion
+      tags:
+        - privacy
+      summary: Withdraw a deletion request still in its 7-day grace period. Sent by the app after a fresh sign-in; does nothing without an open request.
+      responses:
+        "204":
+          description: No open deletion request remains.
+        "401":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
   /v1/me/deletion-requests:
     post:
       operationId: requestAccountDeletion

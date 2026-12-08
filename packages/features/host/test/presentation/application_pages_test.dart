@@ -369,10 +369,10 @@ void main() {
         () => setRate(any()),
       ).thenAnswer((_) async => const Success(approvedOffline));
       await pumpHostPage(tester, page(apply: true));
-      // Before approval: no "Save rate … next call" wording.
+      // In the application: no "Save rate … next call" wording.
       expect(find.text('Save rate'), findsNothing);
       expect(find.textContaining('next call'), findsNothing);
-      expect(find.textContaining('once you are approved'), findsOneWidget);
+      expect(find.textContaining('when you go online'), findsOneWidget);
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text('stub:/host/verification'), findsOneWidget);

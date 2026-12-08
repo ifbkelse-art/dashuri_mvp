@@ -359,6 +359,26 @@ func (r AccountsRepo) RequestDeletion(ctx context.Context, userID string, schedu
 	return d, err
 }
 
+// CancelDeletion closes the open request without executing it. The status
+// enum has no "cancelled", so the row becomes 'rejected' and the audit event
+// records that the user withdrew it.
+func (r AccountsRepo) CancelDeletion(ctx context.Context, userID string) error {
+	return idTx(ctx, r.Pool, func(tx pgx.Tx) error {
+		var requestID string
+		err := tx.QueryRow(ctx, `
+			update identity.data_requests set status = 'rejected', completed_at = now()
+			 where user_id = $1 and kind = 'deletion' and status = 'received'
+			 returning id`, userID).Scan(&requestID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return idAudit(ctx, tx, userID, "account.deletion_cancelled", requestID, nil)
+	})
+}
+
 func (r AccountsRepo) RequestExport(ctx context.Context, userID string) (accounts.DataExportRequest, error) {
 	var d accounts.DataExportRequest
 	err := idTx(ctx, r.Pool, func(tx pgx.Tx) error {

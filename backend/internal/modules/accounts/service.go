@@ -305,6 +305,17 @@ func (s *Service) RequestAccountDeletion(ctx context.Context, p auth.Principal) 
 	return d, internalOrNil(err)
 }
 
+// CancelAccountDeletion: POST /v1/me/deletion-requests/cancel. The app calls
+// it after a fresh sign-in, which withdraws a deletion still in its 7-day
+// grace period (D-21). Without an open request it does nothing.
+func (s *Service) CancelAccountDeletion(ctx context.Context, p auth.Principal) error {
+	repo, err := s.repo()
+	if err != nil {
+		return err
+	}
+	return internalOrNil(repo.CancelDeletion(ctx, p.UserID))
+}
+
 // RequestDataExport: POST /v1/me/data-exports.
 func (s *Service) RequestDataExport(ctx context.Context, p auth.Principal) (DataExportRequest, error) {
 	repo, err := s.repo()

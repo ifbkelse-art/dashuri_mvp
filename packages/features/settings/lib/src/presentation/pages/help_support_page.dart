@@ -30,7 +30,7 @@ class HelpSupportPage extends StatelessWidget {
     (
       Icons.videocam_outlined,
       'Calls & billing',
-      'Calls are billed per minute at the host’s rate, measured by our '
+      'Calls are billed per second at the host’s per-minute rate, measured by our '
           'servers from the moment video connects. If a call never connects, '
           'nothing is charged. Each call summary shows the exact Diamonds '
           'used.',

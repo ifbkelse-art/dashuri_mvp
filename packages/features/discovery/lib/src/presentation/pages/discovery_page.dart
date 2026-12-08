@@ -119,18 +119,18 @@ class _Header extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'Dashuri',
-                style: theme.textTheme.displaySmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              // The brand name shrinks at large text; it is never cut off.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('Dashuri', style: theme.textTheme.displaySmall),
               ),
             ),
             BalancePill(
               diamonds: h.home.availableDiamonds,
               onTap: AppCapabilities.canBuy(context)
                   ? () => context.push(RoutePaths.buyDiamonds)
-                  : () => context.push(RoutePaths.wallet),
+                  : () => context.go(RoutePaths.wallet),
             ),
             const SizedBox(width: DashuriTokens.space2),
             IconButton.outlined(

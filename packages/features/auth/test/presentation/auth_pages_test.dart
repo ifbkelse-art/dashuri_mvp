@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dashuri_core/dashuri_core.dart';
 import 'package:feature_auth/feature_auth.dart';
@@ -285,6 +287,36 @@ void main() {
       await tester.enterText(find.byType(TextField), '123456');
       await tester.pump();
       verify(() => cubit.verifyCode('123456')).called(1);
+    });
+
+    testWidgets('a rejected code clears the boxes for a new one', (
+      tester,
+    ) async {
+      final cubit = MockSignInCubit();
+      when(() => cubit.verifyCode(any())).thenAnswer((_) async {});
+      const waiting = SignInState(
+        step: SignInStep.awaitingCode,
+        phone: '+919820417735',
+        codesSent: 1,
+      );
+      final states = StreamController<SignInState>();
+      addTearDown(states.close);
+      whenListen(cubit, states.stream, initialState: waiting);
+      await pumpPage(tester, _with<SignInCubit>(cubit, const OtpPage()));
+      await tester.enterText(find.byType(TextField), '111111');
+      states.add(
+        waiting.copyWith(
+          failure: const BusinessRuleFailure(code: 'otp_invalid'),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Verify'), findsOneWidget);
     });
   });
 

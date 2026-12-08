@@ -148,7 +148,7 @@ class _HostVerificationPageState extends State<HostVerificationPage> {
           case HostApplicationStep.approved:
             body = const EmptyStateView(
               icon: Icons.verified_rounded,
-              title: "You're approved",
+              title: "You're ready to host",
               message: 'Welcome to hosting. Go online whenever you like.',
             );
             bottom = HostBottomBar(

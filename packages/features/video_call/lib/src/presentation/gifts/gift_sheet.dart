@@ -15,7 +15,6 @@ Future<void> showGiftSheet(
   required String callId,
   required String recipientUserId,
   required String recipientName,
-  VoidCallback? onOpenWallet,
 }) {
   bloc.add(GiftSheetOpened(callId: callId, recipientUserId: recipientUserId));
   return showModalBottomSheet<void>(
@@ -27,22 +26,18 @@ Future<void> showGiftSheet(
     constraints: const BoxConstraints(maxWidth: 640),
     builder: (_) => BlocProvider.value(
       value: bloc,
-      child: GiftSheet(
-        recipientName: recipientName,
-        onOpenWallet: onOpenWallet,
-      ),
+      child: GiftSheet(recipientName: recipientName),
     ),
   );
 }
 
 /// Catalogue grid, selected gift, cost, balance and Send.
 class GiftSheet extends StatelessWidget {
-  const GiftSheet({required this.recipientName, super.key, this.onOpenWallet});
+  const GiftSheet({required this.recipientName, super.key});
 
   final String recipientName;
 
   /// Wallet navigation (null hides the action).
-  final VoidCallback? onOpenWallet;
 
   @override
   Widget build(BuildContext context) =>
@@ -88,7 +83,6 @@ class GiftSheet extends StatelessWidget {
                 GiftLoadStatus.ready => _Ready(
                   state: s,
                   recipientName: recipientName,
-                  onOpenWallet: onOpenWallet,
                 ),
               },
             ),
@@ -98,15 +92,10 @@ class GiftSheet extends StatelessWidget {
 }
 
 class _Ready extends StatelessWidget {
-  const _Ready({
-    required this.state,
-    required this.recipientName,
-    required this.onOpenWallet,
-  });
+  const _Ready({required this.state, required this.recipientName});
 
   final GiftSheetState state;
   final String recipientName;
-  final VoidCallback? onOpenWallet;
 
   @override
   Widget build(BuildContext context) {
@@ -193,19 +182,16 @@ class _Ready extends StatelessWidget {
             tone: InfoBannerTone.warning,
           )
         else if (selected != null && s.insufficient) ...[
+          // No shortcut to the wallet or the buy screens here: leaving the
+          // call page is not safe while a call is live.
           InfoBanner(
             message:
                 'Not enough Diamonds for ${selected.name}. You have '
                 '${DashuriFormat.count(s.balance ?? 0)}; it costs '
-                '${DashuriFormat.count(selected.diamondPrice)}.',
+                '${DashuriFormat.count(selected.diamondPrice)}. '
+                'You can add Diamonds after the call.',
             tone: InfoBannerTone.warning,
           ),
-          if (onOpenWallet != null)
-            TextButton.icon(
-              onPressed: onOpenWallet,
-              icon: const Icon(Icons.account_balance_wallet_outlined),
-              label: const Text('Open wallet'),
-            ),
         ] else if (s.send == GiftSendStatus.failed && s.failure != null)
           InfoBanner(
             message: giftFailureMessage(s.failure!),

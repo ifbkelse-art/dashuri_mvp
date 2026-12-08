@@ -98,12 +98,14 @@ class DeleteAccountPage extends StatelessWidget {
         ),
         const SizedBox(height: DashuriTokens.space4),
         for (final (icon, text) in const [
+          (Icons.person_off_outlined, 'Your profile and photos are removed'),
           (
-            Icons.person_off_outlined,
-            'Your profile, photos and chats are removed',
+            Icons.chat_bubble_outline,
+            'Messages you sent stay in the other person’s chat, as '
+                '“Deleted user”',
           ),
-          (Icons.block, "You can't log back in with this account"),
           (Icons.schedule, 'You have 7 days to change your mind by logging in'),
+          (Icons.block, "After that, you can't log back in with this account"),
           (
             Icons.folder_off_outlined,
             'Some records are kept as required by law',

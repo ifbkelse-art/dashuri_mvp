@@ -63,6 +63,13 @@ void main() {
       expect(c.canSubmit, isTrue);
     });
 
+    test('counts a birthday from local midnight with a UTC clock', () {
+      final justAfterMidnight = FixedClock(DateTime(2026, 4, 14, 1).toUtc());
+      final c = AgeGateCubit(submit, refresher, justAfterMidnight)
+        ..setDateOfBirth(DateTime(1998, 4, 14));
+      expect(c.state.age, 28);
+    });
+
     blocTest<AgeGateCubit, AgeGateState>(
       'eligible: refreshes the account',
       setUp: () => when(() => submit(any())).thenAnswer(

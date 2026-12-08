@@ -106,6 +106,8 @@ type Repository interface {
 	// RequestDeletion returns the open request if one exists, refuses with
 	// ErrPendingBalance, or schedules a new one.
 	RequestDeletion(ctx context.Context, userID string, scheduledFor time.Time) (DeletionRequest, error)
+	// CancelDeletion withdraws the open request, if there is one.
+	CancelDeletion(ctx context.Context, userID string) error
 	RequestExport(ctx context.Context, userID string) (DataExportRequest, error)
 }
 

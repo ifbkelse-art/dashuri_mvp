@@ -49,8 +49,7 @@ class ChooseExperiencePage extends StatelessWidget {
               ),
               title: 'Talk with hosts',
               subtitle:
-                  'Browse verified hosts who are online and start a private '
-                  'video call.',
+                  'Browse hosts who are online and start a private video call.',
               selected: state.selected == ExperienceMode.customer,
               onTap: () => cubit.select(ExperienceMode.customer),
             ),
@@ -61,8 +60,7 @@ class ChooseExperiencePage extends StatelessWidget {
               subtitle: state.hostModeAvailable
                   ? 'Go online and take calls from your host dashboard.'
                   : 'Earn Beans for your time on video calls. Go online '
-                        'whenever you like. ID and selfie verification '
-                        'required.',
+                        'whenever you like. You must be 18 or older.',
               selected: state.selected == ExperienceMode.host,
               onTap: () => cubit.select(ExperienceMode.host),
             ),

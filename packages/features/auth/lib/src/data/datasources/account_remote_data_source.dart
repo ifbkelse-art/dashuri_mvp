@@ -12,6 +12,10 @@ final class AccountRemoteDataSource {
   Future<Result<AccountStatus>> getAccountStatus() =>
       _api.get('/v1/me', decode: objectDecoder(accountStatusFromJson));
 
+  /// Withdraws a deletion still in its 7-day grace period, if there is one.
+  Future<Result<void>> cancelAccountDeletion() =>
+      _api.post('/v1/me/deletion-requests/cancel', decode: (_) {});
+
   Future<Result<AccountStatus>> acceptCommunityRules(String version) =>
       _api.post(
         '/v1/me/rules-acceptance',

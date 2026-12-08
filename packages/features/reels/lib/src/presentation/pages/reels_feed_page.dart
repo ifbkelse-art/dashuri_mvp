@@ -143,7 +143,7 @@ class _ReelsFeedPageState extends State<ReelsFeedPage> {
                     : 'No reels yet',
                 message: tab == FeedTab.following
                     ? 'Follow creators from the For you tab to see their reels here.'
-                    : 'Be the first to post. New reels appear after a quick safety review.',
+                    : 'New reels appear here after a quick safety review.',
                 actionLabel: tab == FeedTab.following
                     ? 'Explore For you'
                     : 'Refresh',

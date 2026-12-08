@@ -139,10 +139,6 @@ void main() {
           path: RoutePaths.hostDashboard,
           builder: (_, st) => Scaffold(body: Text('home:${st.uri.query}')),
         ),
-        GoRoute(
-          path: RoutePaths.wallet,
-          builder: (_, _) => const Scaffold(body: Text('wallet-page')),
-        ),
       ],
     );
     addTearDown(router.dispose);
@@ -235,13 +231,15 @@ void main() {
         find.textContaining('Not enough Diamonds for Diamond Ring'),
         findsOneWidget,
       );
-      expect(find.text('Open wallet'), findsOneWidget);
+      expect(
+        find.textContaining('You can add Diamonds after the call.'),
+        findsOneWidget,
+      );
+      // Nothing here may navigate away from a live call.
+      expect(find.text('Open wallet'), findsNothing);
       final sendButton = t.widget<FilledButton>(find.byType(FilledButton));
       expect(sendButton.onPressed, isNull);
       verifyNever(() => send(any()));
-      await t.tap(find.text('Open wallet'));
-      await t.pumpAndSettle();
-      expect(find.text('wallet-page'), findsOneWidget);
     },
   );
 

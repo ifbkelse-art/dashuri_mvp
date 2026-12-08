@@ -226,6 +226,21 @@ func TestDeletionRefusedWithBeansOrLiveCall(t *testing.T) {
 	if err != nil || again.RequestId != d.RequestId {
 		t.Fatalf("repeat: %+v %v", again, err)
 	}
+	// Signing in again withdraws the request; a later one is a new request.
+	if err := s.CancelAccountDeletion(ctx, identitytest.Principal(free)); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	if err := admin.QueryRow(ctx, `select status from identity.data_requests where id = $1`, d.RequestId).Scan(&status); err != nil || status != "rejected" {
+		t.Fatalf("cancelled request: %q %v", status, err)
+	}
+	if err := s.CancelAccountDeletion(ctx, identitytest.Principal(free)); err != nil {
+		t.Fatalf("nothing to cancel: %v", err)
+	}
+	renewed, err := s.RequestAccountDeletion(ctx, identitytest.Principal(free))
+	if err != nil || renewed.RequestId == d.RequestId || renewed.Status != "received" {
+		t.Fatalf("after cancel: %+v %v", renewed, err)
+	}
 	ex, err := s.RequestDataExport(ctx, identitytest.Principal(free))
 	ex2, _ := s.RequestDataExport(ctx, identitytest.Principal(free))
 	if err != nil || ex.RequestId == "" || ex2.RequestId != ex.RequestId {

@@ -310,10 +310,19 @@ class _RoleShellState extends State<RoleShell> with WidgetsBindingObserver {
       ),
       body: widget.shell,
     );
-    if (unread == null) return shellFor(0);
-    return BlocBuilder<UnreadChatsCubit, int>(
-      bloc: unread,
-      builder: (context, count) => shellFor(count),
+    // Back on another tab returns to the first one; only there does it leave
+    // the app. Pages opened inside a tab still pop first.
+    return PopScope(
+      canPop: widget.shell.currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) widget.shell.goBranch(0);
+      },
+      child: unread == null
+          ? shellFor(0)
+          : BlocBuilder<UnreadChatsCubit, int>(
+              bloc: unread,
+              builder: (context, count) => shellFor(count),
+            ),
     );
   }
 }

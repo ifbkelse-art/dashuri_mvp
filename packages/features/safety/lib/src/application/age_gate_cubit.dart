@@ -19,7 +19,8 @@ class AgeGateCubit extends Cubit<AgeGateState> {
   void setDateOfBirth(DateTime dob) => emit(
     state.copyWith(
       dateOfBirth: dob,
-      age: ageOn(dob, _clock.now()),
+      // The clock is UTC; a birthday starts at the user's local midnight.
+      age: ageOn(dob, _clock.now().toLocal()),
       clearFailure: true,
     ),
   );

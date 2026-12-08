@@ -169,7 +169,6 @@ class _CallPageState extends State<CallPage> {
         callId: session.callId,
         recipientUserId: session.peerUserId,
         recipientName: session.peerName,
-        onOpenWallet: () => unawaited(context.push(RoutePaths.wallet)),
       );
 
   void _setChatOpen(bool open) {

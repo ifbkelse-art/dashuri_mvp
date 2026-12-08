@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:flutter/material.dart';
@@ -73,6 +74,11 @@ class _OtpPageState extends State<OtpPage> {
           a.codesSent != b.codesSent ||
           (a.failure != b.failure && b.failure != null),
       listener: (context, state) {
+        if (_codeRejected(state.failure)) {
+          // Submitting the same digits again cannot work: start over.
+          setState(_controller.clear);
+          _focus.requestFocus();
+        }
         if (state.failure != null) return;
         _startCountdown();
         if (state.codesSent > 1) {
@@ -98,7 +104,9 @@ class _OtpPageState extends State<OtpPage> {
           onBack: () =>
               context.canPop() ? context.pop() : context.go(RoutePaths.signIn),
           bottom: PrimaryButton(
-            label: failure == null ? 'Verify' : 'Try again',
+            label: failure == null || _codeRejected(failure)
+                ? 'Verify'
+                : 'Try again',
             busy: verifying,
             onPressed: _controller.text.length == 6 && !sending
                 ? () => context.read<SignInCubit>().verifyCode(_controller.text)
@@ -214,6 +222,10 @@ class _OtpPageState extends State<OtpPage> {
     );
   }
 }
+
+bool _codeRejected(Failure? failure) =>
+    failure is BusinessRuleFailure &&
+    (failure.code == 'otp_invalid' || failure.code == 'otp_expired');
 
 class _Spinner extends StatelessWidget {
   const _Spinner();

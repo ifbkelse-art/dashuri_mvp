@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +15,12 @@ class WelcomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final wide = !context.windowSize.isCompact;
-    final hero = _ArchTrio(height: wide ? 300 : 240);
+    // Shorter art on short phones, so both buttons show without scrolling.
+    final hero = _ArchTrio(
+      height: wide
+          ? 300
+          : math.min(240, MediaQuery.sizeOf(context).height * .28),
+    );
     final copy = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -49,8 +56,8 @@ class WelcomePage extends StatelessWidget {
         ),
         const SizedBox(height: DashuriTokens.space3),
         Text(
-          'Private one-to-one video calls with verified hosts who are '
-          'online right now.',
+          'Private one-to-one video calls with hosts who are online right '
+          'now.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyLarge?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,

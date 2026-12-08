@@ -29,6 +29,7 @@ func Routes(mux *http.ServeMux, s *Service, mw routing.Stack) {
 	mux.Handle("GET /v1/me/consents", mw.User(s.handleGetConsents))
 	mux.Handle("PUT /v1/me/consents", mw.User(s.handleUpdateConsents))
 	mux.Handle("POST /v1/me/deletion-requests", mw.User(idempotency.Require(mw.Idempotency, s.handleRequestAccountDeletion)))
+	mux.Handle("POST /v1/me/deletion-requests/cancel", mw.User(s.handleCancelAccountDeletion))
 	mux.Handle("POST /v1/me/data-exports", mw.User(idempotency.Require(mw.Idempotency, s.handleRequestDataExport)))
 }
 
@@ -127,6 +128,14 @@ func (s *Service) handleUpdateConsents(w http.ResponseWriter, r *http.Request) {
 func (s *Service) handleRequestAccountDeletion(w http.ResponseWriter, r *http.Request) {
 	out, err := s.RequestAccountDeletion(r.Context(), principal(r))
 	write(w, r, http.StatusAccepted, out, err)
+}
+
+func (s *Service) handleCancelAccountDeletion(w http.ResponseWriter, r *http.Request) {
+	if err := s.CancelAccountDeletion(r.Context(), principal(r)); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Service) handleRequestDataExport(w http.ResponseWriter, r *http.Request) {
