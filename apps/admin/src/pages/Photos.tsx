@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MediaThumb } from '../components/MediaViewer';
 import { useAuth } from '../auth/AuthContext';
 import { useCounts } from '../components/Layout';
 import { Banner, ErrorBanner, PageHead, Skeleton } from '../components/ui';
@@ -67,7 +68,15 @@ export function Photos() {
         <div className="photo-grid">
           {left.map((p) => (
             <article key={p.photo_id} className="photo">
-              <div className="photo-img">{p.read_url ? <img src={p.read_url} alt={`Pending photo from ${p.name}`} /> : <span>Upload not finished</span>}</div>
+              <div className="photo-img">
+                {p.read_url ? (
+                  <MediaThumb items={left.filter((x) => x.read_url).map((x) => ({ kind: 'image' as const, url: x.read_url!, title: x.name }))} index={left.filter((x) => x.read_url).indexOf(p)}>
+                    <img src={p.read_url} alt={`Pending photo from ${p.name}`} />
+                  </MediaThumb>
+                ) : (
+                  <span>Upload not finished</span>
+                )}
+              </div>
               <div className="photo-body">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <strong>{p.name}</strong>

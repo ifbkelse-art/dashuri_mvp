@@ -154,3 +154,49 @@ tr:last-child td { border-bottom: 0; }
 .phone { display: flex; align-items: center; gap: 8px; border: 1px solid var(--field); border-radius: 12px; padding: 0 14px; height: 52px; background: var(--surface); }
 .phone input { border: 0; outline: none; font: inherit; font-size: 16px; flex: 1; min-width: 0; background: transparent; color: var(--text); }
 .phone:focus-within { outline: 3px solid #1f4f75; outline-offset: 2px; }
+
+/* ---- Dashuri Admin app (8 Dec 2026) ---- */
+.btn-tall { height: 52px; }
+.code-input { font: inherit; font-size: 24px !important; letter-spacing: 0.35em; text-align: center; }
+.side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.menu-btn { display: none; }
+@media (max-width: 760px) {
+  .shell { flex-direction: column; flex-wrap: nowrap; }
+  .side { position: sticky; top: 0; z-index: 20; flex: none; padding: 10px 12px; gap: 12px; max-height: 100vh; overflow-y: auto; }
+  .menu-btn { display: inline-flex; min-height: 40px; }
+  .side:not(.open) .nav, .side:not(.open) .who { display: none; }
+  .main { padding: 20px 14px 40px; }
+  .page-head h1 { font-size: 34px; }
+}
+.member-list { display: flex; flex-direction: column; gap: 12px; }
+.member { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+.member-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Media thumbnails open the viewer */
+.media-thumb { all: unset; position: relative; display: block; width: 100%; height: 100%; cursor: zoom-in; }
+.media-thumb:focus-visible { outline: 3px solid #1f4f75; outline-offset: -3px; }
+.media-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.media-thumb > span:first-child:not(.media-play) { display: flex; height: 100%; align-items: center; justify-content: center; }
+.media-thumb-round { border-radius: 12px; overflow: hidden; }
+.media-play { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 22px; display: flex; align-items: center; justify-content: center; padding-left: 4px; pointer-events: none; }
+.media-time { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 12px; font-weight: 700; }
+.photo-img { position: relative; overflow: hidden; }
+
+/* Full-screen viewer */
+.viewer { position: fixed; inset: 0; z-index: 100; background: #0d0b0a; color: #fff; display: flex; flex-direction: column; }
+.viewer-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); }
+.viewer-title { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.viewer-zoom { flex: 1; width: 100%; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; }
+.viewer-zoom img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; transition: transform 60ms linear; }
+.viewer-video { flex: 1; width: 100%; min-height: 0; max-height: calc(100vh - 140px); background: #000; object-fit: contain; }
+.viewer-tools { display: flex; align-items: center; gap: 8px; padding: 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.viewer-btn { min-width: 44px; min-height: 44px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.12); color: #fff; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.viewer-btn:disabled { opacity: 0.4; cursor: default; }
+.viewer-btn.on { background: #fff; color: #1c1816; }
+.viewer-wide { font-size: 14px; padding: 0 14px; }
+.viewer-prev, .viewer-next { position: absolute; top: 50%; transform: translateY(-50%); font-size: 30px; }
+.viewer-prev { left: 10px; }
+.viewer-next { right: 10px; }
+.viewer-zoom-level { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; }
+.viewer-msg { max-width: 420px; text-align: center; padding: 24px; line-height: 1.5; }

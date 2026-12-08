@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { toE164 } from '../auth/AuthContext';
+import { setupLink } from '../pages/Admins';
+import { setupToken } from '../pages/Setup';
 import { ageOn } from '../pages/HostActivation';
 import { priceLimit, verificationActions } from './format';
 
@@ -22,10 +23,12 @@ describe('verification actions mirror the backend state machine', () => {
   });
 });
 
-describe('phone numbers', () => {
-  it('adds +91 to a 10-digit Indian number', () => {
-    expect(toE164('99999 99997')).toBe('+919999999997');
-    expect(toE164('919999999997')).toBe('+919999999997');
+describe('setup links', () => {
+  it('carry the token in the fragment, never in the path or query', () => {
+    const link = setupLink('abc_DEF-123', 'https://dashuri-admin.web.app');
+    expect(link).toBe('https://dashuri-admin.web.app/setup#token=abc_DEF-123');
+    expect(setupToken(new URL(link).hash)).toBe('abc_DEF-123');
+    expect(setupToken('')).toBe('');
   });
 });
 

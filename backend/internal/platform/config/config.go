@@ -209,6 +209,11 @@ type Config struct {
 	// AdminOrigins are the browser origins of the admin web console allowed
 	// by CORS (ADMIN_ORIGINS, comma-separated). Empty: CORS off.
 	AdminOrigins []string
+
+	// StaffSecretKey (STAFF_SECRET_KEY, base64 of 32 bytes) seals Dashuri
+	// Admin authenticator secrets. Empty: derived from PAYOUT_DATA_KEY (a
+	// separate HKDF subkey). Neither set: admin sign-in answers 503.
+	StaffSecretKey string
 }
 
 // Load reads and validates configuration. In production every required
@@ -293,7 +298,8 @@ func Load() (Config, error) {
 		ArrivalPhotosEnabled:             getBool("ARRIVAL_PHOTOS_ENABLED", false),
 		ArrivalPhotoAutoApproveUnscanned: getBool("ARRIVAL_PHOTO_AUTO_APPROVE_UNSCANNED", false),
 
-		AdminOrigins: getList("ADMIN_ORIGINS"),
+		AdminOrigins:   getList("ADMIN_ORIGINS"),
+		StaffSecretKey: get("STAFF_SECRET_KEY", ""),
 
 		FirebaseProjectID:       strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID")),
 		SupabaseAuthAdminKey:    strings.TrimSpace(os.Getenv("SUPABASE_AUTH_ADMIN_KEY")),
@@ -345,6 +351,11 @@ func (c Config) Validate() error {
 	if c.PayoutDataKey != "" {
 		if k, err := base64.StdEncoding.DecodeString(c.PayoutDataKey); err != nil || len(k) != 32 {
 			return fmt.Errorf("config: PAYOUT_DATA_KEY must be base64 of 32 bytes")
+		}
+	}
+	if c.StaffSecretKey != "" {
+		if k, err := base64.StdEncoding.DecodeString(c.StaffSecretKey); err != nil || len(k) != 32 {
+			return fmt.Errorf("config: STAFF_SECRET_KEY must be base64 of 32 bytes")
 		}
 	}
 	if c.PayoutProvider != "" && c.PayoutProvider != "razorpayx" && c.PayoutProvider != "manual" {

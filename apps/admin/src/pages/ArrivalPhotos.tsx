@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MediaThumb } from '../components/MediaViewer';
 import { useAuth } from '../auth/AuthContext';
 import { Banner, ErrorBanner, PageHead, Skeleton } from '../components/ui';
 import { describeError } from '../lib/api';
@@ -56,7 +57,15 @@ export function ArrivalPhotos() {
           <div className="photo-grid">
             {left.map((p) => (
               <article key={p.photo_id} className="photo">
-                <div className="photo-img">{p.photo_url ? <img src={p.photo_url} alt={`Arrival photo from ${p.host_name}`} /> : <span>Not available</span>}</div>
+                <div className="photo-img">
+                  {p.photo_url ? (
+                    <MediaThumb items={[{ kind: 'image', url: p.photo_url, title: `Arrival photo · ${p.host_name || 'Host'}` }]}>
+                      <img src={p.photo_url} alt={`Arrival photo from ${p.host_name}`} />
+                    </MediaThumb>
+                  ) : (
+                    <span>Not available</span>
+                  )}
+                </div>
                 <div className="photo-body">
                   <strong>{p.host_name || 'Host'}</strong>
                   <span className="small muted">

@@ -94,7 +94,7 @@ describe('Host review', () => {
     review('h1');
     expect(await screen.findByText(/This is your own account/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open (5-min link)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '▶ Play' })).toBeDisabled();
   });
 });
 

@@ -21,7 +21,9 @@ import type {
   ReelDecision,
   ReelQueueItem,
   ReconciliationReport,
+  StaffInvite,
   StaffMe,
+  StaffMember,
   UserName,
   VerificationAction,
   VerificationQueueItem,
@@ -68,6 +70,7 @@ export function describeError(e: unknown): string {
   if (e.status === 0) return "Can't reach the server. Check your connection and try again.";
   if (e.status === 401) return 'Your session has ended. Please sign in again.';
   if (e.code === 'role_required') return "Your account doesn't have permission for this.";
+  if (e.code === 'owner_required') return 'Only the owner can manage admins.';
   if (e.code === 'self_review') return "You can't review your own account or content.";
   if (e.code === 'conflict_of_interest') return "You can't act on your own proposal or account.";
   if (e.code === 'own_withdrawal' || e.code === 'own_order') return "You can't act on your own payout, payout method or purchase.";
@@ -123,7 +126,14 @@ export class AdminApi {
       : this.request<Items<UserName>>('GET', `/v1/admin/users?ids=${ids.map(encodeURIComponent).join(',')}`);
 
   // Public profile (same endpoint the app uses): name, bio, approved photos.
-  profile = (userId: string) => this.request<PublicProfile>('GET', `/v1/profiles/${encodeURIComponent(userId)}`);
+  profile = (userId: string) => this.request<PublicProfile>('GET', `/v1/admin/profiles/${encodeURIComponent(userId)}`);
+
+  // Admins (owner only).
+  staffMembers = () => this.request<Items<StaffMember>>('GET', '/v1/admin/staff');
+  inviteStaff = (email: string, name: string) => this.request<StaffInvite>('POST', '/v1/admin/staff', { email, name });
+  resetStaff = (id: string) => this.request<StaffInvite>('POST', `/v1/admin/staff/${encodeURIComponent(id)}/reset`);
+  staffAction = (id: string, action: 'disable' | 'enable' | 'remove') =>
+    this.request<StaffMember>('POST', `/v1/admin/staff/${encodeURIComponent(id)}/${action}`);
 
   // Verified Host review.
   verificationQueue = (status?: VerificationStatus) =>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { MediaThumb, guessKind, useMedia } from '../components/MediaViewer';
 import { useAuth } from '../auth/AuthContext';
 import { useCounts } from '../components/Layout';
 import { Avatar, Banner, ErrorBanner, Pill, Skeleton, verificationTone } from '../components/ui';
@@ -70,12 +71,15 @@ export function HostReview() {
     }
   };
 
-  const openEvidence = async (id: string) => {
+  const showMedia = useMedia();
+  const openEvidence = async (id: string, kind: string) => {
     setLinkError(null);
     try {
+      // A fresh 5-minute link each time; opened inside the app.
       const a = await api.evidenceAccess(hostId, id);
       setLinks((l) => ({ ...l, [id]: a }));
-      window.open(a.url, '_blank', 'noopener,noreferrer');
+      const media = kind === 'face_video' ? 'video' : kind === 'live_photo' ? 'image' : guessKind(a.url);
+      showMedia([{ kind: media, url: a.url, title: `${name} · ${evidenceLabels[kind] ?? kind}` }]);
     } catch (e) {
       setLinkError(describeError(e));
     }
@@ -111,8 +115,10 @@ export function HostReview() {
                 <h2>Public profile</h2>
                 {profile.data?.photo_urls.length ? (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
-                    {profile.data.photo_urls.map((u, i) => (
-                      <img key={u} src={u} alt={`${name}, public photo ${i + 1}`} style={{ width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: 12 }} />
+                    {profile.data.photo_urls.map((u, i, all) => (
+                      <MediaThumb key={u} items={all.map((url, n) => ({ kind: 'image' as const, url, title: `${name} · public photo ${n + 1}` }))} index={i} className="media-thumb-round">
+                        <img src={u} alt={`${name}, public photo ${i + 1}`} style={{ width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', display: 'block' }} />
+                      </MediaThumb>
                     ))}
                   </div>
                 ) : (
@@ -155,15 +161,10 @@ export function HostReview() {
                         <strong>{evidenceLabels[e.kind] ?? e.kind}</strong>
                         <span className="small muted">{e.uploaded_at ? `Uploaded ${formatDateTime(e.uploaded_at)}` : 'Not uploaded'}</span>
                       </span>
-                      {links[e.id] ? (
-                        <a className="small" href={links[e.id].url} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700 }}>
-                          Open again (expires {formatDateTime(links[e.id].expires_at)})
-                        </a>
-                      ) : (
-                        <button type="button" className="btn btn-outline" disabled={!e.uploaded_at || self} onClick={() => void openEvidence(e.id)}>
-                          Open (5-min link)
-                        </button>
-                      )}
+                      <button type="button" className="btn btn-outline" disabled={!e.uploaded_at || self} onClick={() => void openEvidence(e.id, e.kind)}>
+                        {e.kind === 'face_video' ? '▶ Play' : 'View'}
+                        {links[e.id] ? ' again' : ''}
+                      </button>
                     </div>
                   ))
                 )}

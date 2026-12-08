@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
 import { Banner, Skeleton } from './components/ui';
@@ -26,6 +26,9 @@ import { Overview } from './pages/Overview';
 import { Photos } from './pages/Photos';
 import { Reports } from './pages/Reports';
 import { SignIn } from './pages/SignIn';
+import { Admins } from './pages/Admins';
+import { Setup } from './pages/Setup';
+import { MediaProvider } from './components/MediaViewer';
 
 /** Hides a section from staff without the role. The server enforces it again. */
 function Guard({ roles, children }: { roles: Role[]; children: ReactNode }) {
@@ -37,7 +40,10 @@ function Guard({ roles, children }: { roles: Role[]; children: ReactNode }) {
 }
 
 export function AppRoutes() {
-  const { status } = useAuth();
+  const { status, isOwner } = useAuth();
+  const { pathname } = useLocation();
+  // A setup link always shows setup (a signed-in owner may open one to test).
+  if (pathname === '/setup' && status !== 'ready') return <Setup />;
   if (status === 'loading' || status === 'checking') {
     return (
       <main className="signin">
@@ -74,6 +80,7 @@ export function AppRoutes() {
         <Route path="moderation" element={<Guard roles={reviewers}><Moderation /></Guard>} />
         <Route path="reels" element={<Guard roles={reviewers}><ReelsModeration /></Guard>} />
         <Route path="audit" element={<Guard roles={['admin']}><AuditLog /></Guard>} />
+        <Route path="admins" element={isOwner ? <Admins /> : <Banner tone="warn">Only the owner can manage admins.</Banner>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
@@ -83,7 +90,9 @@ export function AppRoutes() {
 export function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <AppRoutes />
+      <MediaProvider>
+        <AppRoutes />
+      </MediaProvider>
     </BrowserRouter>
   );
 }

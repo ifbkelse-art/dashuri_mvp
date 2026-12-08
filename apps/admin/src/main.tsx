@@ -1,9 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createClient } from '@supabase/supabase-js';
 import { App } from './App';
 import { AuthProvider } from './auth/AuthContext';
-import { FirebasePhone } from './auth/firebasePhone';
 import { missingConfig, readConfig } from './lib/config';
 import './styles.css';
 
@@ -16,22 +14,23 @@ if (missing.length) {
     <main className="signin">
       <div className="signin-box">
         <div className="banner error" role="alert">
-          The console is not configured. Missing: {missing.join(', ')}. Copy .env.example to .env.local and fill it in.
+          Dashuri Admin is not configured. Missing: {missing.join(', ')}. Copy .env.example to .env.local and fill it in.
         </div>
       </div>
     </main>,
   );
 } else {
-  // The session lives in this browser's local storage; signing out clears it.
-  const supabase = createClient(cfg.supabaseUrl, cfg.supabaseKey, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'dashuri-admin-auth' },
-  });
-  const phone = cfg.firebase ? new FirebasePhone(cfg.firebase) : null;
   root.render(
     <StrictMode>
-      <AuthProvider supabase={supabase} apiBaseUrl={cfg.apiBaseUrl} phone={phone}>
+      <AuthProvider apiBaseUrl={cfg.apiBaseUrl}>
         <App />
       </AuthProvider>
     </StrictMode>,
   );
+}
+
+// Installable app (Android, Mac). The service worker caches nothing from
+// the API: it only lets the browser offer "Install".
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js'));
 }

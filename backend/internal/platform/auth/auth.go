@@ -35,7 +35,20 @@ type Principal struct {
 	// banned and deleted accounts never get a principal).
 	Status      string
 	AgeEligible bool
+	// Staff is set only for Dashuri Admin sessions (never for app users).
+	Staff *Staff
 }
+
+// Staff describes a Dashuri Admin member (email + password + authenticator
+// sign-in, separate from app accounts).
+type Staff struct {
+	Role  string // owner or admin
+	Name  string
+	Email string
+}
+
+// IsOwner reports a Dashuri Admin owner session.
+func (p Principal) IsOwner() bool { return p.Staff != nil && p.Staff.Role == "owner" }
 
 // Restricted reports an enforcement restriction (no calls, no messaging).
 func (p Principal) Restricted() bool {

@@ -10,74 +10,80 @@ A small React + Vite web app for staff. It replaces running SQL by hand to:
 
 It has no business logic of its own. Every action calls an existing backend endpoint, and the backend checks the staff role, writes the audit log and enforces every rule again. Hiding a button in the console never grants or removes a permission.
 
-## Who can see what
+## Who can sign in (Dashuri Admin, 8 Dec 2026)
 
-| Role (granted in the database only) | Sections |
+Admin accounts are **strictly separate from Dashuri app accounts**:
+
+- Staff sign in with **email + password + a 6-digit code from an authenticator app** (Google Authenticator or similar). There is no phone sign-in.
+- The API gives them its own session token (12 hours). It is accepted only on `/v1/admin/*`; app (Supabase) tokens are refused there, and staff tokens are refused everywhere else (`backend/internal/modules/staff`, `staff.Gate`).
+- Staff live in the `staff` schema (`supabase/migrations/20261208000100_staff_accounts.sql`). Each has an `auth.users` row only because the "decided_by" columns reference `identity.accounts`; that row has no phone, no email, no identity and is banned forever, so Supabase never issues it a session.
+- 5 wrong passwords or codes lock the account for 15 minutes. A code works once.
+
+| Role | Can do |
 |---|---|
-| `admin` | Everything, including the recent audit log |
-| `moderator` | Host applications, photos, reports and appeals |
-| `finance` | Finance (reconciliation, adjustments) |
-| `customer` / `host` only | Nothing. The console signs them out with an explanation. |
+| **Owner** (one) | Everything, plus the **Admins** page: add an admin, disable/enable, reset (new setup link), remove. Nobody can change the owner. |
+| **Admin** | Everything except the Admins page. |
 
-The backend also blocks, whatever the console shows:
-- reviewing your own account;
-- deciding an appeal against your own decision;
-- approving your own ledger proposal, or adjusting your own wallet.
+The backend still enforces every rule (roles, two-person ledger approvals). Staff accounts are not app accounts, so reviewing a host or reel that belongs to the owner's own Dashuri account is allowed (founder, 8 Dec 2026).
+
+### Adding an admin
+Owner → **Admins** → name + email → **Add and get setup link**. Send the link yourself (WhatsApp etc.). It works once for 72 hours: the admin scans a QR code into their authenticator app, chooses a password (12+ characters) and enters a code. Lost phone or password: the owner presses **Reset** and sends the new link.
+
+### The owner's own first link (or recovery)
+Nobody can reset the owner in the app. Run, in your own terminal:
+
+```sh
+scripts/staff-owner-invite.sh                 # prints the link; writes only its hash to ~/Desktop/play-support/staff-owner-setup.hash
+```
+
+Then create the owner row with that hash (SQL editor or migration tooling):
+
+```sql
+select staff.create_member('ifbkelse@gmail.com', 'Balakumaaran', 'owner', '<hash>', now() + interval '72 hours', null);
+-- recovery instead: update staff.members set status = 'invited', password_hash = null, totp_secret = null,
+--   setup_token_hash = '<hash>', setup_expires_at = now() + interval '72 hours' where role = 'owner';
+-- and: update staff.sessions set revoked_at = now() where revoked_at is null and member_id = (select id from staff.members where role = 'owner');
+```
+
+### Server settings
+- `ADMIN_ORIGINS=https://dashuri-admin.web.app` (CORS).
+- Authenticator secrets are sealed with AES-GCM using `STAFF_SECRET_KEY` (base64 of 32 bytes), or, when unset, an HKDF subkey of `PAYOUT_DATA_KEY`. Neither set: sign-in answers 503 `staff_not_configured`.
+
+## Install as an app
+
+The console is an installable web app (`public/manifest.webmanifest`, `public/sw.js`, its own dark "ADMIN" icon so it is never confused with the Dashuri app):
+
+- **Android (Chrome):** open https://dashuri-admin.web.app → ⋮ → **Install app** (or **Add to Home screen**).
+- **Mac (Chrome or Edge):** open the site → the install icon in the address bar, or ⋮ → **Cast, save and share → Install page as app**. It opens in its own window and appears in Launchpad / the Dock.
+- **Mac (Safari 17+):** File → **Add to Dock**.
+
+The service worker caches nothing, so data is always live and no review media stays on the device.
+
+## Media
+
+Photos, live photos, face videos and reels open **inside the app** (`src/components/MediaViewer.tsx`): photos zoom (wheel, pinch, double-tap, ± buttons) and pan; galleries move with the arrows; videos play with sound, seek, full screen and 0.5×–2× speed. Review video links last 15 minutes; the Reels page fetches fresh links when the queue is older than 12 minutes (the old console played expired links, which is why reels would not play).
 
 ## Run locally
 
 ```sh
 cd apps/admin
 npm install
-cp .env.example .env.local      # then fill it in (public values only)
+cp .env.example .env.local      # VITE_API_BASE_URL only
 npm run dev                     # http://localhost:5173
 ```
 
-The backend must allow the console's origin through CORS:
-
-```sh
-ADMIN_ORIGINS=http://localhost:5173   # backend env; comma-separated; empty = CORS off
-```
-
 `npm test` runs the unit and screen tests. `npm run build` type-checks and builds `dist/`.
-
-## Give someone a staff role
-
-Staff sign in with their phone number and code, like the app. The console **cannot create accounts** (`shouldCreateUser: false`), so:
-
-1. The person signs in once in the mobile app with their number. That creates the account and the profile name shown in the console.
-2. An operator grants the role in the database (Supabase SQL editor), for example:
-
-```sql
-update identity.accounts
-   set roles = array_append(roles, 'admin')
- where id = (select id from auth.users where phone = '919999999997')
-   and not 'admin' = any(roles);
-```
-
-Use `'moderator'` or `'finance'` for narrower access. Remove a role with `array_remove`. Roles are read from the database on every request, so a change takes effect immediately.
 
 ## Deploy (Firebase Hosting, free tier)
 
 **Live since 7 Dec 2026:** https://dashuri-admin.web.app (Firebase Hosting site `dashuri-admin` in project `dashuri-prod`), talking to the production API. The API allows it through CORS (`ADMIN_ORIGINS=https://dashuri-admin.web.app`, revision dashuri-api-00010-cj8).
 
-Sign-in is the same Firebase phone sign-in as the app (`src/auth/firebasePhone.ts`): the API checks the number's daily SMS allowance, Firebase texts the code, and the API swaps the Firebase token for a Supabase session (`/v1/auth/phone/session`). Then `GET /v1/admin/me` decides whether the account is staff. Without `VITE_FIREBASE_API_KEY` the console falls back to Supabase's built-in SMS, which only the local stack sends.
-
-Firebase pieces (dashuri-prod):
-- Web app "Dashuri Admin" (`1:72063431127:web:bd9f0d3b659008cd6d5b92`).
-- Its browser API key is restricted to the console's addresses (`dashuri-admin.web.app`, `dashuri-admin.firebaseapp.com`, `localhost:5173`) and to the Identity Toolkit and Secure Token APIs only.
-- `dashuri-admin.web.app` and `dashuri-admin.firebaseapp.com` are authorised sign-in domains.
+Sign-in is email + password + authenticator (see above).
 
 To redeploy:
 
 ```sh
 VITE_API_BASE_URL=https://dashuri-api-72063431127.asia-south1.run.app \
-VITE_SUPABASE_URL=https://qrexseposyzqzjpyxslv.supabase.co \
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_3SZe0iJESlMDd5nlv13kZg_CQ6vVYl8 \
-VITE_FIREBASE_API_KEY=AIzaSyBSL-B1fGXmlTsDmrIzGf42qycqlyy8JHE \
-VITE_FIREBASE_AUTH_DOMAIN=dashuri-prod.firebaseapp.com \
-VITE_FIREBASE_PROJECT_ID=dashuri-prod \
-VITE_FIREBASE_APP_ID=1:72063431127:web:bd9f0d3b659008cd6d5b92 \
 npx vite build --mode production
 firebase deploy --only hosting:dashuri-admin --project dashuri-prod   # needs a Firebase CLI login with access to dashuri-prod
 ```
@@ -86,7 +92,7 @@ All of these values are public (they ship in the page). A process environment va
 
 ## Security notes
 
-- The browser holds only the **publishable** Supabase key and the staff member's own session. No secret or service key is in the bundle; the build is checked for `sb_secret` and `service_role`.
+- The browser holds only the API address and the staff member's own session token (12 hours, revoked on sign-out). No key of any kind is in the bundle.
 - Private verification evidence opens through a link that expires after 5 minutes. Each open is audited before the link is issued.
 - Viewing the photo queue, a verification file and the books is audited by the backend. So the console never reads those in the background: counts are fetched on page load and after decisions, never polled.
 - Pages are `noindex`. The session is stored in this browser under its own key, and Sign out clears it.

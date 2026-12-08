@@ -22,7 +22,9 @@ func (r AdminConsoleRepo) DisplayNames(ctx context.Context, ids []string) (map[s
 		return out, nil
 	}
 	rows, err := r.Pool.Query(ctx,
-		`select user_id::text, display_name from identity.profiles where user_id = any($1::uuid[])`, ids)
+		`select user_id::text, display_name from identity.profiles where user_id = any($1::uuid[])
+		 union all
+		 select id::text, name || ' (staff)' from staff.members where id = any($1::uuid[])`, ids)
 	if err != nil {
 		return nil, err
 	}

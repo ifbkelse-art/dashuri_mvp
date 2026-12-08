@@ -25,6 +25,7 @@ import (
 	"dashuri/backend/internal/modules/payouts"
 	"dashuri/backend/internal/modules/purchases"
 	"dashuri/backend/internal/modules/safety"
+	"dashuri/backend/internal/modules/staff"
 	"dashuri/backend/internal/modules/wallet"
 	"dashuri/backend/internal/platform/auth"
 	"dashuri/backend/internal/platform/clock"
@@ -52,8 +53,11 @@ func New(cfg config.Config, pool *pgxpool.Pool) http.Handler {
 		DevHS256Secret: cfg.SupabaseDevJWTSecret,
 	}
 	limiter := ratelimit.NewTokenBucket(5, 20)
-	authMW := auth.Middleware(verifier, postgres.RoleSource{Pool: pool})
-	limitedMW := auth.MiddlewareAllowingSuspended(verifier, postgres.RoleSource{Pool: pool})
+	// Dashuri Admin (8 Dec 2026): /v1/admin/* takes staff sessions only;
+	// every other route takes app sessions only.
+	staffSvc := wireStaff(env)
+	authMW := staff.Gate(auth.Middleware(verifier, postgres.RoleSource{Pool: pool}), staffSvc.Middleware)
+	limitedMW := staff.Gate(auth.MiddlewareAllowingSuspended(verifier, postgres.RoleSource{Pool: pool}), staffSvc.Middleware)
 
 	stack := routing.Stack{
 		User: func(h http.HandlerFunc) http.Handler {
@@ -82,6 +86,8 @@ func New(cfg config.Config, pool *pgxpool.Pool) http.Handler {
 	moderation.Routes(mux, mod, stack)
 	moderation.StrikeRoutes(mux, mod, stack)
 	admin.Routes(mux, wireAdmin(env), stack)
+	// 10 sign-in requests per IP, then one every 6 s.
+	staff.Routes(mux, staffSvc, stack, ratelimit.NewTokenBucket(1.0/6, 10))
 	// MVP modules added after the foundation scaffold are mounted below.
 	mountMVPModules(mux, env, stack)
 

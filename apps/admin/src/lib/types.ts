@@ -6,6 +6,28 @@ export interface StaffMe {
   user_id: string;
   display_name: string | null;
   roles: Role[];
+  /** Dashuri Admin role: the owner also manages admins. */
+  staff_role?: 'owner' | 'admin';
+  email?: string;
+}
+
+/** A Dashuri Admin member (owner's Admins page). */
+export interface StaffMember {
+  id: string;
+  email: string;
+  name: string;
+  role: 'owner' | 'admin';
+  status: 'invited' | 'active' | 'disabled' | 'removed';
+  last_sign_in_at: string | null;
+  setup_expires_at: string | null;
+  locked: boolean;
+  created_at: string;
+}
+
+export interface StaffInvite {
+  member: StaffMember;
+  setup_token: string;
+  setup_expires_at: string;
 }
 
 export interface Items<T> {

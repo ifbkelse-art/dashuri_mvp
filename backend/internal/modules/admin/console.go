@@ -34,6 +34,9 @@ type StaffMe struct {
 	UserId      string   `json:"user_id"`
 	DisplayName *string  `json:"display_name"`
 	Roles       []string `json:"roles"`
+	// StaffRole is owner or admin (Dashuri Admin sessions).
+	StaffRole *string `json:"staff_role,omitempty"`
+	Email     *string `json:"email,omitempty"`
 }
 
 // HostApplication is a host waiting for basic activation (age and ID check).
@@ -133,6 +136,10 @@ func (s *Service) StaffMe(ctx context.Context, p auth.Principal) (StaffMe, error
 	}
 	for _, r := range p.Roles {
 		out.Roles = append(out.Roles, string(r))
+	}
+	if p.Staff != nil {
+		role, email, name := p.Staff.Role, p.Staff.Email, p.Staff.Name
+		out.StaffRole, out.Email, out.DisplayName = &role, &email, &name
 	}
 	return out, nil
 }

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useMedia } from '../components/MediaViewer';
 import { useAuth } from '../auth/AuthContext';
 import { Banner, ErrorBanner, PageHead, Pill, Skeleton } from '../components/ui';
 import { describeError } from '../lib/api';
@@ -30,6 +31,25 @@ const SOURCE: Record<string, string> = {
 export function ReelsModeration() {
   const { api } = useAuth();
   const queue = useLoad(() => api.reelsQueue(), [api]);
+  const show = useMedia();
+  // Review video links last 15 minutes: older ones are fetched again first.
+  const loadedAt = useRef(0);
+  useEffect(() => {
+    if (queue.data) loadedAt.current = Date.now();
+  }, [queue.data]);
+  const play = async (caseId: string) => {
+    let items = queue.data?.items ?? [];
+    if (Date.now() - loadedAt.current > 12 * 60_000) {
+      try {
+        items = (await api.reelsQueue()).items;
+      } catch {
+        /* fall back to the links we have */
+      }
+    }
+    const it = items.find((x) => x.case_id === caseId);
+    if (!it?.reel.playback) return;
+    show([{ kind: 'video', url: it.reel.playback.url, poster: it.reel.playback.thumbnail_url, title: `Reel by ${it.reel.creator.display_name || 'creator'}` }]);
+  };
   const [gone, setGone] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [reason, setReason] = useState(REEL_REASONS[0].code);
@@ -87,7 +107,11 @@ export function ReelsModeration() {
                 <article key={i.case_id} className="photo">
                   <div className="photo-img">
                     {i.reel.playback ? (
-                      <video src={i.reel.playback.url} poster={i.reel.playback.thumbnail_url} controls muted playsInline preload="none" aria-label={`Reel by ${i.reel.creator.display_name}`} />
+                      <button type="button" className="media-thumb" onClick={() => void play(i.case_id)} aria-label={`Play reel by ${i.reel.creator.display_name || 'creator'}`}>
+                        {i.reel.playback.thumbnail_url ? <img src={i.reel.playback.thumbnail_url} alt="" /> : <span>Reel</span>}
+                        <span className="media-play" aria-hidden="true">▶</span>
+                        {i.reel.duration_ms ? <span className="media-time">{Math.round(i.reel.duration_ms / 1000)} s</span> : null}
+                      </button>
                     ) : (
                       <span>Video not available</span>
                     )}

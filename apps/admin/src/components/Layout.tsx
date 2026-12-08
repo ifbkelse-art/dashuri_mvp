@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 
 export interface Counts {
@@ -19,7 +19,11 @@ export const useCounts = () => useContext(CountsCtx);
 const OPEN_VERIFICATION = new Set(['submitted', 'under_review', 'info_required']);
 
 export function Layout() {
-  const { api, staff, has, signOut } = useAuth();
+  const { api, staff, has, signOut, isOwner } = useAuth();
+  // Phone: the menu folds away and closes after each navigation.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setMenuOpen(false), [pathname]);
   const reviewer = has('moderator', 'admin');
   const finance = has('finance', 'admin');
   const isAdmin = has('admin');
@@ -56,17 +60,21 @@ export function Layout() {
   return (
     <CountsCtx.Provider value={{ counts, refresh, setPhotos }}>
       <div className="shell">
-        <aside className="side">
-          <div className="brand">
-            <div className="brand-mark" aria-hidden="true">
-              D
+        <aside className={`side${menuOpen ? ' open' : ''}`}>
+          <div className="side-top">
+            <div className="brand">
+              <img src="/icon-192.png" alt="" width={36} height={36} style={{ borderRadius: 10 }} />
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span className="brand-name">Dashuri</span>
+                <span className="brand-sub">Admin</span>
+              </div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span className="brand-name">Dashuri</span>
-              <span className="brand-sub">Admin</span>
-            </div>
+            <button type="button" className="btn btn-ghost menu-btn" aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen((o) => !o)}>
+              {menuOpen ? 'Close' : 'Menu'}
+              {!menuOpen && (counts.hosts || counts.reports) ? <span className="count">{(counts.hosts ?? 0) + (counts.reports ?? 0)}</span> : null}
+            </button>
           </div>
-          <nav className="nav" aria-label="Admin sections">
+          <nav className="nav" id="admin-nav" aria-label="Admin sections">
             <NavLink to="/" end>
               Overview
             </NavLink>
@@ -79,10 +87,14 @@ export function Layout() {
             {(finance || reviewer) && <NavLink to="/gifts">Gifts</NavLink>}
             {finance && <NavLink to="/finance">Finance</NavLink>}
             {isAdmin && <NavLink to="/audit">Audit log</NavLink>}
+            {isOwner && <NavLink to="/admins">Admins</NavLink>}
           </nav>
           <div className="who">
             <strong>{staff?.display_name ?? 'Staff'}</strong>
-            <span>{staff?.roles.filter((r) => r !== 'customer' && r !== 'host').join(' · ')}</span>
+            <span>
+              {isOwner ? 'Owner' : 'Admin'}
+              {staff?.email ? ` · ${staff.email}` : ''}
+            </span>
             <button type="button" className="btn btn-ghost" style={{ marginTop: 8, alignSelf: 'flex-start' }} onClick={() => void signOut()}>
               Sign out
             </button>

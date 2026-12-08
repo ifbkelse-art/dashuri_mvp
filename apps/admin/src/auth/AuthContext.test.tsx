@@ -1,140 +1,108 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { AuthProvider, toE164, useAuth } from './AuthContext';
-import type { PhoneVerifier } from './firebasePhone';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthProvider, STORAGE_KEY, useAuth } from './AuthContext';
 
-function fakeSupabase(session: { access_token: string } | null) {
-  return {
-    auth: {
-      getSession: vi.fn(async () => ({ data: { session } })),
-      onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
-      signOut: vi.fn(async () => ({ error: null })),
-      signInWithOtp: vi.fn(async () => ({ error: null })),
-      verifyOtp: vi.fn(),
-      setSession: vi.fn(async () => ({ error: null })),
-    },
-  };
+const ME = { user_id: 'u1', display_name: 'Bala', roles: ['admin', 'moderator', 'finance'], staff_role: 'owner', email: 'o@x.test' };
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+let auth: ReturnType<typeof useAuth>;
 function Probe() {
-  const { status, staff, notice } = useAuth();
+  auth = useAuth();
   return (
     <div>
-      <span data-testid="status">{status}</span>
-      <span data-testid="staff">{staff?.roles.join(',') ?? ''}</span>
-      <span data-testid="notice">{notice ?? ''}</span>
+      <span data-testid="status">{auth.status}</span>
+      <span data-testid="owner">{String(auth.isOwner)}</span>
+      <span data-testid="notice">{auth.notice ?? ''}</span>
     </div>
   );
 }
 
-describe('AuthProvider', () => {
-  it('lets a staff account in', async () => {
-    const sb = fakeSupabase({ access_token: 't' });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ user_id: 'u', display_name: 'F', roles: ['customer', 'admin'] }), { status: 200 })));
-    render(
-      <AuthProvider supabase={sb as unknown as SupabaseClient} apiBaseUrl="https://api.test">
-        <Probe />
-      </AuthProvider>,
-    );
-    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('ready'));
-    expect(screen.getByTestId('staff')).toHaveTextContent('customer,admin');
-    vi.unstubAllGlobals();
-  });
+const renderAuth = () =>
+  render(
+    <AuthProvider apiBaseUrl="https://api.test">
+      <Probe />
+    </AuthProvider>,
+  );
 
-  it('signs out a non-staff account and explains why', async () => {
-    const sb = fakeSupabase({ access_token: 't' });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'role_required' }), { status: 403 })));
-    render(
-      <AuthProvider supabase={sb as unknown as SupabaseClient} apiBaseUrl="https://api.test">
-        <Probe />
-      </AuthProvider>,
-    );
+const future = () => new Date(Date.now() + 3_600_000).toISOString();
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Dashuri Admin sign-in', () => {
+  it('starts signed out without a stored session', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    renderAuth();
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signed_out'));
-    expect(screen.getByTestId('notice')).toHaveTextContent('not a staff account');
-    expect(sb.auth.signOut).toHaveBeenCalled();
-    vi.unstubAllGlobals();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('starts signed out without a session', async () => {
-    render(
-      <AuthProvider supabase={fakeSupabase(null) as unknown as SupabaseClient} apiBaseUrl="https://api.test">
-        <Probe />
-      </AuthProvider>,
-    );
-    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signed_out'));
-  });
-
-  it('signs in with Firebase: allowance, code, session exchange, then the staff check', async () => {
-    const sb = fakeSupabase(null);
-    const phone: PhoneVerifier = {
-      send: vi.fn(async () => undefined),
-      verify: vi.fn(async () => 'firebase-id-token'),
-      signOut: vi.fn(async () => undefined),
-    };
-    const calls: string[] = [];
+  it('password, then authenticator code, then the staff profile', async () => {
+    const calls: { url: string; body: unknown; auth: string | null }[] = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string, init?: RequestInit) => {
-        calls.push(`${init?.method ?? 'GET'} ${url}`);
-        if (url.endsWith('/v1/auth/phone/allowance')) return new Response(JSON.stringify({ allowed: true }), { status: 200 });
-        if (url.endsWith('/v1/auth/phone/session')) {
-          expect(JSON.parse(String(init?.body))).toEqual({ id_token: 'firebase-id-token' });
-          return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r' }), { status: 200 });
-        }
-        return new Response(JSON.stringify({ user_id: 'u', display_name: 'F', roles: ['admin'] }), { status: 200 });
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, body: init.body ? JSON.parse(String(init.body)) : null, auth: new Headers(init.headers).get('Authorization') });
+        if (url.endsWith('/v1/staff/auth/login')) return json({ challenge: 'ch1', expires_at: future() });
+        if (url.endsWith('/v1/staff/auth/verify')) return json({ token: 'tok1', expires_at: future() });
+        if (url.endsWith('/v1/admin/me')) return json(ME);
+        return json({}, 404);
       }),
     );
-    let auth: ReturnType<typeof useAuth> | null = null;
-    function Grab() {
-      auth = useAuth();
-      return <Probe />;
-    }
-    render(
-      <AuthProvider supabase={sb as unknown as SupabaseClient} apiBaseUrl="https://api.test" phone={phone}>
-        <Grab />
-      </AuthProvider>,
-    );
+    renderAuth();
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signed_out'));
+    let challenge = '';
     await act(async () => {
-      await auth!.sendCode('98765 43210');
-      await auth!.verifyCode('9876543210', '123456');
+      challenge = await auth.signIn('o@x.test', 'a long password');
     });
-    expect(phone.send).toHaveBeenCalledWith('+919876543210');
-    expect(phone.verify).toHaveBeenCalledWith('+919876543210', '123456');
-    expect(sb.auth.setSession).toHaveBeenCalledWith({ access_token: 'a', refresh_token: 'r' });
-    expect(phone.signOut).toHaveBeenCalled();
-    expect(sb.auth.signInWithOtp).not.toHaveBeenCalled();
-    expect(calls).toEqual([
-      'POST https://api.test/v1/auth/phone/allowance',
-      'POST https://api.test/v1/auth/phone/session',
-      'GET https://api.test/v1/admin/me',
-    ]);
+    expect(challenge).toBe('ch1');
+    await act(async () => auth.verifyCode(challenge, '123456'));
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('ready'));
-    vi.unstubAllGlobals();
+    expect(screen.getByTestId('owner')).toHaveTextContent('true');
+    expect(calls.map((c) => c.url.replace('https://api.test', ''))).toEqual(['/v1/staff/auth/login', '/v1/staff/auth/verify', '/v1/admin/me']);
+    expect(calls[1].body).toEqual({ challenge: 'ch1', code: '123456' });
+    expect(calls[2].auth).toBe('Bearer tok1');
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).token).toBe('tok1');
   });
 
-  it('does not text a code when the daily allowance is used up', async () => {
-    const phone: PhoneVerifier = { send: vi.fn(), verify: vi.fn(), signOut: vi.fn() };
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rule: 'otp_daily_limit', detail: 'used today' }), { status: 429 })));
-    let auth: ReturnType<typeof useAuth> | null = null;
-    function Grab() {
-      auth = useAuth();
-      return null;
-    }
-    render(
-      <AuthProvider supabase={fakeSupabase(null) as unknown as SupabaseClient} apiBaseUrl="https://api.test" phone={phone}>
-        <Grab />
-      </AuthProvider>,
-    );
-    await waitFor(() => expect(auth).not.toBeNull());
-    await expect(auth!.sendCode('9876543210')).rejects.toMatchObject({ status: 429, code: 'otp_daily_limit' });
-    expect(phone.send).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
+  it('shows the server message for a wrong password', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ code: 'invalid_credentials', detail: 'The email or password is wrong.' }, 403)));
+    renderAuth();
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signed_out'));
+    await expect(auth.signIn('o@x.test', 'nope')).rejects.toMatchObject({ code: 'invalid_credentials', message: 'The email or password is wrong.' });
   });
 
-  it('formats Indian numbers as E.164', () => {
-    expect(toE164('98765 43210')).toBe('+919876543210');
-    expect(toE164('919876543210')).toBe('+919876543210');
+  it('restores a stored session and signs out on 401', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: 'old', expires_at: future() }));
+    vi.stubGlobal('fetch', vi.fn(async () => json({ code: 'unauthenticated' }, 401)));
+    renderAuth();
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signed_out'));
+    expect(screen.getByTestId('notice')).toHaveTextContent('Your session has ended');
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it('ignores an expired stored session', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: 'old', expires_at: new Date(Date.now() - 1000).toISOString() }));
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    renderAuth();
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signed_out'));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('sign out revokes the session on the server', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: 'tok', expires_at: future() }));
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) => (url.endsWith('/logout') ? new Response(null, { status: 204 }) : json(ME)));
+    vi.stubGlobal('fetch', fetch);
+    renderAuth();
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('ready'));
+    await act(async () => auth.signOut());
+    expect(screen.getByTestId('status')).toHaveTextContent('signed_out');
+    const logout = fetch.mock.calls.find(([u]) => String(u).endsWith('/v1/staff/auth/logout'));
+    expect(new Headers((logout![1] as RequestInit).headers).get('Authorization')).toBe('Bearer tok');
   });
 });
