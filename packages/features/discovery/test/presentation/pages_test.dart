@@ -17,6 +17,12 @@ class _Header extends MockCubit<DiscoveryHeaderState>
 class _Profile extends MockCubit<HostProfileState>
     implements HostProfileCubit {}
 
+class _Saved extends MockCubit<FavouriteHostsState>
+    implements FavouriteHostsCubit {}
+
+FavouriteHost saved(String id, {String availability = 'available'}) =>
+    FavouriteHost(card: host(id, availability: availability), notify: true);
+
 void main() {
   for (final MapEntry(key: name, value: size) in sizes.entries) {
     group(name, () {
@@ -32,8 +38,13 @@ void main() {
             ),
             loading: false,
           ),
+          FavouriteHostsState favourites = const FavouriteHostsLoaded([]),
         }) async {
-          final g = _Grid(), h = _Header();
+          final g = _Grid(), h = _Header(), f = _Saved();
+          when(() => f.state).thenReturn(favourites);
+          when(
+            () => f.load(quiet: any(named: 'quiet')),
+          ).thenAnswer((_) async {});
           when(() => g.state).thenReturn(s);
           when(() => h.state).thenReturn(header);
           when(g.load).thenAnswer((_) async {});
@@ -47,6 +58,7 @@ void main() {
               providers: [
                 BlocProvider<DiscoveryCubit>.value(value: g),
                 BlocProvider<DiscoveryHeaderCubit>.value(value: h),
+                BlocProvider<FavouriteHostsCubit>.value(value: f),
               ],
               child: DiscoveryPage(now: DateTime(2026, 11, 21, 19)),
             ),
@@ -66,6 +78,40 @@ void main() {
           await expectLater(t, meetsGuideline(androidTapTargetGuideline));
           await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
           handle.dispose();
+        });
+
+        testWidgets('saved hosts who are online show above the grid', (
+          t,
+        ) async {
+          await pump(
+            t,
+            DiscoveryStateLoaded(Page(items: [host('a')])),
+            favourites: FavouriteHostsLoaded([
+              saved('s1'),
+              saved('s2', availability: 'offline'),
+            ]),
+          );
+          expect(find.text('Saved hosts online'), findsOneWidget);
+          expect(
+            find.bySemanticsLabel('Host s1, online. Open profile'),
+            findsOneWidget,
+          );
+          expect(find.bySemanticsLabel(RegExp('Host s2')), findsNothing);
+          await t.tap(find.bySemanticsLabel('Host s1, online. Open profile'));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 500));
+          expect(find.text('route:/hosts/s1'), findsOneWidget);
+        });
+
+        testWidgets('no strip when no saved host is online', (t) async {
+          await pump(
+            t,
+            DiscoveryStateLoaded(Page(items: [host('a')])),
+            favourites: FavouriteHostsLoaded([
+              saved('s2', availability: 'offline'),
+            ]),
+          );
+          expect(find.text('Saved hosts online'), findsNothing);
         });
 
         testWidgets('C01 header, chips and grid', (t) async {
@@ -205,10 +251,11 @@ void main() {
       });
 
       group('HostProfilePage', () {
-        Future<void> pump(WidgetTester t, HostProfileState s) async {
+        Future<_Profile> pump(WidgetTester t, HostProfileState s) async {
           final c = _Profile();
           when(() => c.state).thenReturn(s);
           when(() => c.load(any())).thenAnswer((_) async {});
+          when(c.toggleFavourite).thenAnswer((_) async {});
           await pumpPage(
             t,
             BlocProvider<HostProfileCubit>.value(
@@ -217,6 +264,7 @@ void main() {
             ),
             size: size,
           );
+          return c;
         }
 
         HostProfileLoaded loaded(String availability) => HostProfileLoaded((
@@ -286,6 +334,18 @@ void main() {
           );
         });
 
+        testWidgets('the heart saves the host', (t) async {
+          final c = await pump(t, loaded('offline'));
+          await t.tap(find.byTooltip('Save Host a'));
+          verify(c.toggleFavourite).called(1);
+        });
+
+        testWidgets('a saved host shows a filled heart', (t) async {
+          await pump(t, loaded('offline').withFavourite(true));
+          expect(find.byTooltip('Remove from saved hosts'), findsOneWidget);
+          expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+        });
+
         testWidgets('error', (t) async {
           await pump(t, const HostProfileFailed(NotFoundFailure()));
           expect(
@@ -300,6 +360,68 @@ void main() {
           await pump(t, const HostProfileFailed(NetworkFailure()));
           expect(find.text("Couldn't load this profile"), findsOneWidget);
           expect(find.text('Try again'), findsOneWidget);
+        });
+      });
+
+      group('FavouriteHostsPage', () {
+        Future<_Saved> pump(WidgetTester t, FavouriteHostsState s) async {
+          final c = _Saved();
+          when(() => c.state).thenReturn(s);
+          when(
+            () => c.load(quiet: any(named: 'quiet')),
+          ).thenAnswer((_) async {});
+          when(
+            () => c.setNotify(any(), notify: any(named: 'notify')),
+          ).thenAnswer((_) async {});
+          when(() => c.remove(any())).thenAnswer((_) async {});
+          await pumpPage(
+            t,
+            BlocProvider<FavouriteHostsCubit>.value(
+              value: c,
+              child: const FavouriteHostsPage(),
+            ),
+            size: size,
+          );
+          return c;
+        }
+
+        testWidgets('meets tap-target and label guidelines', (t) async {
+          final handle = t.ensureSemantics();
+          await pump(t, FavouriteHostsLoaded([saved('a'), saved('b')]));
+          await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+          handle.dispose();
+        });
+
+        testWidgets('lists saved hosts; bell, heart and row work', (t) async {
+          final c = await pump(
+            t,
+            FavouriteHostsLoaded([
+              saved('a'),
+              saved('b', availability: 'offline'),
+            ]),
+          );
+          expect(find.text('Host a'), findsOneWidget);
+          expect(find.text('Host b'), findsOneWidget);
+          await t.tap(find.byTooltip('Stop alerts for Host a'));
+          verify(() => c.setNotify('a', notify: false)).called(1);
+          await t.tap(find.byTooltip('Remove Host b'));
+          verify(() => c.remove('b')).called(1);
+          await t.tap(find.text('Host a'));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 500));
+          expect(find.text('route:/hosts/a'), findsOneWidget);
+        });
+
+        testWidgets('empty', (t) async {
+          await pump(t, const FavouriteHostsLoaded([]));
+          expect(find.textContaining('No saved hosts'), findsOneWidget);
+        });
+
+        testWidgets('error can be retried', (t) async {
+          final c = await pump(t, const FavouriteHostsFailed(NetworkFailure()));
+          await t.tap(find.text('Try again'));
+          verify(() => c.load()).called(1);
         });
       });
     });

@@ -14,6 +14,15 @@ abstract interface class DiscoveryRepository {
   /// GET /v1/discovery/hosts/{id} (404 when blocked either way).
   Future<Result<HostProfile>> getHost(String userId);
 
+  /// GET /v1/favourites/hosts: saved hosts, online first.
+  Future<Result<List<FavouriteHost>>> favourites();
+
+  /// PUT /v1/favourites/hosts/{id}: save, or change the online alert.
+  Future<Result<void>> saveFavourite(String hostId, {bool notify = true});
+
+  /// DELETE /v1/favourites/hosts/{id}.
+  Future<Result<void>> removeFavourite(String hostId);
+
   /// GET /v1/discovery/summary → online_count.
   Future<Result<int>> onlineCount();
 

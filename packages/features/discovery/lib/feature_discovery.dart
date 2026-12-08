@@ -6,6 +6,7 @@ library;
 
 export 'src/application/discovery_cubit.dart';
 export 'src/application/discovery_header_cubit.dart';
+export 'src/application/favourite_hosts_cubit.dart';
 export 'src/application/host_profile_cubit.dart';
 export 'src/di/discovery_module.dart';
 export 'src/domain/entities/discovery_filter.dart';
@@ -18,6 +19,7 @@ export 'src/domain/usecases/list_available_hosts.dart';
 export 'src/domain/usecases/watch_balance_changes.dart';
 export 'src/presentation/pages/discovery_filters_page.dart';
 export 'src/presentation/pages/discovery_page.dart';
+export 'src/presentation/pages/favourite_hosts_page.dart';
 export 'src/presentation/pages/host_profile_page.dart';
 export 'src/presentation/widgets/discovery_widgets.dart'
     show cityFromPickerResult;

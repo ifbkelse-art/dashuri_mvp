@@ -100,6 +100,7 @@ func deleteOne(ctx context.Context, env wiring.Env, requestID, userID string) (s
 		stmts := []string{
 			`update identity.profiles set display_name = 'Deleted user', bio = null, languages = '{}', gender = null, city_id = null where user_id = $1`,
 			`delete from identity.profile_photos where user_id = $1`,
+			`delete from hosting.favourites where customer_id = $1 or host_id = $1`,
 			`delete from notify.devices where user_id = $1`,
 			`update identity.consents set analytics = false, marketing = false, updated_at = now() where user_id = $1`,
 			`select set_config('dashuri.offline_reason', 'host_ineligible', true), $1::uuid`,

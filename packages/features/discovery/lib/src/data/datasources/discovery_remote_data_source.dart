@@ -31,6 +31,26 @@ class DiscoveryRemoteDataSource {
     decode: objectDecoder(hostProfileFromJson),
   );
 
+  Future<Result<List<FavouriteHost>>> favourites() => _api.get(
+    '/v1/favourites/hosts',
+    decode: objectDecoder(
+      (j) => [
+        for (final i in j['items']! as List<Object?>)
+          favouriteHostFromJson(i! as JsonMap),
+      ],
+    ),
+  );
+
+  Future<Result<void>> saveFavourite(String hostId, {required bool notify}) =>
+      _api.put(
+        '/v1/favourites/hosts/$hostId',
+        decode: (_) {},
+        body: {'notify': notify},
+      );
+
+  Future<Result<void>> removeFavourite(String hostId) =>
+      _api.delete('/v1/favourites/hosts/$hostId');
+
   Future<Result<int>> onlineCount() => _api.get(
     '/v1/discovery/summary',
     decode: objectDecoder((j) => _int(j, 'online_count')),

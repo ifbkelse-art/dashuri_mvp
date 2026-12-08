@@ -73,7 +73,8 @@ final class FirebasePushPlatform implements PushPlatform {
 }
 
 /// Where a tapped notification leads: a chat message opens its
-/// conversation; any other inbox notification opens the inbox. Calls are
+/// conversation; "someone you saved is online" opens that host's profile;
+/// any other inbox notification opens the inbox. Calls are
 /// never pushed (founder decision, 1 Dec 2026: hosts take calls in the app).
 String? pushTarget(Map<String, String> data) {
   final conversation = data['conversation_id'];
@@ -83,6 +84,10 @@ String? pushTarget(Map<String, String> data) {
     return RoutePaths.withParams(RoutePaths.conversation, {
       'conversationId': conversation,
     });
+  }
+  final host = data['host_id'];
+  if (data['kind'] == 'favourite_online' && host != null && host.isNotEmpty) {
+    return RoutePaths.withParams(RoutePaths.hostProfile, {'userId': host});
   }
   if (data['notification_id'] != null) return RoutePaths.notifications;
   return null;

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:feature_chat/feature_chat.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// One root tab of a role shell (FL06).
@@ -255,6 +258,7 @@ class RoleShell extends StatefulWidget {
 
 class _RoleShellState extends State<RoleShell> with WidgetsBindingObserver {
   UnreadChatsCubit? _unread;
+  bool _exitDialogOpen = false;
 
   bool get _hasChatsTab =>
       widget.tabs.any((t) => t.path == RoutePaths.conversations);
@@ -310,12 +314,17 @@ class _RoleShellState extends State<RoleShell> with WidgetsBindingObserver {
       ),
       body: widget.shell,
     );
-    // Back on another tab returns to the first one; only there does it leave
-    // the app. Pages opened inside a tab still pop first.
+    // Back on another tab returns to the first one; on the first tab it asks
+    // before leaving the app. Pages opened inside a tab still pop first.
     return PopScope(
-      canPop: widget.shell.currentIndex == 0,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) widget.shell.goBranch(0);
+        if (didPop) return;
+        if (widget.shell.currentIndex != 0) {
+          widget.shell.goBranch(0);
+        } else {
+          unawaited(_confirmExit());
+        }
       },
       child: unread == null
           ? shellFor(0)
@@ -326,6 +335,25 @@ class _RoleShellState extends State<RoleShell> with WidgetsBindingObserver {
     );
   }
 }
+
+extension on _RoleShellState {
+  Future<void> _confirmExit() async {
+    if (_exitDialogOpen) return;
+    _exitDialogOpen = true;
+    final leave = await showConfirmDialog(
+      context,
+      title: 'Exit Dashuri?',
+      message: 'You can come back any time.',
+      confirmLabel: 'Exit',
+    );
+    _exitDialogOpen = false;
+    if (leave) await exitApp();
+  }
+}
+
+/// Closes the app (Android). Replaceable in tests.
+@visibleForTesting
+Future<void> Function() exitApp = SystemNavigator.pop;
 
 bool _isReelsFeed(String tabPath, String? location) =>
     (tabPath == RoutePaths.reels || tabPath == RoutePaths.hostReels) &&

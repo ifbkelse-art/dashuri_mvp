@@ -40,6 +40,18 @@ void main() {
     expect(p.gallery, ['a', 'b']);
   });
 
+  test('saved hosts: is_favourite on detail and notify on the list', () {
+    expect(hostProfileFromJson(base).isFavourite, isFalse);
+    expect(
+      hostProfileFromJson({...base, 'is_favourite': true}).isFavourite,
+      isTrue,
+    );
+    final f = favouriteHostFromJson({...base, 'notify': false});
+    expect(f.card.userId, 'u1');
+    expect(f.notify, isFalse);
+    expect(favouriteHostFromJson(base).notify, isTrue);
+  });
+
   test('unknown availability is treated as offline', () {
     expect(HostAvailability.parse('away'), HostAvailability.offline);
   });

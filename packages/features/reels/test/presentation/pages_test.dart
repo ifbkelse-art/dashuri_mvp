@@ -184,6 +184,32 @@ void main() {
       verify(() => c.setHeld(false)).called(1);
     });
 
+    testWidgets('double tap likes a reel and again unlikes it', (t) async {
+      when(() => c.state).thenReturn(
+        ReelsFeedLoaded(FeedTab.forYou, items: [reel('b')], nextCursor: null),
+      );
+      await pumpPage(t, feed(c, player: _FakePlayer()));
+      final at = t.getCenter(find.textContaining('player '));
+      Future<void> doubleTap() async {
+        await t.tapAt(at);
+        await t.pump(const Duration(milliseconds: 60));
+        await t.tapAt(at);
+        await t.pump();
+      }
+
+      await doubleTap();
+      verify(() => c.toggleLike('b')).called(1);
+      expect(find.byIcon(Icons.favorite), findsWidgets);
+      await t.pumpAndSettle();
+      await doubleTap();
+      verify(() => c.toggleLike('b')).called(1);
+      // A single tap is not a like.
+      await t.tapAt(at);
+      await t.pump(const Duration(milliseconds: 400));
+      verifyNever(() => c.toggleLike('b'));
+      verifyNever(() => c.setHeld(any()));
+    });
+
     testWidgets('a paused reel shows a Play button that resumes it', (t) async {
       when(() => c.state).thenReturn(
         ReelsFeedLoaded(

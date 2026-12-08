@@ -42,6 +42,25 @@ class HostProfilePage extends StatelessWidget {
       );
 }
 
+/// Saves or unsaves the host. Shows the result as a snackbar.
+class _FavouriteListener extends StatelessWidget {
+  const _FavouriteListener({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocListener<HostProfileCubit, HostProfileState>(
+        listenWhen: (a, b) => b is HostProfileLoaded && b.notice != null,
+        listener: (context, s) => ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text((s as HostProfileLoaded).notice!)),
+          ),
+        child: child,
+      );
+}
+
 String _reportLocation(
   HostCard h, {
   bool block = false,
@@ -122,103 +141,122 @@ class _Loaded extends StatelessWidget {
     final gallery = _Gallery(profile: state.view.profile);
     final details = _Details(state: state);
     final actions = _Actions(host: host);
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      // Back and More sit on a translucent dark circle: over a light photo
-      // (or the light details pane on wide windows) white icons alone were
-      // nearly invisible (Phase 9 contrast sweep).
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        automaticallyImplyLeading: false,
-        leading: Navigator.of(context).canPop()
-            ? Center(
-                child: _OnPhotoButton(
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  icon: const BackButtonIcon(),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-              )
-            : null,
-        actions: [
-          _OnPhotoButton(
-            tooltip: 'More actions',
-            onPressed: () => _showActions(context, host),
-            icon: const Icon(Icons.more_vert_rounded),
-          ),
-          const SizedBox(width: DashuriTokens.space2),
-        ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, c) {
-          if (c.maxWidth >= 840) {
-            return Row(
-              children: [
-                Expanded(child: gallery),
-                SizedBox(
-                  width: 480,
-                  child: SafeArea(
-                    left: false,
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(
-                              DashuriTokens.space6,
-                              kToolbarHeight + DashuriTokens.space4,
-                              DashuriTokens.space6,
-                              DashuriTokens.space4,
+    return _FavouriteListener(
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        // Back and More sit on a translucent dark circle: over a light photo
+        // (or the light details pane on wide windows) white icons alone were
+        // nearly invisible (Phase 9 contrast sweep).
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          automaticallyImplyLeading: false,
+          leading: Navigator.of(context).canPop()
+              ? Center(
+                  child: _OnPhotoButton(
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).backButtonTooltip,
+                    icon: const BackButtonIcon(),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                )
+              : null,
+          actions: [
+            _OnPhotoButton(
+              tooltip: state.view.profile.isFavourite
+                  ? 'Remove from saved hosts'
+                  : 'Save ${host.displayName}',
+              onPressed: context.read<HostProfileCubit>().toggleFavourite,
+              icon: Icon(
+                state.view.profile.isFavourite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                color: state.view.profile.isFavourite
+                    ? const Color(0xFFFF5A7A)
+                    : null,
+              ),
+            ),
+            const SizedBox(width: DashuriTokens.space2),
+            _OnPhotoButton(
+              tooltip: 'More actions',
+              onPressed: () => _showActions(context, host),
+              icon: const Icon(Icons.more_vert_rounded),
+            ),
+            const SizedBox(width: DashuriTokens.space2),
+          ],
+        ),
+        body: LayoutBuilder(
+          builder: (context, c) {
+            if (c.maxWidth >= 840) {
+              return Row(
+                children: [
+                  Expanded(child: gallery),
+                  SizedBox(
+                    width: 480,
+                    child: SafeArea(
+                      left: false,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(
+                                DashuriTokens.space6,
+                                kToolbarHeight + DashuriTokens.space4,
+                                DashuriTokens.space6,
+                                DashuriTokens.space4,
+                              ),
+                              child: details,
                             ),
-                            child: details,
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(DashuriTokens.space5),
-                          child: actions,
+                          Padding(
+                            padding: const EdgeInsets.all(DashuriTokens.space5),
+                            child: actions,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            final landscape = c.maxWidth > c.maxHeight;
+            final photoHeight = (c.maxHeight * (landscape ? .8 : .55)).clamp(
+              220.0,
+              560.0,
+            );
+            return Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(height: photoHeight, child: gallery),
+                        ResponsiveCenter(
+                          padding: EdgeInsets.fromLTRB(
+                            context.pageGutter,
+                            DashuriTokens.space5,
+                            context.pageGutter,
+                            DashuriTokens.space5,
+                          ),
+                          child: details,
                         ),
                       ],
                     ),
                   ),
                 ),
-              ],
-            );
-          }
-          final landscape = c.maxWidth > c.maxHeight;
-          final photoHeight = (c.maxHeight * (landscape ? .8 : .55)).clamp(
-            220.0,
-            560.0,
-          );
-          return Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(height: photoHeight, child: gallery),
-                      ResponsiveCenter(
-                        padding: EdgeInsets.fromLTRB(
-                          context.pageGutter,
-                          DashuriTokens.space5,
-                          context.pageGutter,
-                          DashuriTokens.space5,
-                        ),
-                        child: details,
-                      ),
-                    ],
+                SafeArea(
+                  top: false,
+                  child: ResponsiveCenter(
+                    padding: EdgeInsets.all(context.pageGutter),
+                    child: actions,
                   ),
                 ),
-              ),
-              SafeArea(
-                top: false,
-                child: ResponsiveCenter(
-                  padding: EdgeInsets.all(context.pageGutter),
-                  child: actions,
-                ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }

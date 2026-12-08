@@ -89,7 +89,14 @@ func (f fakeRepo) Host(_ context.Context, _, id string) (HostRow, error) {
 	}
 	return HostRow{}, ErrNotFound
 }
-func (f fakeRepo) OnlineCount(context.Context, string) (int, error) { return len(f.rows), nil }
+func (f fakeRepo) OnlineCount(context.Context, string) (int, error)         { return len(f.rows), nil }
+func (fakeRepo) IsFavourite(context.Context, string, string) (bool, error)  { return false, nil }
+func (fakeRepo) SaveFavourite(context.Context, string, string, bool) error  { return nil }
+func (fakeRepo) RemoveFavourite(context.Context, string, string) error      { return nil }
+func (fakeRepo) Favourites(context.Context, string) ([]FavouriteRow, error) { return nil, nil }
+func (fakeRepo) ClaimFavouriteAlerts(context.Context, int) ([]FavouriteAlert, error) {
+	return nil, nil
+}
 
 func TestListPagination(t *testing.T) {
 	rows := []HostRow{

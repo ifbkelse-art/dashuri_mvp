@@ -26,6 +26,7 @@ abstract final class RoutePaths {
   // Customer detail screens.
   static const discoveryFilters = '/discover/filters'; // C03
   static const hostProfile = '/hosts/:userId'; // C07–C09, C12
+  static const favouriteHosts = '/saved-hosts'; // saved hosts (9 Dec 2026)
   static const notifications = '/notifications'; // C11
   static const conversation = '/messages/:conversationId'; // CH02/CH04/CH05
   static const buyDiamonds = '/wallet/buy'; // W02

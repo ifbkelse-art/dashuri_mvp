@@ -104,6 +104,10 @@ void main() {
       RoutePaths.notifications,
     );
     expect(pushTarget({'kind': 'incoming_call', 'call_id': 'x'}), isNull);
+    expect(
+      pushTarget({'kind': 'favourite_online', 'host_id': 'h-1'}),
+      '/hosts/h-1',
+    );
     expect(pushTarget({'kind': 'message'}), isNull);
   });
 

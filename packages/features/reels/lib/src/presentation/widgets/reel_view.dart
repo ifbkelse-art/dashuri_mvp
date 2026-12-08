@@ -2,6 +2,7 @@ import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../domain/entities/creator_profile.dart';
 import '../../domain/entities/reel.dart';
@@ -174,6 +175,21 @@ class _VideoState extends State<_Video> {
     widget.actions.onHold?.call(on);
   }
 
+  /// Where the last double tap landed and whether it liked (true) or
+  /// unliked; drives the heart that pops there. The key restarts it.
+  ({Offset at, bool like, int key})? _burst;
+  Offset _doubleTapAt = Offset.zero;
+
+  void _onDoubleTap() {
+    final like = !widget.reel.likedByMe;
+    HapticFeedback.lightImpact();
+    setState(
+      () =>
+          _burst = (at: _doubleTapAt, like: like, key: (_burst?.key ?? 0) + 1),
+    );
+    widget.actions.onLike();
+  }
+
   @override
   void didUpdateWidget(_Video old) {
     super.didUpdateWidget(old);
@@ -195,12 +211,21 @@ class _VideoState extends State<_Video> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (canPlay)
-          // Hold to pause, lift to play. A quick hold (200 ms) so it feels
-          // immediate; moving the finger first still swipes to the next reel.
-          RawGestureDetector(
-            behavior: HitTestBehavior.opaque,
-            gestures: {
+        // Double tap likes, and on a liked reel unlikes. Hold to pause, lift
+        // to play: a quick hold (200 ms) so it feels immediate; moving the
+        // finger first still swipes to the next reel.
+        RawGestureDetector(
+          behavior: HitTestBehavior.opaque,
+          gestures: {
+            DoubleTapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  DoubleTapGestureRecognizer
+                >(DoubleTapGestureRecognizer.new, (r) {
+                  r
+                    ..onDoubleTapDown = ((d) => _doubleTapAt = d.localPosition)
+                    ..onDoubleTap = _onDoubleTap;
+                }),
+            if (canPlay)
               LongPressGestureRecognizer:
                   GestureRecognizerFactoryWithHandlers<
                     LongPressGestureRecognizer
@@ -215,18 +240,26 @@ class _VideoState extends State<_Video> {
                         ..onLongPressCancel = (() => _hold(false));
                     },
                   ),
-            },
-            child: player.build(
-              playback: pb,
-              active: active,
-              preload: widget.preload,
-              muted: muted,
-              paused: paused,
-              callbacks: actions.callbacks,
+          },
+          child: canPlay
+              ? player.build(
+                  playback: pb,
+                  active: active,
+                  preload: widget.preload,
+                  muted: muted,
+                  paused: paused,
+                  callbacks: actions.callbacks,
+                )
+              : ReelPosterView(playback: pb),
+        ),
+        if (_burst case final b?)
+          Positioned(
+            left: b.at.dx - 48,
+            top: b.at.dy - 48,
+            child: IgnorePointer(
+              child: _HeartBurst(key: ValueKey(b.key), like: b.like),
             ),
-          )
-        else
-          ReelPosterView(playback: pb),
+          ),
         // Readability shading, top (app bar) and bottom (text). It must
         // never take touches: it covers the whole video, and it used to
         // swallow every tap meant for the player.
@@ -506,6 +539,39 @@ class _CaptionState extends State<_Caption> {
       );
     },
   );
+}
+
+/// The heart that pops where a reel was double-tapped: full for a like,
+/// broken for an unlike. It grows, then fades.
+class _HeartBurst extends StatelessWidget {
+  const _HeartBurst({required this.like, super.key});
+
+  final bool like;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: reduce
+          ? const Duration(milliseconds: 1)
+          : const Duration(milliseconds: 750),
+      builder: (context, t, child) {
+        final grow = Curves.elasticOut.transform((t / .45).clamp(0, 1));
+        final fade = t < .6 ? 1.0 : 1 - (t - .6) / .4;
+        return Opacity(
+          opacity: reduce ? 0 : fade.clamp(0, 1),
+          child: Transform.scale(scale: .4 + .6 * grow, child: child),
+        );
+      },
+      child: Icon(
+        like ? Icons.favorite : Icons.heart_broken,
+        size: 96,
+        color: like ? const Color(0xFFFF3B5C) : Colors.white,
+        shadows: const [Shadow(blurRadius: 16, color: Color(0x66000000))],
+      ),
+    );
+  }
 }
 
 /// Big round Play button in the middle of a paused reel.

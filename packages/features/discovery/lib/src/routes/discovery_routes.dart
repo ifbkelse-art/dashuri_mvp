@@ -4,10 +4,12 @@ import 'package:get_it/get_it.dart';
 
 import '../application/discovery_cubit.dart';
 import '../application/discovery_header_cubit.dart';
+import '../application/favourite_hosts_cubit.dart';
 import '../application/host_profile_cubit.dart';
 import '../domain/entities/discovery_filter.dart';
 import '../presentation/pages/discovery_filters_page.dart';
 import '../presentation/pages/discovery_page.dart';
+import '../presentation/pages/favourite_hosts_page.dart';
 import '../presentation/pages/host_profile_page.dart';
 
 /// Discovery owns the customer "Discover" tab.
@@ -29,6 +31,7 @@ final class DiscoveryRoutes implements TabFeatureRoutes {
         providers: [
           BlocProvider(create: (_) => _sl<DiscoveryCubit>()..load()),
           BlocProvider(create: (_) => _sl<DiscoveryHeaderCubit>()..load()),
+          BlocProvider(create: (_) => _sl<FavouriteHostsCubit>()..load()),
         ],
         child: const DiscoveryPage(),
       ),
@@ -43,6 +46,13 @@ final class DiscoveryRoutes implements TabFeatureRoutes {
         initial: state.extra is DiscoveryFilter
             ? state.extra! as DiscoveryFilter
             : const DiscoveryFilter(),
+      ),
+    ),
+    GoRoute(
+      path: RoutePaths.favouriteHosts,
+      builder: (context, state) => BlocProvider(
+        create: (_) => _sl<FavouriteHostsCubit>()..load(),
+        child: const FavouriteHostsPage(),
       ),
     ),
     GoRoute(

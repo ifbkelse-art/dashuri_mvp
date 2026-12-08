@@ -51,6 +51,21 @@ type HostDetail struct {
 	Bio *string `json:"bio"`
 	// PhotoUrls are all approved photos, signed, in profile order.
 	PhotoUrls []string `json:"photo_urls"`
+	// IsFavourite: the viewer has saved this host.
+	IsFavourite bool `json:"is_favourite"`
+}
+
+// FavouriteHost is one item of GET /v1/favourites/hosts.
+type FavouriteHost struct {
+	HostCard
+	// Notify: the customer is alerted when this host comes online.
+	Notify bool `json:"notify"`
+}
+
+// SaveFavouriteRequest is the optional body of PUT /v1/favourites/hosts/{id}.
+type SaveFavouriteRequest struct {
+	// Notify defaults to true.
+	Notify *bool `json:"notify"`
 }
 
 // Summary is GET /v1/discovery/summary.

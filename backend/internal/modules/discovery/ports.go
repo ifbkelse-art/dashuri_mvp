@@ -56,7 +56,47 @@ type Repository interface {
 	Host(ctx context.Context, viewerID, hostID string) (HostRow, error)
 	// OnlineCount counts the hosts ListHosts would return without filters.
 	OnlineCount(ctx context.Context, viewerID string) (int, error)
+
+	// IsFavourite: the viewer has saved this host.
+	IsFavourite(ctx context.Context, viewerID, hostID string) (bool, error)
+	// SaveFavourite saves the host (or updates notify). ErrTooManyFavourites
+	// when the viewer already has MaxFavourites others.
+	SaveFavourite(ctx context.Context, viewerID, hostID string, notify bool) error
+	// RemoveFavourite is a no-op when the host is not saved.
+	RemoveFavourite(ctx context.Context, viewerID, hostID string) error
+	// Favourites returns the viewer's saved hosts that are still visible to
+	// them (approved, active, not blocked either way), online first.
+	Favourites(ctx context.Context, viewerID string) ([]FavouriteRow, error)
+	// ClaimFavouriteAlerts marks up to limit due alerts as sent and returns
+	// them: the host started an online session in the last AlertWindow,
+	// after the favourite was saved, and this customer was not alerted
+	// about this host in the last AlertGap.
+	ClaimFavouriteAlerts(ctx context.Context, limit int) ([]FavouriteAlert, error)
 }
+
+// FavouriteRow is a saved host with its alert setting.
+type FavouriteRow struct {
+	Host   HostRow
+	Notify bool
+}
+
+// FavouriteAlert is one "a host you saved is online" push to send.
+type FavouriteAlert struct {
+	CustomerID string
+	HostID     string
+}
+
+// ErrTooManyFavourites: the viewer reached MaxFavourites.
+var ErrTooManyFavourites = errors.New("discovery: too many favourites")
+
+const (
+	// MaxFavourites is how many hosts one customer can save.
+	MaxFavourites = 100
+	// AlertWindow: only sessions that started this recently alert.
+	AlertWindow = 10 * time.Minute
+	// AlertGap: at most one alert per host per customer in this time.
+	AlertGap = 6 * time.Hour
+)
 
 // PhotoSigner signs read URLs for the private profile-photos bucket.
 type PhotoSigner interface {

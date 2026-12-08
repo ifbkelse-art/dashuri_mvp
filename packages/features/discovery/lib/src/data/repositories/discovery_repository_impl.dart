@@ -40,6 +40,17 @@ final class DiscoveryRepositoryImpl implements DiscoveryRepository {
   Future<Result<HostProfile>> getHost(String userId) => _remote.getHost(userId);
 
   @override
+  Future<Result<List<FavouriteHost>>> favourites() => _remote.favourites();
+
+  @override
+  Future<Result<void>> saveFavourite(String hostId, {bool notify = true}) =>
+      _remote.saveFavourite(hostId, notify: notify);
+
+  @override
+  Future<Result<void>> removeFavourite(String hostId) =>
+      _remote.removeFavourite(hostId);
+
+  @override
   Future<Result<int>> onlineCount() => _remote.onlineCount();
 
   @override

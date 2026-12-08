@@ -162,6 +162,33 @@ void main() {
     expect(find.text('HOST CALLS'), findsNothing);
   });
 
+  testWidgets('back on the first tab asks before leaving the app', (
+    tester,
+  ) async {
+    var exits = 0;
+    final saved = exitApp;
+    exitApp = () async => exits++;
+    addTearDown(() => exitApp = saved);
+    final router = GoRouter(
+      initialLocation: RoutePaths.hostDashboard,
+      routes: composeRoutes(const [_ProfileTab(), _HostTabs()]).routes,
+    );
+    await pumpRouter(tester, router, const Size(390, 844));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Exit Dashuri?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(exits, 0);
+    expect(find.text('HOST HOME'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    expect(exits, 1);
+  });
+
   group('buildRouter end to end', () {
     late FakeAuthRepository repo;
     late SessionCubit session;

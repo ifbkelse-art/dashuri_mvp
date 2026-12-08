@@ -132,7 +132,11 @@ func (s *Service) GetHost(ctx context.Context, p auth.Principal, userID string) 
 	if s.deps.Photos != nil && len(paths) > 0 {
 		photos = s.deps.Photos.SignRead(ctx, paths, PhotoTTL)
 	}
-	d := HostDetail{HostCard: s.card(h, photos), Bio: h.Bio, PhotoUrls: []string{}}
+	fav, err := repo.IsFavourite(ctx, p.UserID, userID)
+	if err != nil {
+		return HostDetail{}, apperr.Internal(err)
+	}
+	d := HostDetail{HostCard: s.card(h, photos), Bio: h.Bio, PhotoUrls: []string{}, IsFavourite: fav}
 	d.ArrivalPhoto = arrivalOf(h, s.signArrival(ctx, []HostRow{h}))
 	for _, p := range paths {
 		if u, ok := photos[p]; ok {
@@ -218,4 +222,83 @@ func ageOn(dob, now time.Time) int {
 		age--
 	}
 	return age
+}
+
+// SaveFavourite: PUT /v1/favourites/hosts/{userId}. The host must be one the
+// viewer can see (approved, active, not blocked either way).
+func (s *Service) SaveFavourite(ctx context.Context, p auth.Principal, hostID string, in SaveFavouriteRequest) error {
+	if !isUUID(hostID) || hostID == p.UserID {
+		return apperr.NotFound("host")
+	}
+	repo, err := s.repo()
+	if err != nil {
+		return err
+	}
+	if _, err := repo.Host(ctx, p.UserID, hostID); errors.Is(err, ErrNotFound) {
+		return apperr.NotFound("host")
+	} else if err != nil {
+		return apperr.Internal(err)
+	}
+	notify := in.Notify == nil || *in.Notify
+	switch err := repo.SaveFavourite(ctx, p.UserID, hostID, notify); {
+	case errors.Is(err, ErrTooManyFavourites):
+		return apperr.BusinessRule("too_many_favourites", "you can save up to 100 hosts")
+	case err != nil:
+		return apperr.Internal(err)
+	}
+	return nil
+}
+
+// RemoveFavourite: DELETE /v1/favourites/hosts/{userId}. Idempotent.
+func (s *Service) RemoveFavourite(ctx context.Context, p auth.Principal, hostID string) error {
+	if !isUUID(hostID) {
+		return apperr.NotFound("host")
+	}
+	repo, err := s.repo()
+	if err != nil {
+		return err
+	}
+	if err := repo.RemoveFavourite(ctx, p.UserID, hostID); err != nil {
+		return apperr.Internal(err)
+	}
+	return nil
+}
+
+// ListFavourites: GET /v1/favourites/hosts — saved hosts, online first.
+func (s *Service) ListFavourites(ctx context.Context, p auth.Principal) (Page[FavouriteHost], error) {
+	repo, err := s.repo()
+	if err != nil {
+		return Page[FavouriteHost]{}, err
+	}
+	rows, err := repo.Favourites(ctx, p.UserID)
+	if err != nil {
+		return Page[FavouriteHost]{}, apperr.Internal(err)
+	}
+	hosts := make([]HostRow, len(rows))
+	for i, r := range rows {
+		hosts[i] = r.Host
+	}
+	photos := s.sign(ctx, hosts)
+	out := Page[FavouriteHost]{Items: make([]FavouriteHost, 0, len(rows))}
+	for _, r := range rows {
+		out.Items = append(out.Items, FavouriteHost{HostCard: s.card(r.Host, photos), Notify: r.Notify})
+	}
+	return out, nil
+}
+
+// SendFavouriteAlerts claims due "a host you saved is online" alerts and
+// hands each to send (a push). Returns how many were sent.
+func (s *Service) SendFavouriteAlerts(ctx context.Context, limit int, send func(ctx context.Context, a FavouriteAlert)) (int, error) {
+	repo, err := s.repo()
+	if err != nil {
+		return 0, err
+	}
+	due, err := repo.ClaimFavouriteAlerts(ctx, limit)
+	if err != nil {
+		return 0, err
+	}
+	for _, a := range due {
+		send(ctx, a)
+	}
+	return len(due), nil
 }

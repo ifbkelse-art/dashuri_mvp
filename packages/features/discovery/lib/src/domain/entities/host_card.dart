@@ -109,11 +109,26 @@ final class HostCard extends Equatable {
 
 /// Host detail for C07–C09: the card plus bio and photos.
 final class HostProfile extends Equatable {
-  const HostProfile({required this.card, this.bio, this.photoUrls = const []});
+  const HostProfile({
+    required this.card,
+    this.bio,
+    this.photoUrls = const [],
+    this.isFavourite = false,
+  });
 
   final HostCard card;
   final String? bio;
   final List<String> photoUrls;
+
+  /// The viewer has saved this host (alerts when they come online).
+  final bool isFavourite;
+
+  HostProfile copyWith({bool? isFavourite}) => HostProfile(
+    card: card,
+    bio: bio,
+    photoUrls: photoUrls,
+    isFavourite: isFavourite ?? this.isFavourite,
+  );
 
   /// Photos to show; falls back to the card photo.
   List<String> get gallery => photoUrls.isNotEmpty
@@ -124,5 +139,21 @@ final class HostProfile extends Equatable {
         ];
 
   @override
-  List<Object?> get props => [card, bio, photoUrls];
+  List<Object?> get props => [card, bio, photoUrls, isFavourite];
+}
+
+/// A saved host (GET /v1/favourites/hosts).
+final class FavouriteHost extends Equatable {
+  const FavouriteHost({required this.card, required this.notify});
+
+  final HostCard card;
+
+  /// Alert the viewer when this host comes online.
+  final bool notify;
+
+  FavouriteHost copyWith({bool? notify}) =>
+      FavouriteHost(card: card, notify: notify ?? this.notify);
+
+  @override
+  List<Object?> get props => [card, notify];
 }

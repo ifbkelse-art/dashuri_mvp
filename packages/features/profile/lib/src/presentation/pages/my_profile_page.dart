@@ -370,6 +370,11 @@ class _Menu extends StatelessWidget {
               onTap: () => context.push(RoutePaths.privacyMessaging),
             ),
             SettingsTile(
+              icon: Icons.favorite_border_rounded,
+              title: 'Saved hosts',
+              onTap: () => context.push(RoutePaths.favouriteHosts),
+            ),
+            SettingsTile(
               icon: Icons.history,
               title: 'Call history',
               onTap: () => context.push(RoutePaths.callHistory),

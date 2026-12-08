@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 
 import '../application/discovery_cubit.dart';
 import '../application/discovery_header_cubit.dart';
+import '../application/favourite_hosts_cubit.dart';
 import '../application/host_profile_cubit.dart';
 import '../data/datasources/discovery_remote_data_source.dart';
 import '../data/repositories/discovery_repository_impl.dart';
@@ -51,6 +52,9 @@ void registerDiscoveryFeature(GetIt sl) {
       ),
     )
     ..registerFactory<HostProfileCubit>(
-      () => HostProfileCubit(sl<GetHostProfile>()),
+      () => HostProfileCubit(sl<GetHostProfile>(), sl<DiscoveryRepository>()),
+    )
+    ..registerFactory<FavouriteHostsCubit>(
+      () => FavouriteHostsCubit(sl<DiscoveryRepository>()),
     );
 }

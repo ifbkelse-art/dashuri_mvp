@@ -2860,6 +2860,82 @@ paths:
           $ref: "#/components/responses/Problem"
         "503":
           $ref: "#/components/responses/Problem"
+  /v1/favourites/hosts:
+    get:
+      operationId: listFavouriteHosts
+      tags:
+        - discovery
+      summary: "Saved hosts still visible to the caller (approved, active, not blocked either way), online first. At most 100."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FavouriteHost"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/favourites/hosts/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      operationId: saveFavouriteHost
+      tags:
+        - discovery
+      summary: "Save a host (or change its alert). The caller is pushed once when this host starts an online session, at most every 6 hours per host. The host is never told."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                notify: {type: boolean, default: true}
+      responses:
+        "204":
+          description: Saved.
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          description: "Business rule. `code` one of: too_many_favourites"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeFavouriteHost
+      tags:
+        - discovery
+      summary: "Remove a saved host. Idempotent."
+      responses:
+        "204":
+          description: Removed (or was not saved).
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
   /v1/purchases/cashfree/orders:
     post:
       operationId: createCashfreeOrder
@@ -6486,6 +6562,14 @@ components:
             photo_urls:
               type: array
               items: {type: string}
+            is_favourite: {type: boolean}
+    FavouriteHost:
+      allOf:
+        - $ref: "#/components/schemas/HostCard"
+        - type: object
+          required: [notify]
+          properties:
+            notify: {type: boolean}
     DiscoverySummary:
       type: object
       required: [online_count]

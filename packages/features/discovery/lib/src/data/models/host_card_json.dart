@@ -44,4 +44,10 @@ HostProfile hostProfileFromJson(JsonMap json) => HostProfile(
   card: hostCardFromJson(json),
   bio: json['bio'] as String?,
   photoUrls: (json['photo_urls'] as List<Object?>?)?.cast<String>() ?? const [],
+  isFavourite: json['is_favourite'] as bool? ?? false,
+);
+
+FavouriteHost favouriteHostFromJson(JsonMap json) => FavouriteHost(
+  card: hostCardFromJson(json),
+  notify: json['notify'] as bool? ?? true,
 );

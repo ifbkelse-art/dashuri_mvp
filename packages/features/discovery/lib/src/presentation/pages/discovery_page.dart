@@ -7,7 +7,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../application/discovery_cubit.dart';
 import '../../application/discovery_header_cubit.dart';
+import '../../application/favourite_hosts_cubit.dart';
 import '../../domain/entities/discovery_filter.dart';
+import '../../domain/entities/host_card.dart';
 import '../widgets/discovery_widgets.dart';
 
 /// C01–C06 home: header, language chips, online count,
@@ -31,6 +33,7 @@ class DiscoveryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<DiscoveryCubit>();
     final header = context.read<DiscoveryHeaderCubit>();
+    final saved = context.read<FavouriteHostsCubit>();
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -47,7 +50,11 @@ class DiscoveryPage extends StatelessWidget {
             );
             final pad = EdgeInsets.symmetric(horizontal: side);
             return RefreshIndicator(
-              onRefresh: () => Future.wait([cubit.refresh(), header.load()]),
+              onRefresh: () => Future.wait([
+                cubit.refresh(),
+                header.load(),
+                saved.load(quiet: true),
+              ]),
               child: NotificationListener<ScrollNotification>(
                 onNotification: (n) {
                   if (n.metrics.extentAfter < 600) unawaited(cubit.loadMore());
@@ -64,6 +71,10 @@ class DiscoveryPage extends StatelessWidget {
                           onFilters: () => _openFilters(context),
                         ),
                       ),
+                    ),
+                    SliverPadding(
+                      padding: pad,
+                      sliver: const SliverToBoxAdapter(child: _SavedOnline()),
                     ),
                     SliverPadding(
                       padding: pad.copyWith(bottom: DashuriTokens.space8),
@@ -85,6 +96,14 @@ class DiscoveryPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens [path]; on return, quietly reloads saved hosts, since the
+/// customer may have saved or removed one there.
+Future<void> _openAndRefreshSaved(BuildContext context, String path) async {
+  final saved = context.read<FavouriteHostsCubit>();
+  await context.push<void>(path);
+  if (!saved.isClosed) unawaited(saved.load(quiet: true));
 }
 
 String _greeting(DateTime now) {
@@ -349,7 +368,8 @@ class _Grid extends StatelessWidget {
                 final host = data.items[i];
                 return HostGridCard(
                   host: host,
-                  onTap: () => context.push(
+                  onTap: () => _openAndRefreshSaved(
+                    context,
                     RoutePaths.withParams(RoutePaths.hostProfile, {
                       'userId': host.userId,
                     }),
@@ -428,4 +448,98 @@ class _NoFilterResults extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Saved hosts who are online now, so a customer can call the same
+/// person again. Hidden when none are online.
+class _SavedOnline extends StatelessWidget {
+  const _SavedOnline();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<FavouriteHostsCubit, FavouriteHostsState>(
+        buildWhen: (a, b) =>
+            a is! FavouriteHostsLoaded ||
+            b is! FavouriteHostsLoaded ||
+            a.items != b.items,
+        builder: (context, s) {
+          final online = s is FavouriteHostsLoaded
+              ? s.online
+              : const <FavouriteHost>[];
+          if (online.isEmpty) return const SizedBox.shrink();
+          final theme = Theme.of(context);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: DashuriTokens.space4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Saved hosts online',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _openAndRefreshSaved(
+                        context,
+                        RoutePaths.favouriteHosts,
+                      ),
+                      child: const Text('See all'),
+                    ),
+                  ],
+                ),
+                SizedBox(
+                  height: 96,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: online.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: DashuriTokens.space3),
+                    itemBuilder: (context, i) {
+                      final h = online[i].card;
+                      return Semantics(
+                        button: true,
+                        label: '${h.displayName}, online. Open profile',
+                        excludeSemantics: true,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(
+                            DashuriTokens.radiusMedium,
+                          ),
+                          onTap: () => _openAndRefreshSaved(
+                            context,
+                            RoutePaths.withParams(RoutePaths.hostProfile, {
+                              'userId': h.userId,
+                            }),
+                          ),
+                          child: SizedBox(
+                            width: 72,
+                            child: Column(
+                              children: [
+                                UserAvatar(
+                                  name: h.displayName,
+                                  url: h.photoUrl,
+                                  radius: 30,
+                                ),
+                                const SizedBox(height: DashuriTokens.space1),
+                                Text(
+                                  h.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
 }

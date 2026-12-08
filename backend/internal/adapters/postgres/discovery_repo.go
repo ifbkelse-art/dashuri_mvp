@@ -160,3 +160,106 @@ func (r DiscoveryRepo) OnlineCount(ctx context.Context, viewerID string) (int, e
 	err := r.Pool.QueryRow(ctx, `select count(*) from (`+idHostCandidates(`and h.user_id <> $1::uuid`+r.within(), false)+`) x where online or busy`, viewerID).Scan(&n)
 	return n, err
 }
+
+func (r DiscoveryRepo) IsFavourite(ctx context.Context, viewerID, hostID string) (bool, error) {
+	var ok bool
+	err := r.Pool.QueryRow(ctx, `select exists (select 1 from hosting.favourites
+		where customer_id = $1 and host_id = $2)`, viewerID, hostID).Scan(&ok)
+	return ok, err
+}
+
+// SaveFavourite locks the viewer's account row so the cap holds under
+// concurrent saves.
+func (r DiscoveryRepo) SaveFavourite(ctx context.Context, viewerID, hostID string, notify bool) error {
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `select 1 from identity.accounts where id = $1 for update`, viewerID); err != nil {
+		return err
+	}
+	var others int
+	if err := tx.QueryRow(ctx, `select count(*) from hosting.favourites where customer_id = $1 and host_id <> $2`,
+		viewerID, hostID).Scan(&others); err != nil {
+		return err
+	}
+	if others >= discovery.MaxFavourites {
+		return discovery.ErrTooManyFavourites
+	}
+	if _, err := tx.Exec(ctx, `insert into hosting.favourites (customer_id, host_id, notify) values ($1, $2, $3)
+		on conflict (customer_id, host_id) do update set notify = excluded.notify`, viewerID, hostID, notify); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (r DiscoveryRepo) RemoveFavourite(ctx context.Context, viewerID, hostID string) error {
+	_, err := r.Pool.Exec(ctx, `delete from hosting.favourites where customer_id = $1 and host_id = $2`, viewerID, hostID)
+	return err
+}
+
+func (r DiscoveryRepo) Favourites(ctx context.Context, viewerID string) ([]discovery.FavouriteRow, error) {
+	rows, err := r.Pool.Query(ctx, `
+	select `+idHostColumns+`, f.notify from (`+idHostCandidates(`and h.user_id <> $1::uuid`, r.ArrivalPhotos)+`) x
+	  join hosting.favourites f on f.customer_id = $1::uuid and f.host_id = x.user_id
+	 order by (x.online and not x.busy) desc, x.busy desc, f.created_at desc
+	 limit $2`, viewerID, discovery.MaxFavourites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []discovery.FavouriteRow
+	for rows.Next() {
+		var f discovery.FavouriteRow
+		var cityID, cityName, cityState *string
+		h := &f.Host
+		if err := rows.Scan(&h.UserID, &h.DisplayName, &h.Bio, &h.Languages, &h.PhotoPath, &cityID, &cityName, &cityState,
+			&h.RatePerMinute, &h.KYCApproved, &h.Verified, &h.VerifiedDOB, &h.LifetimeXP, &h.Online, &h.Busy,
+			&h.ArrivalPhotoPath, &h.ArrivalCapturedAt, &h.ArrivalPhotoID, &f.Notify); err != nil {
+			return nil, err
+		}
+		if cityID != nil {
+			h.City = &discovery.City{Id: *cityID, Name: idDeref(cityName), State: idDeref(cityState)}
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+// ClaimFavouriteAlerts: see discovery.Repository. One statement, so two
+// overlapping runs never send the same alert twice (skip locked).
+func (r DiscoveryRepo) ClaimFavouriteAlerts(ctx context.Context, limit int) ([]discovery.FavouriteAlert, error) {
+	rows, err := r.Pool.Query(ctx, `
+	with due as (
+	  select f.customer_id, f.host_id from hosting.favourites f
+	    join hosting.online_sessions os on os.host_id = f.host_id and os.ended_at is null
+	    join hosting.hosts h on h.user_id = f.host_id and h.state = 'approved' and h.is_available
+	    join identity.accounts ha on ha.id = f.host_id and ha.status = 'active'
+	    join identity.accounts ca on ca.id = f.customer_id and ca.status = 'active'
+	   where f.notify
+	     and os.started_at > now() - make_interval(secs => $1)
+	     and f.created_at < os.started_at
+	     and (f.last_notified_at is null or f.last_notified_at < now() - make_interval(secs => $2))
+	     and not `+idBlockedEither("f.customer_id", "f.host_id")+`
+	   order by os.started_at
+	   limit $3
+	   for update of f skip locked)
+	update hosting.favourites f set last_notified_at = now()
+	  from due where f.customer_id = due.customer_id and f.host_id = due.host_id
+	returning f.customer_id::text, f.host_id::text`,
+		discovery.AlertWindow.Seconds(), discovery.AlertGap.Seconds(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []discovery.FavouriteAlert
+	for rows.Next() {
+		var a discovery.FavouriteAlert
+		if err := rows.Scan(&a.CustomerID, &a.HostID); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}

@@ -298,4 +298,112 @@ void main() {
       expect(v.approxPaisePerDiamondMilli, isNull);
     });
   });
+
+  group('saved hosts', () {
+    late _Repo repo;
+    setUp(() => repo = _Repo());
+
+    final a = FavouriteHost(card: host('a'), notify: true);
+    final b = FavouriteHost(
+      card: host('b', availability: 'offline'),
+      notify: true,
+    );
+
+    blocTest<FavouriteHostsCubit, FavouriteHostsState>(
+      'loads; online lists only available hosts',
+      setUp: () =>
+          when(repo.favourites).thenAnswer((_) async => Success([a, b])),
+      build: () => FavouriteHostsCubit(repo),
+      act: (c) => c.load(),
+      expect: () => [
+        const FavouriteHostsLoading(),
+        FavouriteHostsLoaded([a, b]),
+      ],
+      verify: (c) => expect((c.state as FavouriteHostsLoaded).online, [a]),
+    );
+
+    blocTest<FavouriteHostsCubit, FavouriteHostsState>(
+      'a quiet refresh keeps the list when it fails',
+      setUp: () => when(
+        repo.favourites,
+      ).thenAnswer((_) async => const Err(NetworkFailure())),
+      build: () => FavouriteHostsCubit(repo),
+      seed: () => FavouriteHostsLoaded([a]),
+      act: (c) => c.load(quiet: true),
+      // The list stays as it was: no loading, no error.
+      expect: () => const <FavouriteHostsState>[],
+      verify: (c) => expect(c.state, FavouriteHostsLoaded([a])),
+    );
+
+    blocTest<FavouriteHostsCubit, FavouriteHostsState>(
+      'remove is optimistic and restored on failure',
+      setUp: () => when(
+        () => repo.removeFavourite('a'),
+      ).thenAnswer((_) async => const Err(NetworkFailure())),
+      build: () => FavouriteHostsCubit(repo),
+      seed: () => FavouriteHostsLoaded([a, b]),
+      act: (c) => c.remove('a'),
+      expect: () => [
+        FavouriteHostsLoaded([b]),
+        FavouriteHostsLoaded([
+          a,
+          b,
+        ], notice: "Couldn't remove this host. Try again."),
+      ],
+    );
+
+    blocTest<FavouriteHostsCubit, FavouriteHostsState>(
+      'turning the alert off saves notify=false',
+      setUp: () => when(
+        () => repo.saveFavourite('a', notify: false),
+      ).thenAnswer((_) async => const Success(null)),
+      build: () => FavouriteHostsCubit(repo),
+      seed: () => FavouriteHostsLoaded([a]),
+      act: (c) => c.setNotify('a', notify: false),
+      expect: () => [
+        FavouriteHostsLoaded([a.copyWith(notify: false)]),
+      ],
+    );
+
+    HostProfileLoaded profile({bool saved = false}) => HostProfileLoaded((
+      profile: HostProfile(card: host('a'), isFavourite: saved),
+      balance: 0,
+      approxPaisePerDiamondMilli: 0,
+    ));
+
+    blocTest<HostProfileCubit, HostProfileState>(
+      'the heart saves and tells the customer about the alert',
+      setUp: () => when(
+        () => repo.saveFavourite('a'),
+      ).thenAnswer((_) async => const Success(null)),
+      build: () => HostProfileCubit(_Profile(), repo),
+      seed: profile,
+      act: (c) => c.toggleFavourite(),
+      expect: () => [
+        profile(saved: true),
+        profile().withFavourite(
+          true,
+          notice: "Saved. We'll tell you when Host a is online.",
+        ),
+      ],
+    );
+
+    blocTest<HostProfileCubit, HostProfileState>(
+      'at the cap the heart is undone with a clear message',
+      setUp: () => when(() => repo.saveFavourite('a')).thenAnswer(
+        (_) async =>
+            const Err(BusinessRuleFailure(code: 'too_many_favourites')),
+      ),
+      build: () => HostProfileCubit(_Profile(), repo),
+      seed: profile,
+      act: (c) => c.toggleFavourite(),
+      expect: () => [
+        profile(saved: true),
+        profile().withFavourite(
+          false,
+          notice: 'You can save up to 100 hosts. Remove one first.',
+        ),
+      ],
+    );
+  });
 }
