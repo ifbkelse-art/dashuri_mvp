@@ -280,6 +280,19 @@ class DraggableCornerTile extends StatefulWidget {
   final double topInset;
   final double bottomInset;
 
+  /// The tile never shrinks below this height, however tight the space.
+  static const _minHeight = 64.0;
+
+  /// Size of the tile in [area] when there is room for it.
+  static Size sizeFor(Size area) {
+    final landscape = area.width > area.height;
+    final width = (area.shortestSide * (landscape ? .34 : .28)).clamp(
+      96.0,
+      240.0,
+    );
+    return Size(width, landscape ? width * 3 / 4 : width * 4 / 3);
+  }
+
   @override
   State<DraggableCornerTile> createState() => _DraggableCornerTileState();
 }
@@ -291,13 +304,12 @@ class _DraggableCornerTileState extends State<DraggableCornerTile> {
   @override
   Widget build(BuildContext context) {
     final area = widget.areaSize;
-    final landscape = area.width > area.height;
-    final width = (area.shortestSide * (landscape ? .34 : .28)).clamp(
-      96.0,
-      240.0,
-    );
-    final height = landscape ? width * 3 / 4 : width * 4 / 3;
     const margin = DashuriTokens.space4;
+    // Shrink (same shape) when the space between the insets is too small.
+    final full = DraggableCornerTile.sizeFor(area);
+    final room = area.height - widget.topInset - widget.bottomInset - margin;
+    final height = room.clamp(DraggableCornerTile._minHeight, full.height);
+    final width = full.width * height / full.height;
     final left = _corner.x < 0 ? margin : area.width - width - margin;
     final top = _corner.y < 0
         ? widget.topInset + margin

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -66,6 +67,11 @@ class _CallPageState extends State<CallPage> {
   bool _giftsStarted = false;
   bool _wasReconnecting = false;
 
+  /// Measured heights of the top bar and the controls: the self-view stays
+  /// between them.
+  final _topBarHeight = ValueNotifier<double>(120);
+  final _controlsHeight = ValueNotifier<double>(110);
+
   /// Tells the call whether the app is in the foreground: in the background
   /// the camera counts as off for billing (presence check-ins).
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
@@ -106,6 +112,8 @@ class _CallPageState extends State<CallPage> {
   void dispose() {
     _lifecycle.dispose();
     unawaited(_chat?.close());
+    _topBarHeight.dispose();
+    _controlsHeight.dispose();
     if (widget.manageSystemUi) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
@@ -344,6 +352,8 @@ class _CallPageState extends State<CallPage> {
           onChatOpen: _setChatOpen,
           giftsEnabled: widget.giftsEnabled,
           onGift: () => unawaited(_openGifts(context, session)),
+          topBarHeight: _topBarHeight,
+          controlsHeight: _controlsHeight,
         );
     }
   }
@@ -534,6 +544,8 @@ class _CallCanvas extends StatelessWidget {
     required this.chat,
     required this.chatOpen,
     required this.onChatOpen,
+    required this.topBarHeight,
+    required this.controlsHeight,
     this.giftsEnabled = false,
     this.onGift,
   });
@@ -550,6 +562,8 @@ class _CallCanvas extends StatelessWidget {
   final ValueChanged<bool> onChatOpen;
   final bool giftsEnabled;
   final VoidCallback? onGift;
+  final ValueNotifier<double> topBarHeight;
+  final ValueNotifier<double> controlsHeight;
 
   /// Height of the call screen (without keyboard) below which the top bar
   /// gives way to the chat while typing.
@@ -700,10 +714,9 @@ class _CallCanvas extends StatelessWidget {
             ),
             // Hidden while chatting so it never covers the conversation.
             if (_live && state.mediaJoined && !showChat)
-              DraggableCornerTile(
-                areaSize: area,
-                topInset: padding.top + 120,
-                bottomInset: padding.bottom + 110,
+              ListenableBuilder(
+                listenable: Listenable.merge([topBarHeight, controlsHeight]),
+                // Built once: moving the tile must not rebuild the preview.
                 child: state.cameraOn
                     ? views.localPreview(
                         placeholder: const ColoredBox(
@@ -719,6 +732,22 @@ class _CallCanvas extends StatelessWidget {
                           ),
                         ),
                       ),
+                builder: (context, preview) {
+                  // On wide screens the centred controls (440 at most) leave
+                  // the corners free.
+                  final besideControls =
+                      (area.width - 440) / 2 >=
+                      DraggableCornerTile.sizeFor(area).width +
+                          DashuriTokens.space4;
+                  return DraggableCornerTile(
+                    areaSize: area,
+                    topInset: padding.top + topBarHeight.value,
+                    bottomInset:
+                        padding.bottom +
+                        (besideControls ? 0 : controlsHeight.value),
+                    child: preview!,
+                  );
+                },
               ),
             if (_live && state.reconnecting)
               const Positioned.fill(child: _ReconnectingOverlay()),
@@ -742,17 +771,22 @@ class _CallCanvas extends StatelessWidget {
                       if (showTopBar)
                         // Capped so controls (and the chat) always fit;
                         // scrolls on short landscape screens.
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxHeight: topBarMax),
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(DashuriTokens.space4),
-                            child: _TopBar(
-                              state: state,
-                              session: session,
-                              peerName: peerName,
-                              lowBalanceAt: lowBalanceAt,
-                              frozenElapsed: frozenElapsed,
-                              onElapsed: onElapsed,
+                        _ReportHeight(
+                          height: topBarHeight,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxHeight: topBarMax),
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.all(
+                                DashuriTokens.space4,
+                              ),
+                              child: _TopBar(
+                                state: state,
+                                session: session,
+                                peerName: peerName,
+                                lowBalanceAt: lowBalanceAt,
+                                frozenElapsed: frozenElapsed,
+                                onElapsed: onElapsed,
+                              ),
                             ),
                           ),
                         ),
@@ -781,14 +815,17 @@ class _CallCanvas extends StatelessWidget {
                       // While typing, the keyboard owns the bottom; closing
                       // it (or the panel) brings the controls back.
                       if (!typing)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            DashuriTokens.space3,
-                            DashuriTokens.space2,
-                            DashuriTokens.space3,
-                            DashuriTokens.space4,
+                        _ReportHeight(
+                          height: controlsHeight,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              DashuriTokens.space3,
+                              DashuriTokens.space2,
+                              DashuriTokens.space3,
+                              DashuriTokens.space4,
+                            ),
+                            child: controls,
                           ),
-                          child: controls,
                         ),
                     ],
                   ),
@@ -799,6 +836,35 @@ class _CallCanvas extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Writes its child's laid-out height to [height], after the frame.
+class _ReportHeight extends SingleChildRenderObjectWidget {
+  const _ReportHeight({required this.height, required super.child});
+
+  final ValueNotifier<double> height;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReportHeight(height);
+}
+
+class _RenderReportHeight extends RenderProxyBox {
+  _RenderReportHeight(this._height);
+
+  final ValueNotifier<double> _height;
+  double? _reported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final value = size.height;
+    if (value == _reported) return;
+    _reported = value;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (attached) _height.value = value;
+    });
   }
 }
 
