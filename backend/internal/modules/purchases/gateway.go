@@ -46,6 +46,16 @@ func (s *Service) gatewayReady() error {
 	return nil
 }
 
+// directCheckoutOn: Razorpay orders without a Play token are allowed and the
+// gateway can create them.
+func (s *Service) directCheckoutOn() bool {
+	return s.deps.WebCheckout && s.deps.GatewayEnabled && s.deps.Gateway != nil
+}
+
+// DirectDiamonds is what a direct Razorpay purchase credits: the pack plus
+// the bonus (basis points of the pack, rounded down).
+func DirectDiamonds(base, bonusBPS int64) int64 { return base + base*bonusBPS/10000 }
+
 func (s *Service) provider() string { return s.deps.Gateway.Name() }
 
 func (s *Service) wireGatewayOrder(o GatewayOrderRecord) GatewayOrder {
@@ -97,6 +107,10 @@ func (s *Service) CreateGatewayOrder(ctx context.Context, p auth.Principal, in C
 	if pkg.PricePaise <= 0 {
 		return GatewayOrder{}, apperr.BusinessRule("product_unknown", "product has no price")
 	}
+	diamonds := pkg.Diamonds
+	if channel == ChannelWeb {
+		diamonds = DirectDiamonds(pkg.Diamonds, s.deps.DirectBonusBPS)
+	}
 	now := s.deps.Clock.Now()
 	n, err := s.deps.Repo.CountGatewayOrdersSince(ctx, p.UserID, now.Add(-time.Hour))
 	if err != nil {
@@ -107,7 +121,7 @@ func (s *Service) CreateGatewayOrder(ctx context.Context, p auth.Principal, in C
 	}
 	rec := GatewayOrderRecord{
 		OrderID: newOrderID(), Provider: s.provider(), UserID: p.UserID, ProductID: pkg.ProductID,
-		AmountPaise: pkg.PricePaise, Currency: "INR", Diamonds: pkg.Diamonds, Environment: s.deps.Gateway.Environment(),
+		AmountPaise: pkg.PricePaise, Currency: "INR", Diamonds: diamonds, Environment: s.deps.Gateway.Environment(),
 		State: OrderCreated, RefundState: "none", DisputeState: "none", CreatedAt: now, ExpiresAt: now.Add(s.deps.GatewayOrderTTL),
 		Channel: channel,
 	}

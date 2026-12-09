@@ -387,3 +387,41 @@ func TestOrderCreationIsRateLimited(t *testing.T) {
 		t.Fatalf("want too_many_orders, got %v", err)
 	}
 }
+
+func TestDirectRazorpayOrderCreditsTheBonusAndTheSwitchTurnsItOff(t *testing.T) {
+	api, adm := pgtest.Pools(t)
+	m := newMoneyEnv(t, api, adm)
+	ctx := context.Background()
+	user := pgtest.NewUser(t, adm, true)
+
+	// Switched on with +10%: the catalogue says so, the order credits the bonus.
+	m.deps.DirectBonusBPS = 1000
+	on := purchases.NewService(m.deps)
+	list, err := on.ListDiamondPackages(ctx, principal(user))
+	if err != nil || list.DirectCheckout == nil || list.DirectCheckout.BonusBPS != 1000 {
+		t.Fatalf("catalogue %+v err %v", list.DirectCheckout, err)
+	}
+	o, err := on.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_54000", Channel: "web"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.AmountPaise != 119900 || o.Diamonds != 59400 || o.Channel != "web" {
+		t.Fatalf("order %+v", o)
+	}
+	pay := m.rzp.pay(o.ProviderOrderId, "captured", 0)
+	got, err := on.VerifyGatewayPayment(ctx, principal(user), o.OrderId, verifyReq(o, pay))
+	if err != nil || got.State != "credited" || got.DiamondsCredited != 59400 {
+		t.Fatalf("verify %+v err %v", got, err)
+	}
+
+	// Switched off: no catalogue entry and no new direct orders.
+	m.deps.WebCheckout = false
+	off := purchases.NewService(m.deps)
+	list, err = off.ListDiamondPackages(ctx, principal(user))
+	if err != nil || list.DirectCheckout != nil {
+		t.Fatalf("catalogue still offers direct checkout: %+v err %v", list.DirectCheckout, err)
+	}
+	if _, err = off.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_54000", Channel: "web"}); err == nil {
+		t.Fatal("a direct order was accepted while the switch is off")
+	}
+}

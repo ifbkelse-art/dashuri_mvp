@@ -85,6 +85,9 @@ func (s *Service) ListDiamondPackages(ctx context.Context, _ auth.Principal) (Di
 	}
 	out := DiamondPackageList{Items: make([]DiamondPackageItem, 0, len(pkgs)), Rails: s.Rails()}
 	out.ApproxPaisePerDiamondMilli = ApproxPaisePerDiamondMilli(pkgs)
+	if s.directCheckoutOn() {
+		out.DirectCheckout = &DirectCheckoutInfo{BonusBPS: s.deps.DirectBonusBPS}
+	}
 	for _, p := range pkgs {
 		out.Items = append(out.Items, DiamondPackageItem{ProductId: p.ProductID, Diamonds: p.Diamonds, PricePaise: p.PricePaise,
 			Label: p.Label, Badge: p.Badge, Provisional: p.Provisional})

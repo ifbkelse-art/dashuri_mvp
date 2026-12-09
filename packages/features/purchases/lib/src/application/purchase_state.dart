@@ -47,6 +47,7 @@ final class PurchaseState extends Equatable {
     this.result,
     this.failure,
     this.canRetryVerification = false,
+    this.directBonusBps,
   });
 
   final PurchaseStatus status;
@@ -79,6 +80,9 @@ final class PurchaseState extends Equatable {
   /// A Play token reached us but the server could not be asked; retrying
   /// re-sends it with the same idempotency key.
   final bool canRetryVerification;
+
+  /// Server switch: non-null while paying with Razorpay in the app is on.
+  final int? directBonusBps;
 
   /// Whether Google Play's choice screen may offer the alternative.
   bool get userChoiceAvailable => rails.contains(PaymentRail.razorpay);
@@ -114,6 +118,8 @@ final class PurchaseState extends Equatable {
     PaymentResult? result,
     Failure? failure,
     bool canRetryVerification = false,
+    int? directBonusBps,
+    bool clearDirectBonus = false,
   }) => PurchaseState(
     status: status ?? this.status,
     packages: packages ?? this.packages,
@@ -130,6 +136,9 @@ final class PurchaseState extends Equatable {
     result: result ?? this.result,
     failure: failure,
     canRetryVerification: canRetryVerification,
+    directBonusBps: clearDirectBonus
+        ? null
+        : directBonusBps ?? this.directBonusBps,
   );
 
   @override
@@ -147,5 +156,6 @@ final class PurchaseState extends Equatable {
     result,
     failure,
     canRetryVerification,
+    directBonusBps,
   ];
 }

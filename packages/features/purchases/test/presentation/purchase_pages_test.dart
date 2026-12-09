@@ -28,6 +28,16 @@ const ready = PurchaseState(
   selectedProductId: 'dia_1199',
 );
 
+const readyDirect = PurchaseState(
+  status: PurchaseStatus.ready,
+  packages: [starter, popular],
+  rails: bothRails,
+  serverRails: bothRails,
+  currentBalance: 12480,
+  selectedProductId: 'dia_1199',
+  directBonusBps: 1000,
+);
+
 Widget withBloc(PurchaseBloc b, Widget child) =>
     BlocProvider<PurchaseBloc>.value(value: b, child: child);
 
@@ -160,6 +170,58 @@ void main() {
         verify(
           () => b.add(const PurchasePackageSelected('dia_1199')),
         ).called(1);
+      });
+
+      testWidgets(
+        'Razorpay tab: bonus shown, switch hides it, Continue → rail',
+        (tester) async {
+          final b = _Bloc();
+          when(() => b.state).thenReturn(readyDirect);
+          await pumpPage(
+            tester,
+            withBloc(b, const BuyDiamondsPage()),
+            size: size,
+          );
+          expect(find.text('Google Play'), findsOneWidget);
+          expect(find.textContaining('+5,400 bonus'), findsNothing);
+          await tester.tap(find.text('Razorpay'));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('59,400'), findsOneWidget);
+          expect(find.textContaining('+5,400 bonus'), findsOneWidget);
+          await tester.tap(find.text('Continue · ₹1,199'));
+          await tester.pumpAndSettle();
+          expect(
+            find.text('route:/wallet/checkout/dia_1199?rail=razorpay'),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets('no Razorpay tab while the server switch is off', (
+        tester,
+      ) async {
+        final b = _Bloc();
+        when(() => b.state).thenReturn(ready);
+        await pumpPage(
+          tester,
+          withBloc(b, const BuyDiamondsPage()),
+          size: size,
+        );
+        expect(find.byType(SegmentedButton<bool>), findsNothing);
+      });
+
+      testWidgets('direct checkout Pay sends the direct event', (tester) async {
+        final b = _Bloc();
+        when(() => b.state).thenReturn(readyDirect);
+        await pumpPage(
+          tester,
+          withBloc(b, const CheckoutPage(productId: 'dia_1199', direct: true)),
+          size: size,
+        );
+        expect(find.textContaining('incl. 10% bonus'), findsOneWidget);
+        await tester.tap(find.text('Pay ₹1,199'));
+        await tester.pump();
+        verify(() => b.add(const PurchaseDirectSelected('dia_1199'))).called(1);
       });
 
       testWidgets('W03 Pay is disabled without a usable rail', (tester) async {

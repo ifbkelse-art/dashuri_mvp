@@ -283,6 +283,49 @@ void main() {
     });
   });
 
+  group('direct Razorpay (no Google Play step)', () {
+    test('order without a Google token, checkout, server verdict', () async {
+      when(() => load(any())).thenAnswer(
+        (_) async => const Success(
+          PackageCatalogue(
+            packages: [popular],
+            rails: {PaymentRail.googlePlay},
+            directBonusBps: 1000,
+          ),
+        ),
+      );
+      when(() => create(any())).thenAnswer((_) async => Success(order()));
+      when(() => open(any())).thenAnswer((_) async => const Success(success));
+      when(() => verifyGateway(any())).thenAnswer(
+        (_) async =>
+            Success(order(state: GatewayOrderState.credited, credited: 59400)),
+      );
+      final b = await loaded();
+      expect(b.state.directBonusBps, 1000);
+      b.add(const PurchaseDirectSelected('dia_1199'));
+      final s = await b.stream.firstWhere(
+        (s) => s.status == PurchaseStatus.completed,
+      );
+      expect(s.result?.diamondsCredited, 59400);
+      final c =
+          verify(() => create(captureAny())).captured.single
+              as CreateOrderInput;
+      expect(c.externalTransactionToken, directCheckoutToken);
+      await b.close();
+    });
+
+    test('refused when the server switch is off', () async {
+      final b = await loaded();
+      b.add(const PurchaseDirectSelected('dia_1199'));
+      final s = await b.stream.firstWhere(
+        (s) => s.status == PurchaseStatus.failed,
+      );
+      expect(s.failure!.code, 'rail_disabled');
+      verifyNever(() => create(any()));
+      await b.close();
+    });
+  });
+
   group('Razorpay through Google Play user choice billing', () {
     Future<PurchaseBloc> choosing() async {
       final b = await loaded();

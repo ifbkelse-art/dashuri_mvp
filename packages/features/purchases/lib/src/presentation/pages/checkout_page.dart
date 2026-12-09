@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../application/purchase_bloc.dart';
 import '../../domain/entities/diamond_package.dart';
+import '../../domain/entities/direct_checkout.dart';
 import '../../domain/entities/payment_rail.dart';
 import '../../domain/entities/payment_result.dart';
 import '../widgets/billing_state_sheet.dart';
@@ -17,17 +18,23 @@ import '../widgets/purchase_copy.dart';
 /// (Google requires it in Dashuri's report), then the Razorpay checkout opens.
 /// W04 "processing" is the payment UI itself plus the view below.
 class CheckoutPage extends StatelessWidget {
-  const CheckoutPage({required this.productId, super.key});
+  const CheckoutPage({required this.productId, this.direct = false, super.key});
 
   final String productId;
+
+  /// Pay with Razorpay inside the app (the Razorpay tab), no Google Play step.
+  final bool direct;
 
   static String resultPath(PaymentResult r) => RoutePaths.withParams(
     RoutePaths.paymentResult,
     {'orderId': r.orderId.isEmpty ? 'pending' : r.orderId},
   );
 
-  void _pay(BuildContext context) =>
-      context.read<PurchaseBloc>().add(PurchasePackageSelected(productId));
+  void _pay(BuildContext context) => context.read<PurchaseBloc>().add(
+    direct
+        ? PurchaseDirectSelected(productId)
+        : PurchasePackageSelected(productId),
+  );
 
   Future<void> _askBillingState(BuildContext context, PurchaseState s) async {
     final bloc = context.read<PurchaseBloc>();
@@ -113,7 +120,7 @@ class CheckoutPage extends StatelessWidget {
         onAction: () => context.pushReplacement(RoutePaths.buyDiamonds),
       );
     }
-    final noRail = state.rails.isEmpty;
+    final noRail = direct ? state.directBonusBps == null : state.rails.isEmpty;
     return Column(
       children: [
         Expanded(
@@ -124,7 +131,10 @@ class CheckoutPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Summary(package: package),
+                    _Summary(
+                      package: package,
+                      bonusBps: direct ? state.directBonusBps : null,
+                    ),
                     const SizedBox(height: DashuriTokens.space5),
                     if (noRail)
                       _Banner(
@@ -141,18 +151,33 @@ class CheckoutPage extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: DashuriTokens.space2),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.shop_outlined),
-                        title: Text(PurchaseCopy.rail(PaymentRail.googlePlay)),
-                        subtitle: Text(
-                          state.userChoiceAvailable
-                              ? 'Google Play will ask how you want to pay: '
-                                    'Google Play, or UPI, cards and net '
-                                    'banking through Razorpay.'
-                              : PurchaseCopy.railDetail(PaymentRail.googlePlay),
+                      if (direct)
+                        const ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.bolt_outlined),
+                          title: Text('Razorpay'),
+                          subtitle: Text(
+                            'UPI, cards and net banking. Secure checkout by '
+                            'Razorpay.',
+                          ),
+                        )
+                      else
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.shop_outlined),
+                          title: Text(
+                            PurchaseCopy.rail(PaymentRail.googlePlay),
+                          ),
+                          subtitle: Text(
+                            state.userChoiceAvailable
+                                ? 'Google Play will ask how you want to pay: '
+                                      'Google Play, or UPI, cards and net '
+                                      'banking through Razorpay.'
+                                : PurchaseCopy.railDetail(
+                                    PaymentRail.googlePlay,
+                                  ),
+                          ),
                         ),
-                      ),
                     ],
                     if (state.status == PurchaseStatus.failed &&
                         state.failure != null) ...[
@@ -213,9 +238,10 @@ class CheckoutPage extends StatelessWidget {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.package});
+  const _Summary({required this.package, this.bonusBps});
 
   final DiamondPackage package;
+  final int? bonusBps;
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +282,8 @@ class _Summary extends StatelessWidget {
                       style: theme.textTheme.titleMedium,
                     ),
                     Text(
-                      '${DashuriFormat.count(package.diamonds)} Diamonds',
+                      '${DashuriFormat.count(directDiamonds(package.diamonds, bonusBps ?? 0))} Diamonds'
+                      '${(bonusBps ?? 0) > 0 ? ' (incl. ${bonusBps! ~/ 100}% bonus)' : ''}',
                       style: muted,
                     ),
                   ],

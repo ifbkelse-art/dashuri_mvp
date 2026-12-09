@@ -10,30 +10,38 @@ import '../widgets/purchase_copy.dart';
 
 /// W02 Diamond packages. Optional [ratePerMinute] and [hostName] (route
 /// query `rate` and `host`) produce the "≈ x min with `host`" hint.
-class BuyDiamondsPage extends StatelessWidget {
+class BuyDiamondsPage extends StatefulWidget {
   const BuyDiamondsPage({super.key, this.ratePerMinute, this.hostName});
 
   final int? ratePerMinute;
   final String? hostName;
-
-  /// Approximate talk time for display only (labelled "≈").
-  String? _hint(DiamondPackage p) {
-    final rate = ratePerMinute;
-    if (rate == null || rate <= 0) return null;
-    final tenths = p.diamonds * 10 ~/ rate;
-    final minutes = tenths < 100
-        ? '${tenths ~/ 10}.${tenths % 10}'
-        : '${tenths ~/ 10}';
-    return hostName == null
-        ? '≈ $minutes min at ${DashuriFormat.count(rate)}/min'
-        : '≈ $minutes min with $hostName';
-  }
 
   static int columnsFor(double width) => width < 600
       ? 2
       : width < 900
       ? 3
       : 4;
+
+  @override
+  State<BuyDiamondsPage> createState() => _BuyDiamondsPageState();
+}
+
+class _BuyDiamondsPageState extends State<BuyDiamondsPage> {
+  /// The Razorpay tab is showing (only offered while the server allows it).
+  bool _razorpay = false;
+
+  /// Approximate talk time for display only (labelled "≈").
+  String? _hint(DiamondPackage p) {
+    final rate = widget.ratePerMinute;
+    if (rate == null || rate <= 0) return null;
+    final tenths = p.diamonds * 10 ~/ rate;
+    final minutes = tenths < 100
+        ? '${tenths ~/ 10}.${tenths % 10}'
+        : '${tenths ~/ 10}';
+    return widget.hostName == null
+        ? '≈ $minutes min at ${DashuriFormat.count(rate)}/min'
+        : '≈ $minutes min with ${widget.hostName}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +85,8 @@ class BuyDiamondsPage extends StatelessWidget {
               // page: the app only shows the balance the account already has.
               return _PurchasesUnavailable(balance: state.currentBalance);
             }
+            final bonusBps = state.directBonusBps;
+            final useDirect = bonusBps != null && _razorpay;
             final selected = state.selectedPackage;
             final provisional = state.packages.any((p) => p.provisional);
             return Column(
@@ -84,7 +94,9 @@ class BuyDiamondsPage extends StatelessWidget {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final cols = columnsFor(constraints.maxWidth);
+                      final cols = BuyDiamondsPage.columnsFor(
+                        constraints.maxWidth,
+                      );
                       final rows = <List<DiamondPackage>>[
                         for (var i = 0; i < state.packages.length; i += cols)
                           state.packages.sublist(
@@ -104,6 +116,39 @@ class BuyDiamondsPage extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if (bonusBps != null) ...[
+                                  SegmentedButton<bool>(
+                                    segments: const [
+                                      ButtonSegment(
+                                        value: false,
+                                        icon: Icon(Icons.shop_outlined),
+                                        label: Text('Google Play'),
+                                      ),
+                                      ButtonSegment(
+                                        value: true,
+                                        icon: Icon(Icons.bolt_outlined),
+                                        label: Text('Razorpay'),
+                                      ),
+                                    ],
+                                    selected: {_razorpay},
+                                    onSelectionChanged: (v) =>
+                                        setState(() => _razorpay = v.first),
+                                  ),
+                                  if (_razorpay && bonusBps > 0)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: DashuriTokens.space2,
+                                      ),
+                                      child: Text(
+                                        'Pay with UPI, cards or net banking and '
+                                        'get ${bonusBps ~/ 100}% extra Diamonds.',
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodyMedium,
+                                      ),
+                                    ),
+                                ],
                                 if (state.currentBalance != null)
                                   _BalanceRow(balance: state.currentBalance!),
                                 const SizedBox(height: DashuriTokens.space3),
@@ -127,6 +172,9 @@ class BuyDiamondsPage extends StatelessWidget {
                                                   ? PackageCard(
                                                       package: row[c],
                                                       hint: _hint(row[c]),
+                                                      bonusBps: useDirect
+                                                          ? bonusBps
+                                                          : null,
                                                       selected:
                                                           row[c].productId ==
                                                           state
@@ -191,9 +239,8 @@ class BuyDiamondsPage extends StatelessWidget {
                     onPressed: selected == null
                         ? null
                         : () => context.push(
-                            RoutePaths.withParams(RoutePaths.checkout, {
-                              'productId': selected.productId,
-                            }),
+                            '${RoutePaths.withParams(RoutePaths.checkout, {'productId': selected.productId})}'
+                            '${useDirect ? '?rail=razorpay' : ''}',
                           ),
                   ),
                 ),

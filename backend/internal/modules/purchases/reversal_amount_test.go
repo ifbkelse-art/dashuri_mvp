@@ -27,3 +27,15 @@ func TestReversalAmount(t *testing.T) {
 		}
 	}
 }
+
+func TestDirectDiamondsAddsTheBonusRoundedDown(t *testing.T) {
+	cases := []struct{ base, bps, want int64 }{
+		{54000, 1000, 59400}, {4000, 1000, 4400}, {12500, 1000, 13750},
+		{26000, 1000, 28600}, {100, 1000, 110}, {15, 1000, 16}, {54000, 0, 54000},
+	}
+	for _, c := range cases {
+		if got := DirectDiamonds(c.base, c.bps); got != c.want {
+			t.Errorf("DirectDiamonds(%d, %d) = %d, want %d", c.base, c.bps, got, c.want)
+		}
+	}
+}

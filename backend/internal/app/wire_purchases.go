@@ -23,7 +23,7 @@ func NewPurchasesService(env wiring.Env) *purchases.Service {
 		Rules: env.Rules, Clock: env.Clock, PackageName: cfg.PlayPackageName,
 		GatewayEnabled:    cfg.RazorpayEnabled,
 		AltBillingEnabled: cfg.PlayAltBillingEnabled, AltTaxBPS: cfg.PlayAltBillingTaxBPS,
-		WebCheckout:     cfg.RazorpayWebCheckout,
+		WebCheckout: cfg.RazorpayWebCheckout, DirectBonusBPS: cfg.RazorpayDirectBonusBPS,
 		CashfreeEnabled: cfg.CashfreeEnabled, CashfreeReturnURL: cfg.CashfreeReturnURL,
 	}
 	if env.Pool != nil {

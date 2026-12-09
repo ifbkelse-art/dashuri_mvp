@@ -10,6 +10,7 @@ final class PackageCatalogue extends Equatable {
     this.rails = const {PaymentRail.googlePlay},
     this.approxPaisePerDiamondMilli,
     this.currentBalance,
+    this.directBonusBps,
   });
 
   final List<DiamondPackage> packages;
@@ -22,6 +23,10 @@ final class PackageCatalogue extends Equatable {
 
   /// Available Diamonds from `GET /v1/wallet`; null if it could not load.
   final int? currentBalance;
+
+  /// Non-null while the server offers paying with Razorpay inside the app;
+  /// the extra Diamonds in basis points (1000 = +10%).
+  final int? directBonusBps;
 
   DiamondPackage? byId(String productId) {
     for (final p in packages) {
@@ -36,5 +41,6 @@ final class PackageCatalogue extends Equatable {
     rails,
     approxPaisePerDiamondMilli,
     currentBalance,
+    directBonusBps,
   ];
 }

@@ -2,6 +2,7 @@ import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_network/dashuri_network.dart';
 
 import '../../domain/entities/checkout_outcome.dart';
+import '../../domain/entities/direct_checkout.dart';
 import '../../domain/entities/gateway_order.dart';
 import '../../domain/entities/package_catalogue.dart';
 import '../../domain/entities/purchase_history_item.dart';
@@ -51,7 +52,9 @@ class PurchasesRemoteDataSource {
   }) => _api.post(
     '/v1/purchases/orders',
     decode: objectDecoder(gatewayOrderFromJson),
-    body: externalTransactionToken == DemoDirectRazorpayBilling.demoToken
+    body:
+        externalTransactionToken == DemoDirectRazorpayBilling.demoToken ||
+            externalTransactionToken == directCheckoutToken
         // Development demo only: no Google token exists; the local demo
         // server accepts the `web` channel (RAZORPAY_WEB_CHECKOUT_ENABLED).
         ? {'product_id': productId, 'channel': 'web'}

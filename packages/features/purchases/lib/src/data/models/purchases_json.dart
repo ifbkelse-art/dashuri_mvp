@@ -32,6 +32,11 @@ PackageCatalogue packageCatalogueFromJson(JsonMap json) {
         : const {PaymentRail.googlePlay},
     approxPaisePerDiamondMilli: (json['approx_paise_per_diamond_milli'] as num?)
         ?.toInt(),
+    directBonusBps: json['direct_checkout'] is Map<String, Object?>
+        ? ((json['direct_checkout']! as Map<String, Object?>)['bonus_bps']
+                  as num?)
+              ?.toInt()
+        : null,
   );
 }
 

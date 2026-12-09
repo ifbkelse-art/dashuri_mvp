@@ -2,6 +2,7 @@ import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/diamond_package.dart';
+import '../../domain/entities/direct_checkout.dart';
 import 'purchase_copy.dart';
 
 /// DS10 package card: default and selected states, optional ribbon.
@@ -12,6 +13,7 @@ class PackageCard extends StatelessWidget {
     required this.onTap,
     super.key,
     this.hint,
+    this.bonusBps,
   });
 
   final DiamondPackage package;
@@ -21,10 +23,15 @@ class PackageCard extends StatelessWidget {
   /// Talk-time hint, e.g. "≈ 22 min with Ananya".
   final String? hint;
 
+  /// Direct Razorpay purchase: extra Diamonds in basis points (1000 = +10%).
+  final int? bonusBps;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final bonus = bonusBps ?? 0;
+    final diamonds = directDiamonds(package.diamonds, bonus);
     final card = Material(
       color: scheme.surface,
       clipBehavior: Clip.antiAlias,
@@ -68,12 +75,20 @@ class PackageCard extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: CurrencyAmount.diamonds(
-                  package.diamonds,
+                  diamonds,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
+              if (bonus > 0)
+                Text(
+                  '+${DashuriFormat.count(diamonds - package.diamonds)} bonus',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               if (hint != null)
                 // Two lines: "≈ 22 min with Ananya" was cut to "with An…"
                 // in the two-column grid (Phase 9).
@@ -100,7 +115,7 @@ class PackageCard extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      label: '${package.diamonds} Diamonds for ${PurchaseCopy.price(package)}',
+      label: '$diamonds Diamonds for ${PurchaseCopy.price(package)}',
       child: Stack(
         clipBehavior: Clip.none,
         children: [

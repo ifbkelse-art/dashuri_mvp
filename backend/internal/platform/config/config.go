@@ -73,6 +73,9 @@ type Config struct {
 	// RazorpayWebCheckout allows Razorpay orders WITHOUT a Play token (web
 	// checkout outside the Android app). Off by default.
 	RazorpayWebCheckout bool
+	// RazorpayDirectBonusBPS is the extra Diamonds (basis points of the pack)
+	// credited on direct Razorpay purchases, 1000 = +10%. 0 = no bonus.
+	RazorpayDirectBonusBPS int64
 
 	// Razorpay Payments: Diamond purchases (30 Nov 2026). Secrets come from
 	// Secret Manager; test keys (rzp_test_) outside production, live keys
@@ -244,6 +247,7 @@ func Load() (Config, error) {
 		PlayAltBillingEnabled:  getBool("PLAY_ALT_BILLING_ENABLED", false),
 		PlayAltBillingTaxBPS:   getNonNegativeInt64("PLAY_ALT_BILLING_TAX_BPS", 0),
 		RazorpayWebCheckout:    getBool("RAZORPAY_WEB_CHECKOUT_ENABLED", false),
+		RazorpayDirectBonusBPS: getNonNegativeInt64("RAZORPAY_DIRECT_BONUS_BPS", 0),
 		PlayServiceFeeBPS:      getNonNegativeInt64("PLAY_SERVICE_FEE_BPS", 0),
 		RazorpayEnabled:        getBool("RAZORPAY_ENABLED", false),
 		RazorpayKeyID:          os.Getenv("RAZORPAY_KEY_ID"),
@@ -344,6 +348,12 @@ func (c Config) Validate() error {
 		if !live && c.Env == "production" {
 			return fmt.Errorf("config: %s is a test key; production needs a live key", k.name)
 		}
+	}
+	if c.RazorpayDirectBonusBPS > 5000 {
+		return fmt.Errorf("config: RAZORPAY_DIRECT_BONUS_BPS must be 0 to 5000 (0%% to 50%%)")
+	}
+	if c.RazorpayWebCheckout && !c.RazorpayEnabled {
+		return fmt.Errorf("config: RAZORPAY_WEB_CHECKOUT_ENABLED needs RAZORPAY_ENABLED")
 	}
 	if c.RazorpayEnabled && (c.RazorpayKeyID == "" || c.RazorpayKeySecret == "" || c.RazorpayWebhookSecret == "") {
 		return fmt.Errorf("config: RAZORPAY_ENABLED needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET")

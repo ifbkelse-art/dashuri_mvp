@@ -7609,6 +7609,16 @@ components:
         approx_paise_per_diamond_milli:
           type: integer
           format: int64
+        direct_checkout:
+          type: object
+          description: "Present only while paying with Razorpay inside the app is switched on (RAZORPAY_WEB_CHECKOUT_ENABLED). Orders use channel web; bonus_bps extra Diamonds are credited (1000 = +10%)."
+          required:
+            - bonus_bps
+          properties:
+            bonus_bps:
+              type: integer
+              format: int64
+              minimum: 0
     VerifyGooglePlayRequest:
       type: object
       additionalProperties: false

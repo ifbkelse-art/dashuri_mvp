@@ -10,6 +10,15 @@ type DiamondPackageList struct {
 	Rails []string `json:"rails"`
 	// ApproxPaisePerDiamondMilli is the ₹ estimate basis × 1000 (D-07).
 	ApproxPaisePerDiamondMilli int64 `json:"approx_paise_per_diamond_milli"`
+	// DirectCheckout is present only while paying with Razorpay inside the app
+	// is switched on (RAZORPAY_WEB_CHECKOUT_ENABLED). Turning that setting off
+	// removes it, and the app hides the Razorpay tab at once.
+	DirectCheckout *DirectCheckoutInfo `json:"direct_checkout,omitempty"`
+}
+
+// DirectCheckoutInfo describes the direct Razorpay option.
+type DirectCheckoutInfo struct {
+	BonusBPS int64 `json:"bonus_bps"`
 }
 
 type DiamondPackageItem struct {

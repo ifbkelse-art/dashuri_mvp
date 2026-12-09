@@ -6,6 +6,7 @@ import 'package:equatable/equatable.dart';
 
 import '../domain/entities/checkout_outcome.dart';
 import '../domain/entities/diamond_package.dart';
+import '../domain/entities/direct_checkout.dart';
 import '../domain/entities/gateway_order.dart';
 import '../domain/entities/payment_rail.dart';
 import '../domain/entities/payment_result.dart';
@@ -88,6 +89,7 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     on<PurchaseStoreUpdated>(_onStoreUpdated);
     on<PurchaseVerificationRetried>(_onVerificationRetried);
     on<PurchaseBillingStateSelected>(_onBillingStateSelected);
+    on<PurchaseDirectSelected>(_onDirectSelected);
     on<PurchaseAlternativeAbandoned>(
       (e, emit) => emit(state.copyWith(status: PurchaseStatus.ready)),
     );
@@ -141,6 +143,8 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
             rails: value.rails.intersection(clientRails),
             currentBalance: value.currentBalance,
             selectedProductId: preferred,
+            directBonusBps: value.directBonusBps,
+            clearDirectBonus: value.directBonusBps == null,
           ),
         );
     }
@@ -327,6 +331,48 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
       case Success(:final value):
         order = value;
     }
+    await _payOrder(order, emit);
+  }
+
+  Future<void> _onDirectSelected(
+    PurchaseDirectSelected e,
+    Emitter<PurchaseState> emit,
+  ) async {
+    if (state.directBonusBps == null) {
+      emit(
+        state.copyWith(
+          status: PurchaseStatus.failed,
+          failure: const PlatformFailure(code: 'rail_disabled'),
+        ),
+      );
+      return;
+    }
+    emit(
+      state.copyWith(
+        status: PurchaseStatus.creatingOrder,
+        selectedProductId: e.productId,
+      ),
+    );
+    final created = await _createOrder((
+      productId: e.productId,
+      // A new key per tap: buying the same pack twice means two orders.
+      key: IdempotencyKey.generate(),
+      externalTransactionToken: directCheckoutToken,
+      billingState: '',
+    ));
+    switch (created) {
+      case Err(:final failure):
+        emit(state.copyWith(status: PurchaseStatus.failed, failure: failure));
+      case Success(:final value):
+        await _payOrder(value, emit);
+    }
+  }
+
+  /// Opens Razorpay for [order] and waits for the server's verdict.
+  Future<void> _payOrder(
+    GatewayOrder order,
+    Emitter<PurchaseState> emit,
+  ) async {
     emit(state.copyWith(status: PurchaseStatus.inCheckout, order: order));
     final opened = await _openCheckout(order);
     final outcome = opened.fold<CheckoutOutcome>(

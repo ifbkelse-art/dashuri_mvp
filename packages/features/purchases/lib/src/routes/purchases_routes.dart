@@ -41,7 +41,10 @@ final class PurchasesRoutes implements FeatureRoutes {
           create: (_) =>
               GetIt.instance<PurchaseBloc>()
                 ..add(PurchasePackagesRequested(productId: productId)),
-          child: CheckoutPage(productId: productId),
+          child: CheckoutPage(
+            productId: productId,
+            direct: state.uri.queryParameters['rail'] == 'razorpay',
+          ),
         );
       },
     ),

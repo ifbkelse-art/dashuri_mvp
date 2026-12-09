@@ -12,6 +12,7 @@ export 'src/di/purchases_module.dart';
 export 'src/domain/entities/billing_state.dart';
 export 'src/domain/entities/checkout_outcome.dart';
 export 'src/domain/entities/diamond_package.dart';
+export 'src/domain/entities/direct_checkout.dart';
 export 'src/domain/entities/gateway_order.dart';
 export 'src/domain/entities/package_catalogue.dart';
 export 'src/domain/entities/payment_rail.dart';

@@ -69,3 +69,13 @@ final class PurchaseBillingStateSelected extends PurchaseEvent {
 final class PurchaseAlternativeAbandoned extends PurchaseEvent {
   const PurchaseAlternativeAbandoned();
 }
+
+/// Pay with Razorpay inside the app (the Razorpay tab): no Google Play step.
+final class PurchaseDirectSelected extends PurchaseEvent {
+  const PurchaseDirectSelected(this.productId);
+
+  final String productId;
+
+  @override
+  List<Object?> get props => [productId];
+}
