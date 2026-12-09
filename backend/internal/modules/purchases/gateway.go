@@ -154,7 +154,22 @@ func (s *Service) CreateGatewayOrder(ctx context.Context, p auth.Principal, in C
 		return GatewayOrder{}, apperr.Internal(err)
 	}
 	rec.ProviderOrderID = remote.ID
-	return s.wireGatewayOrder(rec), nil
+	out := s.wireGatewayOrder(rec)
+	phone, perr := s.deps.Repo.CustomerPhone(ctx, p.UserID)
+	if perr == nil {
+		out.Contact = CheckoutContact(phone)
+	}
+	return out, nil
+}
+
+// CheckoutContact turns a stored phone into +91XXXXXXXXXX for Razorpay's
+// prefill; "" when it does not look like an Indian mobile number.
+func CheckoutContact(phone string) string {
+	d := CashfreePhone(phone)
+	if len(d) != 10 {
+		return ""
+	}
+	return "+91" + d
 }
 
 func (s *Service) ownedOrder(ctx context.Context, p auth.Principal, orderID string) (GatewayOrderRecord, error) {

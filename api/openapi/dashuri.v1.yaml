@@ -6032,6 +6032,7 @@ components:
         diamonds_credited: {type: integer, format: int64}
         checkout_name: {type: string}
         description: {type: string}
+        contact: {type: string, description: "Buyer phone (E.164), only on order creation, to prefill the Razorpay sheet."}
     VerifyGatewayPaymentRequest:
       type: object
       additionalProperties: false

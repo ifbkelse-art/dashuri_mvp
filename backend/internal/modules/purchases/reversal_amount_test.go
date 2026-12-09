@@ -39,3 +39,12 @@ func TestDirectDiamondsAddsTheBonusRoundedDown(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckoutContactIsAnIndianMobileOrEmpty(t *testing.T) {
+	cases := map[string]string{"919999999999": "+919999999999", "+91 99999 99999": "+919999999999", "9999999999": "+919999999999", "": "", "12345": ""}
+	for in, want := range cases {
+		if got := CheckoutContact(in); got != want {
+			t.Errorf("CheckoutContact(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

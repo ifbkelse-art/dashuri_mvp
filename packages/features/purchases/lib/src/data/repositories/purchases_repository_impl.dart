@@ -61,6 +61,7 @@ final class PurchasesRepositoryImpl implements PurchasesRepository {
             ? {...c.rails, PaymentRail.googlePlay}
             : c.rails,
         approxPaisePerDiamondMilli: c.approxPaisePerDiamondMilli,
+        directBonusBps: c.directBonusBps,
         currentBalance: balance.fold(
           onSuccess: (b) => b,
           onFailure: (_) => null,

@@ -35,6 +35,7 @@ final class GatewayOrder extends Equatable {
     required this.diamondsCredited,
     this.checkoutName = 'Dashuri',
     this.description = '',
+    this.contact = '',
   });
 
   /// Dashuri's order id (`dsh_…`), used for every server call.
@@ -62,6 +63,9 @@ final class GatewayOrder extends Equatable {
   final String checkoutName;
   final String description;
 
+  /// The buyer's own phone (E.164) to prefill Razorpay; empty if unknown.
+  final String contact;
+
   @override
   List<Object?> get props => [
     orderId,
@@ -77,5 +81,6 @@ final class GatewayOrder extends Equatable {
     diamondsCredited,
     checkoutName,
     description,
+    contact,
   ];
 }

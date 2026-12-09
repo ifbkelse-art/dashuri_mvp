@@ -77,6 +77,8 @@ final class RazorpayCheckout implements PaymentCheckout {
         'retry': {'enabled': true, 'max_count': 3},
         'timeout': 900,
         'theme': {'color': themeColor},
+        // The buyer's verified number: Razorpay skips its contact screen.
+        if (order.contact.isNotEmpty) 'prefill': {'contact': order.contact},
         'notes': {'dashuri_order_id': order.orderId},
       });
     } on PlatformException catch (e) {

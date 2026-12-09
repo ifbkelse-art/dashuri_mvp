@@ -55,6 +55,7 @@ GatewayOrder gatewayOrderFromJson(JsonMap json) => GatewayOrder(
   diamondsCredited: (json['diamonds_credited'] as num?)?.toInt() ?? 0,
   checkoutName: json['checkout_name'] as String? ?? 'Dashuri',
   description: json['description'] as String? ?? '',
+  contact: json['contact'] as String? ?? '',
 );
 
 PurchaseHistoryItem purchaseHistoryItemFromJson(JsonMap json) =>

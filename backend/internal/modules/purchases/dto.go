@@ -141,6 +141,9 @@ type GatewayOrder struct {
 	DiamondsCredited int64  `json:"diamonds_credited"`
 	CheckoutName     string `json:"checkout_name"`
 	Description      string `json:"description"`
+	// Contact is the buyer's own verified phone (E.164), sent only when the
+	// order is created so the Razorpay sheet does not ask for it again.
+	Contact string `json:"contact,omitempty"`
 }
 
 // VerifyGatewayPaymentRequest carries the checkout success response

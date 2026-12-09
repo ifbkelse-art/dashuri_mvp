@@ -52,9 +52,12 @@ class _Result extends StatelessWidget {
   final PaymentResult result;
   final bool checking;
 
-  String _checkoutPath() => RoutePaths.withParams(RoutePaths.checkout, {
-    'productId': result.productId,
-  });
+  // Retry on the same rail: a Razorpay attempt reopens the Razorpay checkout.
+  String _checkoutPath() =>
+      RoutePaths.withParams(RoutePaths.checkout, {
+        'productId': result.productId,
+      }) +
+      (result.rail == PaymentRail.razorpay ? '?rail=razorpay' : '');
 
   String get _supportPath => Uri(
     path: RoutePaths.helpSupport,
@@ -134,7 +137,7 @@ class _Result extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed: () => context.pushReplacement(_checkoutPath()),
+              onPressed: () => context.pushReplacement(RoutePaths.buyDiamonds),
               child: const Text('Use another method'),
             ),
           ),

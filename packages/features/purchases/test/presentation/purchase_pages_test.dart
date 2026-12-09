@@ -412,7 +412,10 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('Try again · ₹1,199'));
         await tester.pumpAndSettle();
-        expect(find.text('route:/wallet/checkout/dia_1199'), findsOneWidget);
+        expect(
+          find.text('route:/wallet/checkout/dia_1199?rail=razorpay'),
+          findsOneWidget,
+        );
       });
 
       testWidgets('W07 pending with check again; load error', (tester) async {

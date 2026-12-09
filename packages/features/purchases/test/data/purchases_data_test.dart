@@ -110,6 +110,28 @@ void main() {
     });
     expect(old.rails, {PaymentRail.googlePlay});
     expect(old.packages.single.pricePaise, isNull);
+    expect(old.directBonusBps, isNull);
+    final direct = packageCatalogueFromJson({
+      'items': [
+        {'product_id': 'a', 'diamonds': 1},
+      ],
+      'direct_checkout': {'bonus_bps': 1000},
+    });
+    expect(direct.directBonusBps, 1000);
+  });
+
+  test('gateway order carries the buyer phone for the Razorpay prefill', () {
+    final o = gatewayOrderFromJson({
+      'order_id': 'dsh_1',
+      'product_id': 'dia_1199',
+      'amount_paise': 119900,
+      'currency': 'INR',
+      'diamonds': 59400,
+      'environment': 'test',
+      'state': 'created',
+      'contact': '+919999999999',
+    });
+    expect(o.contact, '+919999999999');
   });
 
   test('gateway order', () {
@@ -256,6 +278,20 @@ void main() {
       final c = (await repo.loadPackages() as Success<PackageCatalogue>).value;
       expect(c.packages.single.storePrice, '₹1,199.00');
       expect(c.currentBalance, 12480);
+    });
+
+    test('loadPackages keeps the direct Razorpay switch and bonus', () async {
+      when(() => remote.catalogue()).thenAnswer(
+        (_) async => const Success(
+          PackageCatalogue(packages: [popular], directBonusBps: 1000),
+        ),
+      );
+      when(
+        () => remote.availableDiamonds(),
+      ).thenAnswer((_) async => const Success(1));
+      when(() => store.isAvailable()).thenAnswer((_) async => false);
+      final c = (await repo.loadPackages() as Success<PackageCatalogue>).value;
+      expect(c.directBonusBps, 1000);
     });
 
     test(
