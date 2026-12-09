@@ -330,6 +330,9 @@ func (r HostsRepo) ReleaseDueBeanHoldsFor(ctx context.Context, olderThan, at tim
 		  join ledger.journal_entries e on e.id = p.entry_id
 		 where p.amount > 0 and e.entry_type in ('call_settlement','gift_send') and e.occurred_at < $1
 		   and not exists (select 1 from ledger.journal_entries r where r.idempotency_key = 'bean_release:' || p.entry_id::text)
+		   -- Nothing left on hold (a correction took it): skip, or these rows
+		   -- would fill every batch and starve newer releases.
+		   and exists (select 1 from ledger.balances b where b.account_id = a.id and b.balance > 0)
 		 order by e.occurred_at limit $2`, olderThan, limit)
 	if err != nil {
 		return 0, nil, err

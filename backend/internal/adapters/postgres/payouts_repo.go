@@ -365,6 +365,13 @@ func (r PayoutsRepo) OpenAttempts(ctx context.Context, limit int) ([]payouts.Att
 	return r.attemptList(ctx, `where a.status in ('creating','queued','pending','processing') order by a.created_at limit $1`, limit)
 }
 
+func (r PayoutsRepo) UTRInUse(ctx context.Context, utr, exceptAttemptID string) (bool, error) {
+	var used bool
+	err := r.Pool.QueryRow(ctx, `select exists (select 1 from payouts.payout_attempts
+		where upper(utr) = upper($1) and id::text <> $2)`, utr, exceptAttemptID).Scan(&used)
+	return used, err
+}
+
 func (r PayoutsRepo) AttemptsUpdatedBetween(ctx context.Context, from, to time.Time, limit int) ([]payouts.AttemptRecord, error) {
 	return r.attemptList(ctx, `where a.updated_at >= $1 and a.updated_at < $2 order by a.updated_at limit $3`, from, to, limit)
 }
@@ -542,13 +549,14 @@ func (r PayoutsRepo) ApplyAttempt(ctx context.Context, attemptID string, pp payo
 			tr.WithdrawalStatus = status
 			return err
 		}
+		feeBeans := ledger.PayoutFeeBeans(w.Beans, w.AmountPaise, w.FeePaise)
 		switch pp.Status {
 		case payouts.PayoutQueued, payouts.PayoutPending, payouts.PayoutProcessing:
 			if err := set(pp.Status, ""); err != nil {
 				return err
 			}
 		case payouts.PayoutProcessed:
-			entryID, _, err := PostEntry(ctx, tx, ledger.PayoutAttemptPaid(w.HostID, w.ID, a.ID, w.Beans, at))
+			entryID, _, err := PostEntry(ctx, tx, ledger.PayoutAttemptPaid(w.HostID, w.ID, a.ID, w.Beans, feeBeans, at))
 			if err != nil {
 				return err
 			}
@@ -561,7 +569,7 @@ func (r PayoutsRepo) ApplyAttempt(ctx context.Context, attemptID string, pp payo
 		case payouts.PayoutReversed:
 			extra, args := `, settled_at = $4`, []any{at}
 			if a.Status == payouts.PayoutProcessed {
-				entryID, _, err := PostEntry(ctx, tx, ledger.PayoutAttemptReversed(w.HostID, w.ID, a.ID, w.Beans, at))
+				entryID, _, err := PostEntry(ctx, tx, ledger.PayoutAttemptReversed(w.HostID, w.ID, a.ID, w.Beans, feeBeans, at))
 				if err != nil {
 					return err
 				}

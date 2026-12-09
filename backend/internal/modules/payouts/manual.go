@@ -74,6 +74,17 @@ func (s *Service) settleManual(ctx context.Context, staff auth.Principal, id str
 	if !ok || at.Provider != ManualProvider || IsFinalFailure(at.Status) || at.Status == PayoutProcessed {
 		return AdminWithdrawalDetail{}, errWrongState
 	}
+	if pp.Status == PayoutProcessed {
+		// One bank transfer pays one withdrawal: a UTR already recorded on
+		// another payout is a typo or a copy-paste, never a second payment.
+		used, err := s.deps.Repo.UTRInUse(ctx, pp.UTR, at.ID)
+		if err != nil {
+			return AdminWithdrawalDetail{}, apperr.Internal(err)
+		}
+		if used {
+			return AdminWithdrawalDetail{}, apperr.Conflict("utr_already_used", "this UTR is already recorded on another payout; check the bank statement")
+		}
+	}
 	pp.ID = at.ProviderPayoutID
 	if pp.ID == "" {
 		pp.ID = "manual_" + at.ID

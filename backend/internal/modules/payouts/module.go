@@ -180,6 +180,9 @@ type Repository interface {
 	ApplyAttempt(ctx context.Context, attemptID string, pp ProviderPayout, actor string, at time.Time) (AttemptTransition, error)
 	// OpenAttempts lists attempts not yet final (creating/queued/pending/processing).
 	OpenAttempts(ctx context.Context, limit int) ([]AttemptRecord, error)
+	// UTRInUse reports whether another attempt already carries this bank
+	// reference (compared without case).
+	UTRInUse(ctx context.Context, utr, exceptAttemptID string) (bool, error)
 
 	AdminReadModel
 	ReconStore

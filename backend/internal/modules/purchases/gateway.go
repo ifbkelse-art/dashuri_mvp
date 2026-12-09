@@ -424,6 +424,33 @@ func (s *Service) RefundGatewayOrder(ctx context.Context, staff auth.Principal, 
 	if err != nil {
 		return RefundRecord{}, apperr.Internal(err)
 	}
+	// Ask the provider first. A refund whose response was lost (timeout), or
+	// one made from the provider dashboard, exists there but not here: sending
+	// another would refund the customer twice. Record it and stop so finance
+	// sees the real state before deciding again.
+	remote, err := s.deps.Gateway.Refunds(ctx, rec.PaidPaymentID)
+	if err != nil {
+		slog.ErrorContext(ctx, "gateway refunds read failed", "order_id", orderID, "err", err)
+		return RefundRecord{}, apperr.Unavailable("gateway_unavailable", "the payment provider could not be reached; no refund was sent")
+	}
+	known := make(map[string]bool, len(existing))
+	for _, r := range existing {
+		known[r.ProviderRefundID] = true
+	}
+	var unknown []string
+	for _, r := range remote {
+		if !known[r.ID] {
+			unknown = append(unknown, r.ID)
+		}
+	}
+	if len(unknown) > 0 {
+		if err := s.syncRefunds(ctx, rec, rec.PaidPaymentID); err != nil {
+			slog.WarnContext(ctx, "refund sync failed", "order_id", orderID, "err", err)
+		}
+		s.audit(ctx, staff.UserID, "gateway.refund_found_at_provider", rec.OrderID, map[string]any{"refund_ids": unknown})
+		return RefundRecord{}, apperr.Conflict("refund_found_at_provider",
+			"the payment provider already has a refund for this order that was not recorded here; it is recorded now, review the order before refunding again")
+	}
 	var committed int64
 	for _, r := range existing {
 		if r.Status != RefundFailed {

@@ -232,28 +232,48 @@ func WithdrawalReleased(hostID, withdrawalID string, beans int64, at time.Time) 
 }
 
 // PayoutAttemptPaid closes a reservation when the provider reports the
-// payout processed: the Beans leave the platform.
-func PayoutAttemptPaid(hostID, withdrawalID, attemptID string, beans int64, at time.Time) Entry {
+// payout processed: the Beans leave the platform. feeBeans of them are the
+// processing fee kept by Dashuri (sys_bean_payout_fee); the rest were paid to
+// the host (sys_bean_paid_out), so paid out matches what the bank sent.
+func PayoutAttemptPaid(hostID, withdrawalID, attemptID string, beans, feeBeans int64, at time.Time) Entry {
 	return Entry{
 		Type: EntryPayoutPaid, IdempotencyKey: "payout_paid:" + attemptID, Reference: withdrawalID, OccurredAt: at,
-		Postings: []Posting{
-			{User(hostID, UserBeanPayoutPending), Bean, -beans},
-			{System(SystemBeanPaidOut), Bean, beans},
-		},
+		Postings: payoutLegs(User(hostID, UserBeanPayoutPending), -1, beans, feeBeans),
 		Metadata: map[string]string{"attempt_id": attemptID},
 	}
 }
 
 // PayoutAttemptReversed undoes PayoutAttemptPaid when the bank returns the
-// money: the Beans go back into the host's reservation until finance retries
-// or releases the withdrawal.
-func PayoutAttemptReversed(hostID, withdrawalID, attemptID string, beans int64, at time.Time) Entry {
+// money: the Beans (fee included) go back into the host's reservation until
+// finance retries or releases the withdrawal.
+func PayoutAttemptReversed(hostID, withdrawalID, attemptID string, beans, feeBeans int64, at time.Time) Entry {
 	return Entry{
 		Type: EntryPayoutReversed, IdempotencyKey: "payout_reversed:" + attemptID, Reference: withdrawalID, OccurredAt: at,
-		Postings: []Posting{
-			{System(SystemBeanPaidOut), Bean, -beans},
-			{User(hostID, UserBeanPayoutPending), Bean, beans},
-		},
+		Postings: payoutLegs(User(hostID, UserBeanPayoutPending), 1, beans, feeBeans),
 		Metadata: map[string]string{"attempt_id": attemptID},
 	}
+}
+
+// payoutLegs moves beans out of (sign -1) or back into (sign +1) the host's
+// reservation against paid out and, when there is a fee, the fee account.
+// The fee is clamped to [0, beans].
+func payoutLegs(pending AccountRef, sign, beans, feeBeans int64) []Posting {
+	feeBeans = min(max(feeBeans, 0), beans)
+	ps := []Posting{{pending, Bean, sign * beans}}
+	if net := beans - feeBeans; net > 0 {
+		ps = append(ps, Posting{System(SystemBeanPaidOut), Bean, -sign * net})
+	}
+	if feeBeans > 0 {
+		ps = append(ps, Posting{System(SystemBeanPayoutFee), Bean, -sign * feeBeans})
+	}
+	return ps
+}
+
+// PayoutFeeBeans is the part of a withdrawal's Beans that its processing fee
+// represents: beans × fee / gross, rounded down (0 when there is no fee).
+func PayoutFeeBeans(beans, grossPaise, feePaise int64) int64 {
+	if beans <= 0 || grossPaise <= 0 || feePaise <= 0 {
+		return 0
+	}
+	return min(beans*feePaise/grossPaise, beans)
 }

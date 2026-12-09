@@ -425,3 +425,48 @@ func TestDirectRazorpayOrderCreditsTheBonusAndTheSwitchTurnsItOff(t *testing.T) 
 		t.Fatal("a direct order was accepted while the switch is off")
 	}
 }
+
+// A refund the provider made but we never recorded (lost response, or a
+// dashboard refund whose webhook has not arrived) must stop a new staff
+// refund: sending another would refund the customer twice.
+func TestStaffRefundStopsOnUnrecordedProviderRefund(t *testing.T) {
+	api, adm := pgtest.Pools(t)
+	m := newMoneyEnv(t, api, adm)
+	ctx := context.Background()
+	user := pgtest.NewUser(t, adm, true)
+	o := checkout(t, m, user)
+	payID := m.rzp.pay(o.ProviderOrderId, "captured", 0)
+	if _, err := m.svc.VerifyGatewayPayment(ctx, principal(user), o.OrderId, verifyReq(o, payID)); err != nil {
+		t.Fatal(err)
+	}
+	fin := principal(pgtest.NewUser(t, adm, true, "finance"), auth.RoleFinance)
+	// The first ₹200 refund went through at the provider; its response was lost.
+	lost := m.rzp.providerRefund(payID, 20000)
+	if _, err := m.svc.RefundGatewayOrder(ctx, fin, o.OrderId, purchases.RefundRequest{AmountPaise: 20000, Reason: "retry after timeout"}); ruleCode(err) != "refund_found_at_provider" {
+		t.Fatalf("duplicate refund not stopped: %v", err)
+	}
+	m.rzp.mu.Lock()
+	n := 0
+	for _, r := range m.rzp.refunds {
+		if r["payment_id"] == payID {
+			n++
+		}
+	}
+	m.rzp.mu.Unlock()
+	if n != 1 {
+		t.Fatalf("provider refunds %d, want 1", n)
+	}
+	// The lost refund is now recorded, so finance sees it and the order is
+	// flagged partial.
+	if c := count(t, adm, `select count(*) from commerce.gateway_refunds where provider_refund_id = $1`, lost); c != 1 {
+		t.Fatalf("lost refund not recorded: %d", c)
+	}
+	// With the state known, a deliberate second refund is allowed, capped by what remains.
+	if _, err := m.svc.RefundGatewayOrder(ctx, fin, o.OrderId, purchases.RefundRequest{AmountPaise: 119900, Reason: "rest"}); ruleCode(err) != "refund_exceeds_remaining" {
+		t.Fatalf("cap: %v", err)
+	}
+	rf, err := m.svc.RefundGatewayOrder(ctx, fin, o.OrderId, purchases.RefundRequest{Reason: "rest"})
+	if err != nil || rf.AmountPaise != 99900 {
+		t.Fatalf("%+v %v", rf, err)
+	}
+}

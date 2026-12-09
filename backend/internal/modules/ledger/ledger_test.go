@@ -127,18 +127,54 @@ func TestPayoutTemplatesBalanceAndKeys(t *testing.T) {
 	for _, e := range []Entry{
 		WithdrawalRequested("h", "w1", 100000, at),
 		WithdrawalReleased("h", "w1", 100000, at),
-		PayoutAttemptPaid("h", "w1", "a1", 100000, at),
-		PayoutAttemptReversed("h", "w1", "a1", 100000, at),
+		PayoutAttemptPaid("h", "w1", "a1", 100000, 0, at),
+		PayoutAttemptReversed("h", "w1", "a1", 100000, 0, at),
+		PayoutAttemptPaid("h", "w1", "a1", 100000, 5000, at),
+		PayoutAttemptReversed("h", "w1", "a1", 100000, 5000, at),
+		PayoutAttemptPaid("h", "w1", "a1", 100000, 100000, at),
+		PayoutAttemptPaid("h", "w1", "a1", 100000, 999999, at),
 	} {
 		if err := e.Validate(); err != nil {
 			t.Fatalf("%s: %v", e.Type, err)
 		}
 	}
 	// A retried attempt must not collide with the first attempt's keys.
-	if PayoutAttemptPaid("h", "w1", "a1", 1, at).IdempotencyKey == PayoutAttemptPaid("h", "w1", "a2", 1, at).IdempotencyKey {
+	if PayoutAttemptPaid("h", "w1", "a1", 1, 0, at).IdempotencyKey == PayoutAttemptPaid("h", "w1", "a2", 1, 0, at).IdempotencyKey {
 		t.Fatal("paid keys must be per attempt")
 	}
 	if WithdrawalReleased("h", "w1", 1, at).IdempotencyKey != "withdrawal_released:w1" {
 		t.Fatal("release key must be per withdrawal")
+	}
+}
+
+// The 5% fee is booked apart from what the bank sent: ₹500 withdrawn
+// (1,00,000 Beans) = 95,000 Beans paid out (₹475) + 5,000 Beans fee (₹25).
+func TestPayoutFeeIsBookedApart(t *testing.T) {
+	at := time.Unix(0, 0)
+	fee := PayoutFeeBeans(100000, 50000, 2500)
+	if fee != 5000 {
+		t.Fatalf("fee beans %d", fee)
+	}
+	legs := map[AccountKind]int64{}
+	for _, p := range PayoutAttemptPaid("h", "w1", "a1", 100000, fee, at).Postings {
+		legs[p.Account.Kind] += p.Amount
+	}
+	if legs[UserBeanPayoutPending] != -100000 || legs[SystemBeanPaidOut] != 95000 || legs[SystemBeanPayoutFee] != 5000 {
+		t.Fatalf("paid legs %v", legs)
+	}
+	back := map[AccountKind]int64{}
+	for _, p := range PayoutAttemptReversed("h", "w1", "a1", 100000, fee, at).Postings {
+		back[p.Account.Kind] += p.Amount
+	}
+	for k, v := range legs {
+		if back[k] != -v {
+			t.Fatalf("reversal does not mirror %s: %d vs %d", k, back[k], v)
+		}
+	}
+	// Odd Beans: the half paisa rounds down, never above the withdrawal.
+	for _, c := range [][4]int64{{100001, 50000, 2500, 5000}, {0, 0, 0, 0}, {100000, 50000, 0, 0}, {3, 1, 5, 3}} {
+		if got := PayoutFeeBeans(c[0], c[1], c[2]); got != c[3] {
+			t.Fatalf("PayoutFeeBeans(%d,%d,%d) = %d, want %d", c[0], c[1], c[2], got, c[3])
+		}
 	}
 }

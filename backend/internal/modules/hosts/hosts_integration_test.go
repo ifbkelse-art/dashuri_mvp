@@ -10,6 +10,7 @@ import (
 	"dashuri/backend/internal/adapters/postgres"
 	"dashuri/backend/internal/modules/economy"
 	"dashuri/backend/internal/modules/hosts"
+	"dashuri/backend/internal/modules/ledger"
 	"dashuri/backend/internal/platform/auth"
 	"dashuri/backend/internal/platform/db"
 	"dashuri/backend/internal/testsupport/callstest"
@@ -116,5 +117,35 @@ func TestHostLifecycleKycAndEarnings(t *testing.T) {
 	e, err := svc.GetEarnings(ctx, hp)
 	if err != nil || e.BeansAvailable != 2000 || e.BeansOnHold != 2000 || e.AvailableInrPaise != 1000 || e.TodayEarnedBeans != 2000 {
 		t.Fatalf("%+v %v", e, err)
+	}
+}
+
+// A due hold whose Beans are already gone from bean_held (a correction took
+// them) must not block every newer release: the job skips it instead of
+// picking it again on every run.
+func TestDrainedHoldDoesNotBlockOtherReleases(t *testing.T) {
+	api, admin := pgtest.Pools(t)
+	ctx := context.Background()
+	repo := postgres.HostsRepo{Pool: api, Tx: db.TxManager{Pool: api}}
+	// Older than anything else in the shared test database, so with a batch
+	// of one the drained hold would always come first.
+	old := time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC)
+	stuck := pgtest.NewUser(t, admin, true, "customer", "host")
+	identitytest.HeldBeans(t, admin, stuck, 2000, old)
+	drain, err := ledger.Adjustment(pgtest.UUID(), ledger.User(stuck, ledger.UserBeanHeld), -2000, "test correction", "a", "b", old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := (postgres.LedgerStore{Pool: admin}).Post(ctx, drain); err != nil {
+		t.Fatal(err)
+	}
+	healthy := pgtest.NewUser(t, admin, true, "customer", "host")
+	identitytest.HeldBeans(t, admin, healthy, 3000, old.Add(time.Hour))
+	cutoff := old.Add(2 * time.Hour)
+	if n, err := repo.ReleaseDueBeanHolds(ctx, cutoff, time.Now(), 1); err != nil || n != 1 {
+		t.Fatalf("released %d %v", n, err)
+	}
+	if b, err := (postgres.LedgerStore{Pool: api}).Balance(ctx, ledger.User(healthy, ledger.UserBeanAvailable), ledger.Bean); err != nil || b != 3000 {
+		t.Fatalf("healthy host available %d %v", b, err)
 	}
 }

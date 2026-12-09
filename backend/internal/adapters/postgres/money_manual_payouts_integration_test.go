@@ -91,6 +91,26 @@ func TestManualPayoutPaidWithUTR(t *testing.T) {
 	if n := count(t, e.adm, `select count(*) from ledger.journal_entries where entry_type = 'payout_paid' and reference = $1`, w.Id); n != 1 {
 		t.Fatalf("paid entries %d", n)
 	}
+	// The ledger matches the bank: ₹950 (1,90,000 Beans) paid out, ₹50
+	// (10,000 Beans) kept as the processing fee.
+	legs := map[string]int64{}
+	rows, err := e.adm.Query(ctx, `select a.kind, p.amount from ledger.postings p join ledger.accounts a on a.id = p.account_id
+		join ledger.journal_entries j on j.id = p.entry_id where j.entry_type = 'payout_paid' and j.reference = $1`, w.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var k string
+		var amt int64
+		if err := rows.Scan(&k, &amt); err != nil {
+			t.Fatal(err)
+		}
+		legs[k] += amt
+	}
+	rows.Close()
+	if legs["bean_payout_pending"] != -200000 || legs["sys_bean_paid_out"] != 190000 || legs["sys_bean_payout_fee"] != 10000 {
+		t.Fatalf("payout legs %v", legs)
+	}
 	// Marking paid twice does nothing (and posts nothing).
 	if _, err := e.svc.MarkPaid(ctx, e.fin, w.Id, payouts.ManualSettlementRequest{UTR: "412345678901"}); ruleCode(err) != "withdrawal_state" {
 		t.Fatalf("double mark paid: %v", err)
@@ -100,6 +120,22 @@ func TestManualPayoutPaidWithUTR(t *testing.T) {
 	}
 	if n := count(t, e.adm, `select count(*) from audit.events where action = 'payouts.manual_marked_paid' and target = $1`, w.Id); n != 1 {
 		t.Fatalf("audit events %d", n)
+	}
+	// The same UTR cannot mark a second withdrawal paid (copy-paste guard).
+	other := e.approvedHost(t, 100000)
+	e.verifiedUPI(t, other, "ravi@oksbi")
+	w2, err := e.svc.RequestWithdrawal(ctx, other, payouts.WithdrawalRequest{Beans: 100000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ApproveWithdrawal(ctx, e.fin, w2.Id, payouts.ReviewRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.MarkPaid(ctx, e.fin, w2.Id, payouts.ManualSettlementRequest{UTR: "412345678901"}); ruleCode(err) != "utr_already_used" {
+		t.Fatalf("reused UTR: %v", err)
+	}
+	if d, err := e.svc.MarkPaid(ctx, e.fin, w2.Id, payouts.ManualSettlementRequest{UTR: "412345678902"}); err != nil || d.Withdrawal.Status != "paid" {
+		t.Fatalf("%+v %v", d, err)
 	}
 }
 

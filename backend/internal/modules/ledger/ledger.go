@@ -42,7 +42,10 @@ const (
 	SystemDiamondReversed        AccountKind = "sys_diamond_reversed"
 	SystemBeanIssued             AccountKind = "sys_bean_issued"
 	SystemBeanPaidOut            AccountKind = "sys_bean_paid_out"
-	SystemBeanClawedBack         AccountKind = "sys_bean_clawed_back"
+	// Beans kept as the withdrawal processing fee (5%): with paid out, they
+	// add up to the Beans a withdrawal settled, so the ledger matches the bank.
+	SystemBeanPayoutFee  AccountKind = "sys_bean_payout_fee"
+	SystemBeanClawedBack AccountKind = "sys_bean_clawed_back"
 	// Counter-accounts for dual-control manual adjustments.
 	SystemDiamondAdjustment AccountKind = "sys_diamond_adjustment"
 	SystemBeanAdjustment    AccountKind = "sys_bean_adjustment"
@@ -150,7 +153,7 @@ func currencyOf(k AccountKind) Currency {
 		SystemDiamondConsumed, SystemDiamondExpired, SystemDiamondReversed, SystemDiamondAdjustment:
 		return Diamond
 	case UserBeanHeld, UserBeanAvailable, UserBeanPayoutPending, SystemBeanIssued, SystemBeanPaidOut, SystemBeanClawedBack,
-		SystemBeanAdjustment:
+		SystemBeanAdjustment, SystemBeanPayoutFee:
 		return Bean
 	}
 	return ""
