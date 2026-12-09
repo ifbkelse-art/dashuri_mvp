@@ -120,6 +120,7 @@ final sampleEarnings = HostEarnings(
   beansPendingPayout: 20000,
   availableInrPaise: 62150,
   nextPayoutDate: DateTime.utc(2026, 11, 23),
+  payoutFeeBps: 500,
 );
 
 const lowEarnings = HostEarnings(
@@ -134,6 +135,7 @@ final sampleWithdrawal = Withdrawal(
   id: 'w1',
   beans: 124300,
   amountPaise: 62150,
+  feePaise: 3107,
   status: WithdrawalStatuses.requested,
   requestedAt: DateTime.utc(2026, 11, 21, 15, 44),
   paidAt: null,

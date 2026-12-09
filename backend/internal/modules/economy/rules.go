@@ -40,8 +40,13 @@ type Rules struct {
 	XPThresholds []int64
 
 	// Wallet and payouts (C19, S5).
-	BeanHoldPeriod         time.Duration
-	MinWithdrawalPaise     int64
+	BeanHoldPeriod     time.Duration
+	MinWithdrawalPaise int64
+	// WithdrawalFeeBps is the processing fee taken from each host withdrawal,
+	// in basis points (500 = 5%). Founder decision 10 Dec 2026: 5%, no TDS and
+	// no PAN; the host receives the amount less this fee. Overridden by
+	// PAYOUT_FEE_BPS.
+	WithdrawalFeeBps       int64
 	PromoDiamondTTL        time.Duration
 	MinStartBalanceSeconds int64
 	LowBalanceWarnSeconds  int64
@@ -71,6 +76,7 @@ func Founder() Rules {
 		XPThresholds:            []int64{0, 32000, 100000, 250000, 600000, 1500000, 3500000, 8000000, 18000000, 40000000}, // UNRESOLVED (P12)
 		BeanHoldPeriod:          7 * 24 * time.Hour,
 		MinWithdrawalPaise:      50000, // ₹500
+		WithdrawalFeeBps:        500,   // 5% processing fee
 		PromoDiamondTTL:         30 * 24 * time.Hour,
 		MinStartBalanceSeconds:  60,
 		LowBalanceWarnSeconds:   30,
@@ -131,6 +137,12 @@ func (r Rules) BeansForPaise(paise int64) int64 {
 
 // MinWithdrawalBeans is the ₹500 minimum expressed in Beans.
 func (r Rules) MinWithdrawalBeans() int64 { return r.BeansForPaise(r.MinWithdrawalPaise) }
+
+// WithdrawalFeePaise is the processing fee on a withdrawal of grossPaise,
+// rounded down to a whole paisa.
+func (r Rules) WithdrawalFeePaise(grossPaise int64) int64 {
+	return grossPaise * r.WithdrawalFeeBps / 10000
+}
 
 // XP for lifetime eligible purchases and earnings. Never decreases with
 // spending or withdrawals; reversals subtract the original grant.

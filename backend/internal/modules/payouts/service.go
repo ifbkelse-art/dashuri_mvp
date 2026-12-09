@@ -25,8 +25,9 @@ import (
 //	then retried or released) → daily reconciliation.
 //
 // Economics are unchanged: the withdrawal amount is Rules.PaiseForBeans and
-// the minimum is Rules.MinWithdrawalBeans. TDS is not withheld (tds_paise 0)
-// until the CA decides the section; see docs/payments/RAZORPAY.md.
+// the minimum is Rules.MinWithdrawalBeans. No TDS or PAN (founder decision 10 Dec 2026). A
+// processing fee (Rules.WithdrawalFeeBps, 5%) comes out of the amount: the
+// host receives AmountPaise less FeePaise.
 type Service struct {
 	deps Deps
 }
@@ -273,8 +274,12 @@ func (s *Service) RequestWithdrawal(ctx context.Context, p auth.Principal, in Wi
 	if !el.PayoutVerified {
 		return Withdrawal{}, apperr.BusinessRule("payout_method_missing", "add and verify a payout method first")
 	}
+	// The processing fee comes out of the amount: the host receives gross less
+	// fee (PAYOUT_FEE_BPS, 5% by founder decision 10 Dec 2026; no PAN, no TDS).
+	gross := s.deps.Rules.PaiseForBeans(in.Beans)
+	fee := s.deps.Rules.WithdrawalFeePaise(gross)
 	now := s.deps.Clock.Now()
-	w, err := s.deps.Repo.RequestWithdrawal(ctx, p.UserID, in.Beans, s.deps.Rules.PaiseForBeans(in.Beans), el.FundAccountID, func(id string) ledger.Entry {
+	w, err := s.deps.Repo.RequestWithdrawal(ctx, p.UserID, in.Beans, gross, fee, el.FundAccountID, func(id string) ledger.Entry {
 		return ledger.WithdrawalRequested(p.UserID, id, in.Beans, now)
 	})
 	switch {
@@ -310,7 +315,7 @@ func (s *Service) CancelWithdrawal(ctx context.Context, p auth.Principal, id str
 		return Withdrawal{}, apperr.Internal(err)
 	}
 	s.hint(ctx, p.UserID)
-	return Withdrawal{Id: out.ID, Beans: out.Beans, AmountPaise: out.AmountPaise, Status: out.Status, RequestedAt: out.RequestedAt}, nil
+	return Withdrawal{Id: out.ID, Beans: out.Beans, AmountPaise: out.AmountPaise, FeePaise: out.FeePaise, NetPaise: out.AmountPaise - out.FeePaise, Status: out.Status, RequestedAt: out.RequestedAt}, nil
 }
 
 // ListWithdrawals: GET /v1/host/withdrawals (own withdrawals, newest first).

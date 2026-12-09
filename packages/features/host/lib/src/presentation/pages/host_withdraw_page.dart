@@ -139,19 +139,27 @@ class HostWithdrawPage extends StatelessWidget {
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
-                  row(
-                    'Expected',
-                    Text(
-                      state.earnings?.nextPayoutDate == null
-                          ? 'Next weekly payout'
-                          : HostFormat.date(state.earnings!.nextPayoutDate!),
-                      style: theme.textTheme.titleMedium,
+                  if (state.feePaise > 0) ...[
+                    row(
+                      'Processing fee (${HostFormat.percent(state.earnings!.payoutFeeBps)})',
+                      Text(
+                        '− ${HostFormat.approxRupees(state.feePaise)}',
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
-                  ),
+                    row(
+                      'You receive',
+                      Text(
+                        HostFormat.approxRupees(state.netPaise),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: DashuriTokens.space2),
                   Text(
-                    'Tax deducted at source (if any) will be shown on your payout '
-                    'slip. Payouts flagged for review are held until checks are '
+                    'Our team reviews your request, then pays it to your UPI or '
+                    "bank account. You'll see the status in payout history. "
+                    'Payouts flagged for review are held until checks are '
                     'complete.',
                     style: theme.textTheme.bodySmall,
                   ),
@@ -286,35 +294,22 @@ class _AmountFormState extends State<_AmountForm> {
           'Minimum ₹500',
           style: theme.textTheme.bodySmall,
         ),
-        const SectionHeader(title: 'Verification'),
-        HostCard(
-          padding: EdgeInsets.zero,
-          child: HostLinkTile(
-            icon: Icons.verified_user_outlined,
-            title: 'Verified Host',
-            subtitle: 'Needed to withdraw',
-            onTap: () => context.push(RoutePaths.hostVerifiedHost),
+        const SectionHeader(title: 'Before you withdraw'),
+        _Checklist(state: state),
+        if (state.feePaise > 0) ...[
+          const SectionHeader(title: 'You will receive'),
+          kv(
+            'Processing fee (${HostFormat.percent(earnings.payoutFeeBps)})',
+            '− ${HostFormat.approxRupees(state.feePaise)}',
           ),
+          kv('You receive', HostFormat.approxRupees(state.netPaise)),
+        ],
+        const SizedBox(height: DashuriTokens.space2),
+        Text(
+          'Our team reviews your request, then pays it to your UPI or bank '
+          "account. You'll see the status in payout history.",
+          style: theme.textTheme.bodySmall,
         ),
-        const SectionHeader(title: 'Pay to'),
-        HostCard(
-          padding: EdgeInsets.zero,
-          child: HostLinkTile(
-            icon: Icons.account_balance_outlined,
-            title: 'Payout method',
-            subtitle: 'UPI ID or bank account',
-            onTap: () => context.push(RoutePaths.hostPayoutMethod),
-          ),
-        ),
-        const SizedBox(height: DashuriTokens.space3),
-        kv('Paid in', 'Next weekly payout'),
-        kv(
-          'Expected',
-          earnings.nextPayoutDate == null
-              ? 'Shown after you request'
-              : HostFormat.date(earnings.nextPayoutDate!),
-        ),
-        kv('Tax (TDS)', 'Shown on payout slip'),
       ],
     );
   }
@@ -409,9 +404,18 @@ class _Requested extends StatelessWidget {
           style: theme.textTheme.headlineMedium,
           textAlign: TextAlign.center,
         ),
+        if (w.feePaise > 0) ...[
+          const SizedBox(height: DashuriTokens.space2),
+          Text(
+            'After the processing fee (${DashuriFormat.rupees(w.feePaise)}) '
+            'you receive ${DashuriFormat.rupees(w.netPaise)}.',
+            style: theme.textTheme.bodyMedium,
+            textAlign: TextAlign.center,
+          ),
+        ],
         const SizedBox(height: DashuriTokens.space2),
         Text(
-          "We'll include it in the next weekly payout.",
+          'Our team will review it and pay it to your UPI or bank account.',
           style: theme.textTheme.bodyMedium,
           textAlign: TextAlign.center,
         ),
@@ -426,15 +430,13 @@ class _Requested extends StatelessWidget {
                 state: TimelineState.done,
               ),
               const HostTimelineStep(
-                title: 'Processing',
-                subtitle: 'Weekly payout run',
+                title: 'Under review',
+                subtitle: 'Our team checks it, then pays you',
                 state: TimelineState.current,
               ),
-              HostTimelineStep(
+              const HostTimelineStep(
                 title: 'Paid',
-                subtitle: state.earnings?.nextPayoutDate == null
-                    ? null
-                    : 'Expected ${HostFormat.date(state.earnings!.nextPayoutDate!)}',
+                subtitle: 'To your UPI or bank account',
                 state: TimelineState.pending,
               ),
             ],
@@ -501,3 +503,96 @@ class _Unavailable extends StatelessWidget {
 }
 
 DashuriTone _success(DashuriColors c) => c.success;
+
+/// The requirements for a withdrawal, each with a tick, a cross or a neutral
+/// mark, tapping through to fix it. Display only: the server enforces them.
+class _Checklist extends StatelessWidget {
+  const _Checklist({required this.state});
+
+  final HostWithdrawState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final method = state.payoutMethod;
+    final (methodMark, methodText) = !state.methodKnown
+        ? (_Mark.unknown, 'Tap to check your UPI ID or bank account')
+        : method == null
+        ? (_Mark.missing, 'Add your UPI ID or bank account')
+        : method.rejected
+        ? (_Mark.missing, 'Name check failed. Tap to change it')
+        : method.verified
+        ? (_Mark.done, method.display)
+        : (_Mark.waiting, 'Waiting for our name check. ${method.display}');
+    final verifiedMark = switch (state.verified) {
+      true => _Mark.done,
+      false => _Mark.missing,
+      null => _Mark.unknown,
+    };
+    return HostCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          _CheckRow(
+            mark: verifiedMark,
+            title: 'Verified Host',
+            subtitle: switch (verifiedMark) {
+              _Mark.done => 'Done',
+              _Mark.missing => 'Needed to withdraw. Tap to get verified',
+              _ => 'Needed to withdraw',
+            },
+            onTap: () => context.push(RoutePaths.hostVerifiedHost),
+          ),
+          const Divider(height: 1),
+          _CheckRow(
+            mark: methodMark,
+            title: 'Payout method',
+            subtitle: methodText,
+            onTap: () => context.push(RoutePaths.hostPayoutMethod),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _Mark { done, missing, waiting, unknown }
+
+class _CheckRow extends StatelessWidget {
+  const _CheckRow({
+    required this.mark,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final _Mark mark;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, color, label) = switch (mark) {
+      _Mark.done => (Icons.check_circle_rounded, scheme.primary, 'Done'),
+      _Mark.missing => (Icons.cancel_rounded, scheme.error, 'Not done'),
+      _Mark.waiting => (
+        Icons.hourglass_top_rounded,
+        scheme.onSurfaceVariant,
+        'Waiting',
+      ),
+      _Mark.unknown => (
+        Icons.help_outline_rounded,
+        scheme.onSurfaceVariant,
+        'Unknown',
+      ),
+    };
+    return ListTile(
+      leading: Icon(icon, color: color, semanticLabel: label),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    );
+  }
+}

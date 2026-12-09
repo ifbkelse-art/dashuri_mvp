@@ -21,9 +21,13 @@ func (r WithdrawalRequest) validate() map[string]string {
 }
 
 type Withdrawal struct {
-	Id          string     `json:"id"`
-	Beans       int64      `json:"beans"`
-	AmountPaise int64      `json:"amount_paise"`
+	Id          string `json:"id"`
+	Beans       int64  `json:"beans"`
+	AmountPaise int64  `json:"amount_paise"`
+	// FeePaise is the processing fee taken from AmountPaise; NetPaise is what
+	// the host receives.
+	FeePaise    int64      `json:"fee_paise"`
+	NetPaise    int64      `json:"net_paise"`
 	Status      string     `json:"status"`
 	RequestedAt time.Time  `json:"requested_at"`
 	PaidAt      *time.Time `json:"paid_at,omitempty"`

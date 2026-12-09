@@ -124,7 +124,11 @@ void main() {
       await tester.tap(find.text('Withdraw ₹621.50'));
       await tester.pumpAndSettle();
       expect(find.text('Confirm withdrawal'), findsWidgets);
-      await tester.tap(find.widgetWithText(FilledButton, 'Confirm withdrawal'));
+      final button = find.widgetWithText(FilledButton, 'Confirm withdrawal');
+      // The sheet is taller now (tax and net rows), so scroll to the button.
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
       await tester.pumpAndSettle();
     }
 
@@ -133,6 +137,16 @@ void main() {
         await pumpHostPage(tester, page(), size: size);
         expect(find.text('≈ ₹621.50'), findsOneWidget);
         expect(find.text('Max'), findsOneWidget);
+        // Checklist (A). No status use cases wired here, so both
+        // requirements are neutral. No tax rows: hosts get the full amount.
+        expect(find.text('Before you withdraw'), findsOneWidget);
+        expect(find.text('Verified Host'), findsOneWidget);
+        expect(find.text('Payout method'), findsOneWidget);
+        expect(find.text('Tax (TDS)'), findsNothing);
+        // Processing fee 5% of ₹621.50 = ₹31.07, so the host receives ₹590.43.
+        expect(find.text('Processing fee (5%)'), findsOneWidget);
+        expect(find.text('− ≈ ₹31.07'), findsOneWidget);
+        expect(find.text('≈ ₹590.43'), findsOneWidget);
       });
     }
 

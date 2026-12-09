@@ -7,6 +7,7 @@ Withdrawal withdrawalFromJson(JsonMap json) => Withdrawal(
   id: json['id']! as String,
   beans: json['beans']! as int,
   amountPaise: json['amount_paise']! as int,
+  feePaise: (json['fee_paise'] as int?) ?? 0,
   status: json['status']! as String,
   requestedAt: DateTime.parse(json['requested_at']! as String),
   paidAt: json['paid_at'] == null

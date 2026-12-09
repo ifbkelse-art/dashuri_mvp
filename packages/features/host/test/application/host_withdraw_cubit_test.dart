@@ -1,10 +1,24 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dashuri_core/dashuri_core.dart';
 import 'package:feature_host/feature_host.dart';
+import 'package:feature_host/src/domain/entities/payout_method.dart';
+import 'package:feature_host/src/domain/usecases/get_payout_method.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers.dart';
+
+const _verifiedHost = HostStatus(
+  state: HostStates.approved,
+  kycState: KycStates.approved,
+  isAvailable: false,
+  ratePerMinute: 2400,
+  minRatePerMinute: 500,
+  maxRatePerMinute: 4000,
+  verificationStatus: 'verified',
+);
+
+class _MockGetPayoutMethod extends Mock implements GetPayoutMethod {}
 
 void main() {
   late MockGetEarnings getEarnings;
@@ -17,6 +31,7 @@ void main() {
     beans: beans ?? sampleEarnings.beansAvailable,
   );
 
+  feeTests();
   setUpAll(registerHostFallbacks);
   setUp(() {
     getEarnings = MockGetEarnings();
@@ -190,4 +205,104 @@ void main() {
       expect(c.state.amountError, WithdrawAmountError.belowMinimum);
     },
   );
+
+  // Checklist (A): the two requirements are read once on load. A failed read
+  // leaves that row neutral instead of a wrong cross.
+  group('checklist', () {
+    late MockGetHostStatus getStatus;
+    late _MockGetPayoutMethod getMethod;
+    setUp(() {
+      getStatus = MockGetHostStatus();
+      getMethod = _MockGetPayoutMethod();
+    });
+
+    HostWithdrawCubit withChecks() => HostWithdrawCubit(
+      getEarnings,
+      request,
+      getHostStatus: getStatus,
+      getPayoutMethod: getMethod,
+    );
+
+    test('verified host with a checked UPI id', () async {
+      when(
+        () => getStatus(any()),
+      ).thenAnswer((_) async => const Success(_verifiedHost));
+      const method = PayoutMethod(
+        method: 'vpa',
+        holderName: 'Asha K',
+        verified: true,
+        nameReview: 'approved',
+        vpaMasked: 'as****@oksbi',
+      );
+      when(
+        () => getMethod(any()),
+      ).thenAnswer((_) async => const Success(method));
+      final c = withChecks();
+      await c.load();
+      expect(c.state.verified, isTrue);
+      expect(c.state.payoutMethod, method);
+      expect(c.state.methodKnown, isTrue);
+      await c.close();
+    });
+
+    test('not verified and no method added', () async {
+      when(
+        () => getStatus(any()),
+      ).thenAnswer((_) async => const Success(approvedOffline));
+      when(() => getMethod(any())).thenAnswer((_) async => const Success(null));
+      final c = withChecks();
+      await c.load();
+      expect(c.state.verified, isFalse);
+      expect(c.state.payoutMethod, isNull);
+      expect(c.state.methodKnown, isTrue);
+      await c.close();
+    });
+
+    test('failed reads stay unknown', () async {
+      when(
+        () => getStatus(any()),
+      ).thenAnswer((_) async => const Err(NetworkFailure()));
+      when(
+        () => getMethod(any()),
+      ).thenAnswer((_) async => const Err(NetworkFailure()));
+      final c = withChecks();
+      await c.load();
+      expect(c.state.phase, WithdrawPhase.editing);
+      expect(c.state.verified, isNull);
+      expect(c.state.methodKnown, isFalse);
+      await c.close();
+    });
+  });
+}
+
+void feeTests() {
+  test('fee and net follow the server rule (5% rounded down)', () {
+    const state = HostWithdrawState(
+      phase: WithdrawPhase.editing,
+      earnings: HostEarnings(
+        beansOnHold: 0,
+        beansAvailable: 200000,
+        beansPendingPayout: 0,
+        availableInrPaise: 100000,
+        nextPayoutDate: null,
+        payoutFeeBps: 500,
+      ),
+      beans: 200000,
+    );
+    expect(state.feePaise, 5000);
+    expect(state.netPaise, 95000);
+  });
+
+  test('no fee when the server sends none', () {
+    expect(
+      const HostEarnings(
+        beansOnHold: 0,
+        beansAvailable: 0,
+        beansPendingPayout: 0,
+        availableInrPaise: 0,
+        nextPayoutDate: null,
+      ).feeForPaise(100000),
+      0,
+    );
+  });
 }

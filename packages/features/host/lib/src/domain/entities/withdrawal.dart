@@ -17,14 +17,20 @@ final class Withdrawal extends Equatable {
     required this.status,
     required this.requestedAt,
     required this.paidAt,
+    this.feePaise = 0,
   });
 
   final String id;
   final int beans;
   final int amountPaise;
+
+  /// Processing fee taken from [amountPaise]; the host receives [netPaise].
+  final int feePaise;
   final String status;
   final DateTime requestedAt;
   final DateTime? paidAt;
+
+  int get netPaise => amountPaise - feePaise;
 
   bool get isInProgress =>
       status == WithdrawalStatuses.requested ||
@@ -35,6 +41,7 @@ final class Withdrawal extends Equatable {
     id,
     beans,
     amountPaise,
+    feePaise,
     status,
     requestedAt,
     paidAt,

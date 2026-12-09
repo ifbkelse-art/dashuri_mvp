@@ -7182,6 +7182,16 @@ components:
             - string
             - "null"
           format: date-time
+        today_earned_beans:
+          type: integer
+          format: int64
+        today_calls:
+          type: integer
+          format: int64
+        payout_fee_bps:
+          type: integer
+          format: int64
+          description: Processing fee taken from each withdrawal, in basis points (500 = 5%). Set by PAYOUT_FEE_BPS.
     BeanHistoryItem:
       type: object
       description: One Bean-affecting ledger entry of the host. `beans` is the change to the Beans balance (on hold + available); it is 0 for pure moves between buckets, which report `moved_beans` instead. The balance_after of the newest item equals the current balance.
@@ -7269,6 +7279,14 @@ components:
         amount_paise:
           type: integer
           format: int64
+        fee_paise:
+          type: integer
+          format: int64
+          description: Processing fee taken from amount_paise.
+        net_paise:
+          type: integer
+          format: int64
+          description: What the host receives (amount_paise - fee_paise).
         status:
           type: string
           enum:

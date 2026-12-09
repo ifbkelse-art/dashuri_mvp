@@ -22,7 +22,7 @@ import { WithdrawalDetail } from './finance/WithdrawalDetail';
 function withdrawal(status: AdminWithdrawalDetail['withdrawal']['status'], hostId = 'h1'): AdminWithdrawalDetail {
   return {
     withdrawal: {
-      id: 'w1', host_id: hostId, host_name: 'Rita', beans: 200000, amount_paise: 100000, tds_paise: 0, status,
+      id: 'w1', host_id: hostId, host_name: 'Rita', beans: 200000, amount_paise: 100000, tds_paise: 0, fee_paise: 5000, status,
       requested_at: '2026-11-30T10:00:00Z', reviewed_by: null, reviewed_at: null, review_note: null, paid_at: null,
       method: 'bank_account', account_last4: '9012', vpa: null, payout_verified: true, kyc_state: 'approved', verification_status: 'verified',
       host_state: 'approved', account_status: 'active', last_attempt_status: null, last_failure: null,

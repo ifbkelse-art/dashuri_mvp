@@ -3,8 +3,11 @@ import 'package:dashuri_core/dashuri_core.dart';
 import 'package:equatable/equatable.dart';
 
 import '../domain/entities/host_earnings.dart';
+import '../domain/entities/payout_method.dart';
 import '../domain/entities/withdrawal.dart';
 import '../domain/usecases/get_earnings.dart';
+import '../domain/usecases/get_host_status.dart';
+import '../domain/usecases/get_payout_method.dart';
 import '../domain/usecases/request_withdrawal.dart';
 
 enum WithdrawPhase {
@@ -35,6 +38,9 @@ final class HostWithdrawState extends Equatable {
     this.amountError,
     this.withdrawal,
     this.failure,
+    this.verified,
+    this.payoutMethod,
+    this.methodKnown = false,
   });
 
   final WithdrawPhase phase;
@@ -48,11 +54,26 @@ final class HostWithdrawState extends Equatable {
   /// Load failure (loadFailed) or the last request failure (editing).
   final Failure? failure;
 
+  /// Requirements shown as a checklist. [verified] is null when the status
+  /// could not be read; [methodKnown] is false when the payout method could
+  /// not be read (then [payoutMethod] says nothing). Display only: the server
+  /// enforces every rule.
+  final bool? verified;
+  final PayoutMethod? payoutMethod;
+  final bool methodKnown;
+
   /// Approximate ₹ for the selected Beans. Uses the server's paise value when
   /// the whole available balance is selected.
   int get amountPaise => earnings != null && beans == earnings!.beansAvailable
       ? earnings!.availableInrPaise
       : BeanRules.beansToPaise(beans);
+
+  /// Processing fee on the selected amount (the server's rule; shown before
+  /// the host submits).
+  int get feePaise => earnings?.feeForPaise(amountPaise) ?? 0;
+
+  /// What the host receives: the amount less the fee.
+  int get netPaise => amountPaise - feePaise;
 
   HostWithdrawState copyWith({
     WithdrawPhase? phase,
@@ -62,6 +83,9 @@ final class HostWithdrawState extends Equatable {
     Withdrawal? withdrawal,
     Failure? failure,
   }) => HostWithdrawState(
+    verified: verified,
+    payoutMethod: payoutMethod,
+    methodKnown: methodKnown,
     phase: phase ?? this.phase,
     earnings: earnings ?? this.earnings,
     beans: beans ?? this.beans,
@@ -78,6 +102,9 @@ final class HostWithdrawState extends Equatable {
     amountError,
     withdrawal,
     failure,
+    verified,
+    payoutMethod,
+    methodKnown,
   ];
 }
 
@@ -89,7 +116,11 @@ final class HostWithdrawCubit extends Cubit<HostWithdrawState> {
     this._getEarnings,
     this._requestWithdrawal, {
     this.payoutsEnabled = true,
-  }) : super(const HostWithdrawState());
+    GetHostStatus? getHostStatus,
+    GetPayoutMethod? getPayoutMethod,
+  }) : _getHostStatus = getHostStatus,
+       _getPayoutMethod = getPayoutMethod,
+       super(const HostWithdrawState());
 
   /// False while withdrawals are not open: the page shows that at once
   /// (H21) instead of an amount form the server would refuse.
@@ -97,6 +128,8 @@ final class HostWithdrawCubit extends Cubit<HostWithdrawState> {
 
   final GetEarnings _getEarnings;
   final RequestWithdrawal _requestWithdrawal;
+  final GetHostStatus? _getHostStatus;
+  final GetPayoutMethod? _getPayoutMethod;
   IdempotencyKey? _key;
   int? _keyBeans;
 
@@ -106,8 +139,13 @@ final class HostWithdrawCubit extends Cubit<HostWithdrawState> {
     if (isClosed) return;
     switch (result) {
       case Success(:final value):
+        final checks = await _loadChecklist();
+        if (isClosed) return;
         emit(
           HostWithdrawState(
+            verified: checks.verified,
+            payoutMethod: checks.method,
+            methodKnown: checks.methodKnown,
             phase: !payoutsEnabled
                 ? WithdrawPhase.payoutsDisabled
                 : value.canWithdraw
@@ -122,6 +160,31 @@ final class HostWithdrawCubit extends Cubit<HostWithdrawState> {
           HostWithdrawState(phase: WithdrawPhase.loadFailed, failure: failure),
         );
     }
+  }
+
+  /// Reads the two requirements for the checklist. A failed read leaves that
+  /// row neutral instead of showing a wrong cross.
+  Future<({bool? verified, PayoutMethod? method, bool methodKnown})>
+  _loadChecklist() async {
+    final statusUseCase = _getHostStatus;
+    final methodUseCase = _getPayoutMethod;
+    final status = statusUseCase == null
+        ? null
+        : await statusUseCase(const NoInput());
+    final method = methodUseCase == null
+        ? null
+        : await methodUseCase(const NoInput());
+    return (
+      verified: switch (status) {
+        Success(:final value) => value.isVerified,
+        _ => null,
+      },
+      method: switch (method) {
+        Success(:final value) => value,
+        _ => null,
+      },
+      methodKnown: method is Success,
+    );
   }
 
   static WithdrawAmountError? validate(int beans, {required int available}) {
@@ -188,6 +251,9 @@ final class HostWithdrawCubit extends Cubit<HostWithdrawState> {
             earnings: updated,
             beans: updated.beansAvailable,
             failure: failure,
+            verified: state.verified,
+            payoutMethod: state.payoutMethod,
+            methodKnown: state.methodKnown,
           ),
         );
       case Err(:final failure):

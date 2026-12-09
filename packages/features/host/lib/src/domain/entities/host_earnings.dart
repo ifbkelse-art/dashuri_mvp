@@ -9,6 +9,7 @@ final class HostEarnings extends Equatable {
     required this.beansPendingPayout,
     required this.availableInrPaise,
     required this.nextPayoutDate,
+    this.payoutFeeBps = 0,
   });
 
   final int beansOnHold;
@@ -18,6 +19,13 @@ final class HostEarnings extends Equatable {
   /// Server-computed ₹ value of [beansAvailable], in paise.
   final int availableInrPaise;
   final DateTime? nextPayoutDate;
+
+  /// Processing fee on withdrawals in basis points (500 = 5%), from the
+  /// server. 0 when the server does not send it.
+  final int payoutFeeBps;
+
+  /// Fee on a withdrawal of [paise], rounded down like the server does.
+  int feeForPaise(int paise) => paise * payoutFeeBps ~/ 10000;
 
   /// Held + available (Beans pending payout have left the balance).
   int get balanceBeans => beansOnHold + beansAvailable;
@@ -31,6 +39,7 @@ final class HostEarnings extends Equatable {
     beansPendingPayout,
     availableInrPaise,
     nextPayoutDate,
+    payoutFeeBps,
   ];
 }
 

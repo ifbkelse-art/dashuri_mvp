@@ -39,11 +39,13 @@ import (
 
 // New builds the HTTP handler. pool may be nil in development without a database.
 func New(cfg config.Config, pool *pgxpool.Pool) http.Handler {
+	rules := economy.Founder()
+	rules.WithdrawalFeeBps = cfg.PayoutFeeBps
 	env := wiring.Env{
 		Config:   cfg,
 		Pool:     pool,
 		Tx:       db.TxManager{Pool: pool},
-		Rules:    economy.Founder(),
+		Rules:    rules,
 		Clock:    clock.System{},
 		Realtime: supabase.Publisher{BaseURL: cfg.SupabaseURL, APIKey: cfg.RealtimeAPIKey},
 		HTTP:     &http.Client{Timeout: 15 * time.Second},

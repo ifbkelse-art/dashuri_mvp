@@ -99,6 +99,9 @@ type Config struct {
 	// PayoutDataKey (PAYOUT_DATA_KEY, base64 of 32 bytes) encrypts bank
 	// account details for manual payouts. Empty: UPI ids only.
 	PayoutDataKey string
+	// PayoutFeeBps (PAYOUT_FEE_BPS, default 500 = 5%) is the processing fee
+	// taken from each host withdrawal. 0 turns it off.
+	PayoutFeeBps int64
 	// UnverifiedHostCallLimit (UNVERIFIED_HOST_CALL_LIMIT, default 5): calls
 	// a host may take before they must be verified. 0 means no limit.
 	UnverifiedHostCallLimit int
@@ -260,6 +263,7 @@ func Load() (Config, error) {
 		PayoutMode:             get("PAYOUT_MODE", "IMPS"),
 		PayoutProvider:         get("PAYOUT_PROVIDER", "razorpayx"),
 		PayoutDataKey:          get("PAYOUT_DATA_KEY", ""),
+		PayoutFeeBps:           getNonNegativeInt64("PAYOUT_FEE_BPS", 500),
 		CashfreeEnabled:        getBool("CASHFREE_ENABLED", false),
 		CashfreeEnv:            get("CASHFREE_ENV", "sandbox"),
 		CashfreeClientID:       os.Getenv("CASHFREE_CLIENT_ID"),
@@ -326,6 +330,9 @@ func (c Config) Validate() error {
 	}
 	if c.CashfreeEnv != "sandbox" && c.CashfreeEnv != "production" {
 		return fmt.Errorf("config: CASHFREE_ENV must be sandbox or production")
+	}
+	if c.PayoutFeeBps > 3000 {
+		return fmt.Errorf("config: PAYOUT_FEE_BPS must be 0 to 3000 (30%%)")
 	}
 	switch c.PayoutMode {
 	case "IMPS", "NEFT", "RTGS":

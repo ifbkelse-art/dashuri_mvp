@@ -295,6 +295,7 @@ func (s *Service) GetEarnings(ctx context.Context, p auth.Principal) (HostEarnin
 		BeansOnHold: b.Held, BeansAvailable: b.Available, BeansPendingPayout: b.PayoutPending,
 		AvailableInrPaise: s.deps.Rules.PaiseForBeans(b.Available),
 		TodayEarnedBeans:  today.EarnedBeans, TodayCalls: today.Calls,
+		PayoutFeeBps: s.deps.Rules.WithdrawalFeeBps,
 	}, nil
 }
 

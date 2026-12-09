@@ -10,8 +10,9 @@ in the console. RazorpayX stays available for later (`PAYOUT_PROVIDER=razorpayx`
 |---|---|
 | `PAYOUT_PROVIDER` | `manual` |
 | `PAYOUT_DATA_KEY` | Secret Manager: base64 of 32 random bytes. Needed for bank accounts. Never change or lose it: saved accounts become unreadable |
-| `PAYOUTS_ENABLED` | `true` only after the CA decides TDS (see below) |
-| Migration | `20261202000100_manual_payouts.sql` (lets attempts use provider `manual`) |
+| `PAYOUTS_ENABLED` | `true` to open withdrawals (founder decision 10 Dec 2026: no TDS, no PAN) |
+| `PAYOUT_FEE_BPS` | processing fee per withdrawal in basis points; default `500` (5%), `0` turns it off |
+| Migrations | `20261202000100_manual_payouts.sql` (lets attempts use provider `manual`), `20261210000100_withdrawal_processing_fee.sql` (`fee_paise`) |
 
 No RazorpayX keys, fixed IP or monthly cost are needed.
 
@@ -58,8 +59,11 @@ Finance role, `Idempotency-Key` required, audited
 
 ## Before opening payouts to hosts
 
-- **TDS**: the CA must decide the section and rate (e.g. 194-O / 194J).
-  Withdrawals currently carry `tds_paise = 0`.
+- **TDS / PAN**: founder decision 10 Dec 2026: none. Withdrawals carry
+  `tds_paise = 0` and no PAN is collected; revisit at ITR filing.
+- **Processing fee**: 5% (`PAYOUT_FEE_BPS=500`) comes out of each withdrawal.
+  The host sees it before submitting; finance pays `amount - fee` (the
+  attempt amount and the console's "net (pay this)").
 - **Host app**: Earnings → Payout method lets the host add or change a UPI
   id (shown only when the build has `DASHURI_PAYOUTS_ENABLED`). Enable
   `PAYOUTS_ENABLED` (server) and `DASHURI_PAYOUTS_ENABLED` (app) together.

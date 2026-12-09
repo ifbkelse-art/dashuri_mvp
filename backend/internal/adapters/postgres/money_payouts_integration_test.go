@@ -136,7 +136,7 @@ func TestPayoutHappyPathAndNoAccountNumberStored(t *testing.T) {
 	}
 	d, err := e.svc.ApproveWithdrawal(ctx, e.fin, w.Id, payouts.ReviewRequest{Note: "ok"})
 	if err != nil || d.Withdrawal.Status != "processing" || len(d.Attempts) != 1 || d.Attempts[0].Status != "processing" ||
-		d.Attempts[0].AmountPaise != w.AmountPaise || d.Attempts[0].Mode != "IMPS" {
+		d.Attempts[0].AmountPaise != w.NetPaise || d.Attempts[0].Mode != "IMPS" {
 		t.Fatalf("%+v %v", d, err)
 	}
 	// Approving twice does nothing.

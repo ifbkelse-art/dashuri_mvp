@@ -33,6 +33,7 @@ type AdminWithdrawalRow struct {
 	Beans           int64      `json:"beans"`
 	AmountPaise     int64      `json:"amount_paise"`
 	TdsPaise        int64      `json:"tds_paise"`
+	FeePaise        int64      `json:"fee_paise"`
 	Status          string     `json:"status"`
 	RequestedAt     time.Time  `json:"requested_at"`
 	ReviewedBy      *string    `json:"reviewed_by"`

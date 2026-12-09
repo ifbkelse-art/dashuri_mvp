@@ -110,6 +110,7 @@ type WithdrawalRecord struct {
 	Beans         int64
 	AmountPaise   int64
 	TDSPaise      int64
+	FeePaise      int64
 	Status        string
 	FundAccountID string
 	RequestedAt   time.Time
@@ -145,7 +146,7 @@ type Repository interface {
 	// second open withdrawal (ErrOpenWithdrawal) and beans > available
 	// (ErrInsufficient), posts entry(withdrawalID), inserts the withdrawal
 	// with the fund-account snapshot, and audits.
-	RequestWithdrawal(ctx context.Context, hostID string, beans, amountPaise int64, fundAccountID string, entry func(withdrawalID string) ledger.Entry) (Withdrawal, error)
+	RequestWithdrawal(ctx context.Context, hostID string, beans, amountPaise, feePaise int64, fundAccountID string, entry func(withdrawalID string) ledger.Entry) (Withdrawal, error)
 	ListWithdrawals(ctx context.Context, hostID, cursor string, limit int) ([]Withdrawal, string, error)
 	Withdrawal(ctx context.Context, id string) (WithdrawalRecord, bool, error)
 

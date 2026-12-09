@@ -161,6 +161,8 @@ void registerHostFeature(GetIt sl) {
         sl<GetEarnings>(),
         sl<RequestWithdrawal>(),
         payoutsEnabled: sl.isRegistered<HostPayoutsEnabled>(),
+        getHostStatus: sl<GetHostStatus>(),
+        getPayoutMethod: GetPayoutMethod(sl<PayoutMethodRepository>()),
       ),
     )
     ..registerFactory<HostPayoutsCubit>(

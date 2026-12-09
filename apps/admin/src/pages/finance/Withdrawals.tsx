@@ -56,7 +56,7 @@ export function Withdrawals() {
                   </td>
                   <td>{w.host_name ?? w.host_id}</td>
                   <td>{formatNumber(w.beans)}</td>
-                  <td>{formatRupeesFromPaise(w.amount_paise - w.tds_paise)}</td>
+                  <td>{formatRupeesFromPaise(w.amount_paise - w.tds_paise - w.fee_paise)}</td>
                   <td>{w.method === 'vpa' ? w.vpa : w.account_last4 ? `Bank ••${w.account_last4}` : '—'}</td>
                   <td>
                     <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>

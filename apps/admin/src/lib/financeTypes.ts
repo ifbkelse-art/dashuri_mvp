@@ -175,6 +175,8 @@ export interface AdminWithdrawalRow {
   beans: number;
   amount_paise: number;
   tds_paise: number;
+  /** Processing fee taken from the amount (5% by default). */
+  fee_paise: number;
   status: WithdrawalStatus;
   requested_at: string;
   reviewed_by: string | null;

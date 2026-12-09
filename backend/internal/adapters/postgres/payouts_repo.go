@@ -71,7 +71,7 @@ func (r PayoutsRepo) HasOpenWithdrawal(ctx context.Context, hostID string) (bool
 	return ok, err
 }
 
-func (r PayoutsRepo) RequestWithdrawal(ctx context.Context, hostID string, beans, paise int64, fundAccountID string, entry func(string) ledger.Entry) (payouts.Withdrawal, error) {
+func (r PayoutsRepo) RequestWithdrawal(ctx context.Context, hostID string, beans, paise, feePaise int64, fundAccountID string, entry func(string) ledger.Entry) (payouts.Withdrawal, error) {
 	var w payouts.Withdrawal
 	err := r.Tx.WithTx(ctx, pgx.ReadCommitted, func(tx pgx.Tx) error {
 		// The balance lock serialises this host's concurrent requests, so the
@@ -102,16 +102,17 @@ func (r PayoutsRepo) RequestWithdrawal(ctx context.Context, hostID string, beans
 			return err
 		}
 		if err := tx.QueryRow(ctx, `
-			insert into payouts.withdrawals (id, host_id, beans, amount_paise, status, request_entry_id, fund_account_id)
-			values ($1, $2, $3, $4, 'requested', $5, $6)
-			returning id::text, beans, amount_paise, status, requested_at, paid_at`, id, hostID, beans, paise, entryID, nullIfEmpty(fundAccountID)).
-			Scan(&w.Id, &w.Beans, &w.AmountPaise, &w.Status, &w.RequestedAt, &w.PaidAt); err != nil {
+			insert into payouts.withdrawals (id, host_id, beans, amount_paise, fee_paise, status, request_entry_id, fund_account_id)
+			values ($1, $2, $3, $4, $7, 'requested', $5, $6)
+			returning id::text, beans, amount_paise, fee_paise, status, requested_at, paid_at`, id, hostID, beans, paise, entryID, nullIfEmpty(fundAccountID), feePaise).
+			Scan(&w.Id, &w.Beans, &w.AmountPaise, &w.FeePaise, &w.Status, &w.RequestedAt, &w.PaidAt); err != nil {
 			if IsUniqueViolation(err, "withdrawals_one_open_per_host") {
 				return payouts.ErrOpenWithdrawal
 			}
 			return err
 		}
-		return InsertAudit(ctx, tx, hostID, "payouts.withdrawal_requested", id, map[string]any{"beans": beans, "amount_paise": paise})
+		w.NetPaise = w.AmountPaise - w.FeePaise
+		return InsertAudit(ctx, tx, hostID, "payouts.withdrawal_requested", id, map[string]any{"beans": beans, "amount_paise": paise, "fee_paise": feePaise})
 	})
 	return w, err
 }
@@ -128,7 +129,7 @@ func (r PayoutsRepo) ListWithdrawals(ctx context.Context, hostID, cursor string,
 		args = append(args, cur.At, cur.ID)
 	}
 	rows, err := r.Pool.Query(ctx, `
-		select id::text, beans, amount_paise, status, requested_at, paid_at from payouts.withdrawals
+		select id::text, beans, amount_paise, fee_paise, status, requested_at, paid_at from payouts.withdrawals
 		 where host_id = $1 `+cond+` order by requested_at desc, id desc limit $2`, args...)
 	if err != nil {
 		return nil, "", err
@@ -137,9 +138,10 @@ func (r PayoutsRepo) ListWithdrawals(ctx context.Context, hostID, cursor string,
 	var out []payouts.Withdrawal
 	for rows.Next() {
 		var w payouts.Withdrawal
-		if err := rows.Scan(&w.Id, &w.Beans, &w.AmountPaise, &w.Status, &w.RequestedAt, &w.PaidAt); err != nil {
+		if err := rows.Scan(&w.Id, &w.Beans, &w.AmountPaise, &w.FeePaise, &w.Status, &w.RequestedAt, &w.PaidAt); err != nil {
 			return nil, "", err
 		}
+		w.NetPaise = w.AmountPaise - w.FeePaise
 		out = append(out, w)
 	}
 	if err := rows.Err(); err != nil {
@@ -154,11 +156,11 @@ func (r PayoutsRepo) ListWithdrawals(ctx context.Context, hostID, cursor string,
 	return out, next, nil
 }
 
-const withdrawalCols = `id::text, host_id::text, beans, amount_paise, tds_paise, status, coalesce(fund_account_id, ''), requested_at`
+const withdrawalCols = `id::text, host_id::text, beans, amount_paise, tds_paise, fee_paise, status, coalesce(fund_account_id, ''), requested_at`
 
 func scanWithdrawal(row pgx.Row) (payouts.WithdrawalRecord, error) {
 	var w payouts.WithdrawalRecord
-	err := row.Scan(&w.ID, &w.HostID, &w.Beans, &w.AmountPaise, &w.TDSPaise, &w.Status, &w.FundAccountID, &w.RequestedAt)
+	err := row.Scan(&w.ID, &w.HostID, &w.Beans, &w.AmountPaise, &w.TDSPaise, &w.FeePaise, &w.Status, &w.FundAccountID, &w.RequestedAt)
 	return w, err
 }
 
@@ -405,7 +407,7 @@ func (r PayoutsRepo) StartAttempt(ctx context.Context, withdrawalID string, from
 		if live {
 			return payouts.ErrWithdrawalState
 		}
-		amount := w.AmountPaise - w.TDSPaise
+		amount := w.AmountPaise - w.TDSPaise - w.FeePaise
 		var id string
 		if err := tx.QueryRow(ctx, `select gen_random_uuid()::text`).Scan(&id); err != nil {
 			return err
@@ -658,7 +660,7 @@ func (r PayoutsRepo) PayoutTotals(ctx context.Context, from, to time.Time) (map[
 
 // ---------------------------------------------------------------- finance read models
 
-const adminWithdrawalCols = `w.id::text, w.host_id::text, pr.display_name, w.beans, w.amount_paise, w.tds_paise, w.status, w.requested_at,
+const adminWithdrawalCols = `w.id::text, w.host_id::text, pr.display_name, w.beans, w.amount_paise, w.tds_paise, w.fee_paise, w.status, w.requested_at,
 	w.reviewed_by::text, w.reviewed_at, w.review_note, w.paid_at, b.method, b.account_last4, b.vpa_masked,
 	coalesce(b.name_verified and b.status = 'active', false), h.kyc_state, h.verification_status, h.state, ac.status, la.status, la.failure_reason`
 
@@ -672,7 +674,7 @@ const adminWithdrawalFrom = ` from payouts.withdrawals w
 
 func scanAdminWithdrawal(row pgx.Row) (payouts.AdminWithdrawalRow, error) {
 	var x payouts.AdminWithdrawalRow
-	err := row.Scan(&x.Id, &x.HostId, &x.HostName, &x.Beans, &x.AmountPaise, &x.TdsPaise, &x.Status, &x.RequestedAt,
+	err := row.Scan(&x.Id, &x.HostId, &x.HostName, &x.Beans, &x.AmountPaise, &x.TdsPaise, &x.FeePaise, &x.Status, &x.RequestedAt,
 		&x.ReviewedBy, &x.ReviewedAt, &x.ReviewNote, &x.PaidAt, &x.Method, &x.AccountLast4, &x.VPA, &x.PayoutVerified,
 		&x.KycState, &x.Verification, &x.HostState, &x.AccountStatus, &x.LastAttemptStat, &x.LastFailure)
 	return x, err

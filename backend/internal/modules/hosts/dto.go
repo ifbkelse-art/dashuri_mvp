@@ -142,6 +142,9 @@ type HostEarnings struct {
 	NextPayoutDate     *time.Time `json:"next_payout_date,omitempty"`
 	TodayEarnedBeans   int64      `json:"today_earned_beans"`
 	TodayCalls         int64      `json:"today_calls"`
+	// PayoutFeeBps is the processing fee on withdrawals (500 = 5%), so the app
+	// can show the fee before the host submits.
+	PayoutFeeBps int64 `json:"payout_fee_bps"`
 }
 
 // ---------------------------------------------------------------- Verified Host

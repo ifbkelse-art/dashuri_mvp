@@ -57,6 +57,10 @@ func TestManualPayoutPaidWithUTR(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 5% processing fee comes out of the amount: ₹1,000 gross, ₹50 fee, ₹950 net.
+	if w.AmountPaise != 100000 || w.FeePaise != 5000 || w.NetPaise != 95000 {
+		t.Fatalf("fee: gross %d fee %d net %d", w.AmountPaise, w.FeePaise, w.NetPaise)
+	}
 	// Marking paid before approval is refused.
 	if _, err := e.svc.MarkPaid(ctx, e.fin, w.Id, payouts.ManualSettlementRequest{UTR: "412345678901"}); ruleCode(err) != "withdrawal_state" {
 		t.Fatalf("mark paid before approval: %v", err)
@@ -66,7 +70,7 @@ func TestManualPayoutPaidWithUTR(t *testing.T) {
 		t.Fatalf("%+v %v", d, err)
 	}
 	a := d.Attempts[0]
-	if a.Status != "queued" || a.Mode != "UPI" || a.Provider != "manual" || a.PayTo == nil || *a.PayTo != "asha.k@okaxis" || a.AmountPaise != w.AmountPaise {
+	if a.Status != "queued" || a.Mode != "UPI" || a.Provider != "manual" || a.PayTo == nil || *a.PayTo != "asha.k@okaxis" || a.AmountPaise != w.NetPaise {
 		t.Fatalf("attempt %+v pay_to=%v", a, a.PayTo)
 	}
 	// Still queued after a sync: only finance moves a manual payout.

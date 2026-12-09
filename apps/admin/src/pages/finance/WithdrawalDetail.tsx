@@ -89,7 +89,7 @@ export function WithdrawalDetail() {
     <>
       <PageHead
         title="Withdrawal"
-        lede={w ? `${formatNumber(w.beans)} Beans → ${formatRupeesFromPaise(w.amount_paise - w.tds_paise)} to ${w.host_name ?? 'host'}` : undefined}
+        lede={w ? `${formatNumber(w.beans)} Beans → ${formatRupeesFromPaise(w.amount_paise - w.tds_paise - w.fee_paise)} to ${w.host_name ?? 'host'}` : undefined}
         aside={<Link to="/finance/withdrawals">All withdrawals</Link>}
       />
       <FinanceNav />
@@ -109,9 +109,9 @@ export function WithdrawalDetail() {
               <dd style={{ margin: 0 }}>{w.host_name ?? w.host_id}</dd>
               <dt className="muted">Destination</dt>
               <dd style={{ margin: 0 }}>{w.method === 'vpa' ? `UPI ${w.vpa}` : w.account_last4 ? `Bank account ending ${w.account_last4}` : '—'}</dd>
-              <dt className="muted">Gross / TDS / net</dt>
+              <dt className="muted">Gross / fee / net (pay this)</dt>
               <dd style={{ margin: 0 }}>
-                {formatRupeesFromPaise(w.amount_paise)} / {formatRupeesFromPaise(w.tds_paise)} / {formatRupeesFromPaise(w.amount_paise - w.tds_paise)}
+                {formatRupeesFromPaise(w.amount_paise)} / {formatRupeesFromPaise(w.fee_paise)} / {formatRupeesFromPaise(w.amount_paise - w.tds_paise - w.fee_paise)}
               </dd>
               <dt className="muted">Host Beans now</dt>
               <dd style={{ margin: 0 }}>

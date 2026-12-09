@@ -77,6 +77,15 @@ abstract final class HostFormat {
   ];
   static const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+  /// Basis points as a percent: 500 → "5%", 750 → "7.5%".
+  static String percent(int bps) {
+    final whole = bps ~/ 100;
+    final frac = bps % 100;
+    if (frac == 0) return '$whole%';
+    final f = frac.toString().padLeft(2, '0').replaceFirst(RegExp(r'0+$'), '');
+    return '$whole.$f%';
+  }
+
   static String approxRupees(int paise) => '≈ ${DashuriFormat.rupees(paise)}';
 
   /// "Mon, 23 Nov" in local time.
