@@ -250,7 +250,7 @@ Status: **PARTIAL**. Still open:
   - Traffic then moved to 100% on `00038-don`. `/readyz` returns 200 on run.app and on dashuri.in/api.
   - **Rollback:** `gcloud run services update-traffic dashuri-api --region asia-south1 --project dashuri-prod --to-revisions dashuri-api-00036-laf=100`. Revisions `00036-laf` (`audit`) and `00034-wex` (`econv2`) are kept.
 - **G-P2: DONE, 10 Dec 2026 (founder: "Approved, uploading").** The Play-only wording is applied to the home page, FAQ, pricing (the direct column is hidden), the Buy page, Terms §3 and Refunds. Policy version is 1.4, effective 10 December 2026. The founder is uploading the `dist` build to Netlify.
-- **G-P3:** commit, push and green CI.
+- **G-P3: DONE.** Commit `5baa4f9` was pushed to main. CI `validate` run 48553319318 passed. The Netlify upload is verified live: the Play-only wording and policy 1.4 are on dashuri.in.
 - **G-P4:** the +32 build and Stage L check (L1: Play only).
 
 ## Stage H: Google Cloud Monitoring scheduler alert (PROD)
@@ -299,6 +299,18 @@ These tests touch only the dedicated test checks. The production scheduler, jobs
 |---|---|---|---|
 | J1 | Set `apps/mobile/pubspec.yaml` `version:` to `0.1.0+32`, then commit. | — | `git revert` |
 | J2 | `cd apps/mobile && flutter build appbundle --release -t lib/main_production.dart --dart-define-from-file=config/production.json` | `build/app/outputs/bundle/release/app-release.aab`. Copy it to `dashuri-production-0.1.0+32.aab`. A release build never shows the Razorpay tab. | — |
+
+**Stage J result, 10 Dec 2026 ~18:52 IST (founder authorised; independent of Stage F, which stays open at 6/7): COMPLETE.**
+- **J1:** commit `3a0a9b3`, `apps/mobile/pubspec.yaml` `0.1.0+31` → `0.1.0+32` only. Not pushed.
+- **J2:** the build exited 0. The command was the one in J2 above.
+  - Artifact: `apps/mobile/build/app/outputs/bundle/release/dashuri-production-0.1.0+32.aab`, 94,819,125 bytes (90.4 MiB).
+  - SHA-256: `9f5bc419e3c7457be053de25e81ee561ecf004e96dbbf78ae1d035356d9faef6`.
+  - Flutter's "Built …+17.aab" message names a stale file; the new output is `app-release.aab`, copied to the name above.
+- **Checks:**
+  - Bundle manifest: `com.bkenterprises.dashuri`, versionCode 32, versionName 0.1.0.
+  - `jarsigner -verify`: jar verified.
+  - Signer: the upload key (CN=Balakumaaran Bharathiyar, O=BK ENTERPRISES), SHA-256 `85:C6:17:F9:…:36:1E`. It is identical to +31 and +28, which Play accepted, and it is not the debug key.
+  - Production config compiled in: the production Supabase and API hosts are present; no dev or localhost hosts.
 
 ## Stage K: upload to Play (FOUNDER, PROD)
 
