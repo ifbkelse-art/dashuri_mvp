@@ -48,7 +48,7 @@ export function Buy() {
               <ul className="grid">
                 {p.items.map((i) => (
                   <li key={i.product_id} className="card">
-                    <strong>{i.diamonds.toLocaleString("en-IN")} Diamonds</strong>{i.badge && <span className="chip">{i.badge}</span>}
+                    <strong>{(i.direct_diamonds ?? i.diamonds).toLocaleString("en-IN")} Diamonds</strong>{i.badge && <span className="chip">{i.badge}</span>}
                     <div className="price">{rupees(i.price_paise)}</div>
                     {i.provisional && <div className="fine">Introductory price</div>}
                     {payu && <button className="btn" disabled={busy !== null} onClick={() => void buy(i.product_id)}>{busy === i.product_id ? 'Opening…' : api.isDemo ? 'Continue to demo checkout' : 'Pay with PayU'}</button>}

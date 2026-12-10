@@ -31,6 +31,8 @@ export interface WalletSummary {
 export interface WalletEntry { id: string; currency: string; kind: string; amount: number; created_at: string; reference: string | null }
 export interface DiamondPackageItem {
   product_id: string; diamonds: number; price_paise: number; label: string; badge?: string | null; provisional?: boolean;
+  /** What paying on the web credits (Economy V2); `diamonds` is the Google Play amount. */
+  direct_diamonds?: number;
 }
 export interface PackageList { items: DiamondPackageItem[]; rails: string[] }
 export interface PayUOrder {
