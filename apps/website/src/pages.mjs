@@ -53,7 +53,7 @@ function home(site) {
   <div class="grid grid-3">
     <div class="card"><div class="num">1</div><h3 class="h3">Sign in with your number</h3><p>Verify your mobile number and confirm you are 18 or older. One account per number.</p></div>
     <div class="card"><div class="num">2</div><h3 class="h3">Find a host</h3><p>Browse hosts by language and city, see who is online and check each host’s rate per minute.</p></div>
-    <div class="card"><div class="num">3</div><h3 class="h3">Start a video call</h3><p>Calls use Diamonds, bought on our website or through Google Play. Billing is per minute, measured by our servers, and stops when the call ends.</p></div>
+    <div class="card"><div class="num">3</div><h3 class="h3">Start a video call</h3><p>Calls use Diamonds, bought through Google Play in the Dashuri Android app. Billing is per minute, measured by our servers, and stops when the call ends.</p></div>
   </div>
 </div></section>
 
@@ -84,7 +84,7 @@ function home(site) {
 <section class="section"><div class="wrap">
   <div class="section-head"><p class="eyebrow">Questions</p><h2 class="h2">Frequently asked</h2></div>
   <details class="faq"><summary>Who can use Dashuri?</summary><p>Adults aged 18 or older in India with a mobile number. Anyone under 18 is not allowed.</p></details>
-  <details class="faq"><summary>What are Diamonds?</summary><p>Diamonds are the in-app currency for video calls. You buy them on our website (UPI, cards, netbanking) or through Google Play in the Android app. They have no cash value and can’t be transferred.</p></details>
+  <details class="faq"><summary>What are Diamonds?</summary><p>Diamonds are the in-app currency for video calls. You buy them through Google Play in the Dashuri Android app. They have no cash value and can’t be transferred.</p></details>
   <details class="faq"><summary>How much does a call cost?</summary><p>Each host sets a rate in Diamonds per minute, and you see it before you call. You pay only for the time the call is connected.</p></details>
   <details class="faq"><summary>Are calls recorded?</summary><p>No. Dashuri does not record call audio or video. For safety, still frames from the first minutes of a call may be checked automatically. See the <a href="/privacy/">Privacy Policy</a>.</p></details>
   <details class="faq"><summary>How do I delete my account?</summary><p>In the app, go to Settings › Delete account. You can also ask by email. See <a href="/delete-account/">Delete your account</a>.</p></details>
@@ -224,6 +224,8 @@ function about(site) {
 
 // Economy V2 packs, as in supabase/migrations/20261210000300_economy_v2.sql
 // (economy.diamond_packages): [label, direct_diamonds, diamonds (Google Play), price in rupees].
+// direct_diamonds is kept for when website payments return; it is not shown
+// while Dashuri sells through Google Play only (Stage G, 10 Dec 2026).
 // Keep in step with that table; the API is the source of truth at checkout.
 const packs = [
   ['Mini', 1200, 1020, 19],
@@ -240,7 +242,7 @@ const num = (n) => n.toLocaleString('en-IN');
 
 function pricing(site) {
   const rows = packs
-    .map(([name, direct, play, r]) => `<tr><th scope="row">${name}</th><td>${inr(r)}</td><td>${num(direct)} Diamonds</td><td>${num(play)} Diamonds</td></tr>`)
+    .map(([name, , play, r]) => `<tr><th scope="row">${name}</th><td>${inr(r)}</td><td>${num(play)} Diamonds</td></tr>`)
     .join('');
   return `
 <section class="doc"><div class="wrap">
@@ -248,10 +250,10 @@ function pricing(site) {
   <h1>Simple, clear pricing</h1>
   <p class="lead">Dashuri has no subscription and no joining fee. You buy Diamonds, then pay for video calls by the minute.</p>
   <h2>Diamond packs</h2>
-  <table><thead><tr><th scope="col">Pack</th><th scope="col">Price (INR, incl. taxes)</th><th scope="col">Diamonds, paying directly (UPI, cards, netbanking)</th><th scope="col">Diamonds through Google Play</th></tr></thead><tbody>${rows}</tbody></table>
-  <p class="muted">Google Play purchases credit fewer Diamonds for the same price because Google charges a fee on in-app purchases.</p>
-  <p class="muted">Prices are in Indian rupees and include applicable taxes. Payment is made securely at checkout and the exact amount is shown before you pay. Diamonds are digital: they are credited to your wallet instantly and have no cash value.</p>
-  <div class="actions"><a class="btn btn-primary" href="${withApp ? '/app/buy' : '/buy/'}">Buy Diamonds</a></div>
+  <table><thead><tr><th scope="col">Pack</th><th scope="col">Price (INR, incl. taxes)</th><th scope="col">Diamonds</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="muted">Diamonds are bought through Google Play in the Dashuri Android app. Payments on this website are paused.</p>
+  <p class="muted">Prices are in Indian rupees and include applicable taxes. Google Play shows the exact amount before you pay. Diamonds are digital: they are credited to your wallet instantly and have no cash value.</p>
+  <div class="actions">${download(site)}</div>
   <h2>What a call costs</h2>
   <p>Each host sets a rate in Diamonds per minute, shown on their profile before you call. You pay only for the time the call is connected; calls that never connect are not charged.</p>
   <h2>Related policies</h2>
@@ -262,23 +264,13 @@ function pricing(site) {
 const withApp = process.env.WITH_APP === '1';
 
 function buy(site) {
-  if (!withApp) {
-    return `
-<section class="doc"><div class="wrap">
-  <p class="eyebrow">Buy Diamonds</p>
-  <h1>Web checkout coming soon</h1>
-  <p class="lead">Buying Diamonds on the website is not available yet. For now, use the Dashuri app.</p>
-  <p>Diamonds are currently bought through Google Play in the app. See the <a href="/pricing/">Pricing page</a> for the packs, and the <a href="/refunds/">Billing &amp; Refunds Policy</a> for how purchases and refunds work.</p>
-  <p class="muted">Questions? Email <a href="mailto:${site.supportEmail}">${site.supportEmail}</a> or call ${site.supportPhone}.</p>
-</div></section>`;
-  }
   return `
 <section class="doc"><div class="wrap">
   <p class="eyebrow">Buy Diamonds</p>
-  <h1>Buy Diamonds</h1>
-  <p class="lead">Sign in to the Dashuri web app to see the Diamond packs and the payment methods available to you.</p>
-  <div class="actions"><a class="btn btn-primary" href="/app/buy">Open Buy Diamonds</a></div>
-  <p>You can also buy Diamonds through Google Play in the Android app. See the <a href="/pricing/">Pricing page</a> for the packs, and the <a href="/refunds/">Billing &amp; Refunds Policy</a> for how purchases and refunds work.</p>
+  <h1>Buy Diamonds in the app</h1>
+  <p class="lead">Diamonds are sold through Google Play in the Dashuri Android app. Payments on this website are paused.</p>
+  <div class="actions">${download(site)}</div>
+  <p>See the <a href="/pricing/">Pricing page</a> for the packs, and the <a href="/refunds/">Billing &amp; Refunds Policy</a> for how purchases and refunds work. If you bought Diamonds on this website earlier, they stay in your wallet, and you can see those purchases in <a href="${withApp ? '/app/purchases' : '/refunds/'}">${withApp ? 'Your purchases' : 'the Billing &amp; Refunds Policy'}</a>.</p>
   <p class="muted">Questions? Email <a href="mailto:${site.supportEmail}">${site.supportEmail}</a> or call ${site.supportPhone}.</p>
 </div></section>`;
 }
@@ -298,7 +290,7 @@ export function pages(site) {
     { path: '/', title: 'Home', description: 'One-to-one video calls with hosts, for adults in India. See the price before you call; pay only for the minutes you talk.', body: home(site) },
     { path: '/about/', title: 'About us', description: 'About Dashuri: one-to-one video calls with hosts for adults in India, with clear pricing and safety built in.', body: about(site) },
     { path: '/pricing/', title: 'Pricing', description: 'Dashuri Diamond packs and call pricing in Indian rupees. No subscriptions; pay only for the minutes you talk.', body: pricing(site) },
-    { path: '/buy/', title: 'Buy Diamonds', description: 'Buy Diamonds for Dashuri video calls on the web or in the Android app.', body: buy(site) },
+    { path: '/buy/', title: 'Buy Diamonds', description: 'Buy Diamonds for Dashuri video calls through Google Play in the Android app.', body: buy(site) },
     { path: '/hosts/', title: 'Become a host', description: 'Host video calls on Dashuri on your own schedule and earn Beans for every minute.', body: hosts(site) },
     { path: '/safety/', title: 'Safety', description: 'How Dashuri keeps calls safe: adults only, ID-checked hosts, reporting, blocking and automatic safety checks.', body: safety(site) },
     { path: '/contact/', title: 'Contact', description: 'Contact Dashuri support, raise a complaint or report a safety concern.', body: contact(site) },

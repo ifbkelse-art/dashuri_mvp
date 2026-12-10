@@ -94,7 +94,7 @@ export function Buy({ openCheckout = defaultOpenCheckout }: { openCheckout?: Ope
     } catch (e) {
       if (!keepKeyAfter(e)) attempt.current = null;
       setErr(e instanceof ApiError && e.code === 'alternative_billing_required'
-        ? 'Website payments are switched off right now. Please try again later.'
+        ? 'Website payments are paused. Diamonds are sold in the Dashuri Android app through Google Play.'
         : describeError(e));
       setBusy(null);
       return;
@@ -158,7 +158,7 @@ export function Buy({ openCheckout = defaultOpenCheckout }: { openCheckout?: Ope
           const open = p.rails.includes('razorpay') && !!p.direct_checkout;
           return (
             <>
-              {!open && <div className="banner info" role="status">Online payment is not available right now. Please try again later.</div>}
+              {!open && <div className="banner info" role="status">Website payments are paused. Diamonds are sold in the Dashuri Android app through Google Play.</div>}
               <ul className="grid packs">
                 {p.items.map((i) => {
                   const bonus = bonusPercent(i, p.items);

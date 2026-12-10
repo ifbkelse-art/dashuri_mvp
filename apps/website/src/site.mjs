@@ -48,9 +48,10 @@ export const site = {
 
   // Policy version shown on every policy page. Bump both on any change and
   // tell users in the app (Terms §17).
-  policyVersion: '1.3',
+  policyVersion: '1.4',
   // 1.3: direct Razorpay payments, refund-on-request terms, Razorpay and
-  // Firebase as processors. Set to the day it goes live.
+  // Firebase as processors. 1.4: Google Play only; website (Razorpay)
+  // payments paused, earlier ones still honoured. Set to the day it goes live.
   effectiveDate: '10 December 2026',
 };
 

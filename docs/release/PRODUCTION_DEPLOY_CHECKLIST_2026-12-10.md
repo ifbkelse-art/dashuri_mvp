@@ -223,6 +223,36 @@ Gaps:
 
 The decision on remediation is the founder's. Nothing is changed until it is approved.
 
+**Stage G decision, 10 Dec 2026 (founder): CLOSED, "Yes, that model".**
+- **Production ships +32, not +31.** +31 must never be promoted to production.
+- **Inside the Android app:** Google Play Billing only. `DASHURI_USER_CHOICE_BILLING` stays `false`, so the in-app Razorpay option is hidden.
+- **On the website:** Razorpay stays fully live on `dashuri.in` (`RAZORPAY_ENABLED=true`, `RAZORPAY_WEB_CHECKOUT_ENABLED=true`). Dual billing is preserved across the two channels.
+- **No steering:** the app must not link to the website or promote it for purchases. Checked 10 Dec: the app has no such links or text.
+- **Later:** user choice billing is switched on only after enrolment. That needs an organisation (D-U-N-S) account and a separate approval.
+- No code or config was changed by this decision.
+
+**Stage G, revised founder decision (10 Dec 2026, later the same day; supersedes "Yes, that model" above):**
+- Android uses Google Play Billing **exclusively**.
+- Razorpay is **disabled, not deleted**, and it is disabled on the website too.
+- To be reconsidered after D-U-N-S and organisation-account eligibility.
+- Design and switch: `docs/engineering/PLAY_BILLING_ONLY_MODE.md`.
+
+Implementation, local only (not committed or deployed):
+- **Backend:** neutral refusal message in `gateway.go`. New integration tests in `money_play_only_integration_test.go`.
+- **Website:** `Buy.tsx` says website payments are paused, with tests.
+- **Flutter:** no-fallback test.
+
+Status: **PARTIAL**. Still open:
+- **G-P1: DONE, 10 Dec 2026 ~18:35 IST (founder: "Approve the switch").**
+  - New revision `dashuri-api-00038-don` (tag `playonly`), created with no traffic. It uses the same image as `00036-laf` and changes only `RAZORPAY_WEB_CHECKOUT_ENABLED=false`.
+  - Unchanged: `RAZORPAY_ENABLED=true`, `PLAY_ALT_BILLING_ENABLED=false`, `CASHFREE_ENABLED=false`.
+  - Smoke test: `/readyz` 200. The only warnings were my own unauthenticated probes (401).
+  - Traffic then moved to 100% on `00038-don`. `/readyz` returns 200 on run.app and on dashuri.in/api.
+  - **Rollback:** `gcloud run services update-traffic dashuri-api --region asia-south1 --project dashuri-prod --to-revisions dashuri-api-00036-laf=100`. Revisions `00036-laf` (`audit`) and `00034-wex` (`econv2`) are kept.
+- **G-P2: DONE, 10 Dec 2026 (founder: "Approved, uploading").** The Play-only wording is applied to the home page, FAQ, pricing (the direct column is hidden), the Buy page, Terms §3 and Refunds. Policy version is 1.4, effective 10 December 2026. The founder is uploading the `dist` build to Netlify.
+- **G-P3:** commit, push and green CI.
+- **G-P4:** the +32 build and Stage L check (L1: Play only).
+
 ## Stage H: Google Cloud Monitoring scheduler alert (PROD)
 
 Run this only after F2 passes. Otherwise the alert fires falsely.
@@ -231,6 +261,12 @@ Run this only after F2 passes. Otherwise the alert fires falsely.
 |---|---|---|---|
 | H1 | `scripts/prod-alerts-setup.sh <current alert address>` (the existing channel is found by name and reused) | `log metric created: dashuri_jobs_tick`, `policy created: Dashuri jobs tick stopped`; nothing duplicated. About $0.10/month. | Monitoring → Alerting → "Dashuri jobs tick stopped" → Delete; Logging → Log-based metrics → `dashuri_jobs_tick` → Delete. |
 | H2 | READ: Monitoring → Alerting → that policy | Condition chart shows tick data; state OK. | — |
+
+**Stage H result, 10 Dec 2026 (founder approved): COMPLETE.**
+- **H1:** `scripts/prod-alerts-setup.sh` reused channel "Dashuri alerts email" and uptime check `api-readyz-RjmNpEv3Wsw`. It created log metric `dashuri_jobs_tick` and policy **"Dashuri jobs tick stopped"** (`alertPolicies/1891334395866969803`; absence for 900 s; 1 channel). The existing policies "Dashuri API is down" and "Dashuri production errors" are unchanged.
+- **H2:** pre-check: 10 ticks in the last 10 minutes on `00036-laf` (100 %). The metric received its first data points within about 2 minutes, so the policy sees tick data.
+- **Found:** Cloud Run still has 0 % tagged revisions `vpctest` (00026), `rzplive` (00028), `payouts` (00030) and `moneyfix` (00032), all reachable by their tag URLs. Revisions 00032 and older do not match the Economy V2 database.
+  - **Proposal (separate approval):** remove those four tags. Keep `econv2` (00034-wex, the rollback target) and `audit` (00036-laf).
 
 ## Stage I: controlled alert tests (the scheduler is never paused)
 
@@ -242,6 +278,20 @@ Run this only after F2 passes. Otherwise the alert fires falsely.
 | I4 | UptimeRobot path: add a temporary monitor on `https://dashuri-api-72063431127.asia-south1.run.app/alert-test-404` (always 404) | "Down" alert by email and app push within about 5 minutes. | **Delete** the temporary monitor. |
 
 These tests touch only the dedicated test checks. The production scheduler, jobs and checks keep running.
+
+**Stage I result, 10 Dec 2026 (founder approved): COMPLETE.** All test notifications were received (founder confirmed).
+- **I1:** Google Monitoring "Dashuri alerts email": test notification received.
+- **I2:** Healthchecks `dashuri-alert-test`.
+  - A fail ping was sent at 11:11 UTC and the DOWN email arrived.
+  - A recovery ping was sent at 11:12 UTC and the UP message arrived.
+  - The ping key was read from Secret Manager `healthchecks-ping-key` and never printed.
+  - The test check is to be left **paused**.
+- **I3:** Healthchecks integrations: a test message was received on each.
+- **I4:** UptimeRobot "Dashuri API + database" **Test Notification** was received (email and app). This replaced the temporary 404 monitor, so no extra monitor was created.
+- **Not touched:** the production scheduler, jobs, checks and monitors.
+- **UptimeRobot incident, 9 Dec ~18:14 UTC (3 m 28 s):**
+  - It happened during that night's Razorpay-live deploy: revision `00027-duj` failed to start, and `00028-fam` took over.
+  - It is not a current fault. No `/readyz` failures are logged since.
 
 ## Stage J: Android +32 build (LOCAL)
 
@@ -262,7 +312,7 @@ Use `docs/release/Dashuri_two_phone_checklist_+31.pdf`, plus:
 
 | # | Check | Expected |
 |---|---|---|
-| L1 | Buy Diamonds on +32 | Both choices offered: Google Play and Razorpay (dual billing). Exact expected screens are set after the Stage G review. |
+| L1 | Buy Diamonds on +32 | Only Google Play Billing is offered in the app (no Razorpay tab, no website link), per the Stage G decision. Razorpay is checked separately on dashuri.in. |
 | L2 | ₹19 `diamonds_1020`, a **real** Google account | 1,020 Diamonds credited once. |
 | L3 | Same purchase from a **licence-tester** account | "This was a Google Play test purchase, so no Diamonds were added. You were not charged." No change to the balance. |
 | L4 | Call A → B and a 10-Diamond gift | A −10 Diamonds, B +6 Beans; call billing as before. |

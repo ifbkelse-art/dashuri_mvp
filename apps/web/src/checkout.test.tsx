@@ -47,12 +47,14 @@ describe('Buy Diamonds (website, Razorpay)', () => {
   });
   it('offers no payment when the server has website checkout off', async () => {
     buyPage({ packages: async () => ({ ...ON, direct_checkout: null }) });
-    expect(await screen.findByText(/not available right now/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Website payments are paused/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Buy / })).toBeNull();
+    expect(screen.queryByText(/Payments are processed by Razorpay/)).toBeNull();
   });
   it('offers no payment when Razorpay is not a rail', async () => {
     buyPage({ packages: async () => ({ ...ON, rails: ['google_play'] }) });
-    expect(await screen.findByText(/not available right now/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Website payments are paused/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Buy / })).toBeNull();
   });
   it('success: creates a web order, opens Checkout, has the server verify, then shows the result', async () => {
     const createOrder = vi.fn().mockResolvedValue(order());
@@ -126,7 +128,7 @@ describe('Buy Diamonds (website, Razorpay)', () => {
   it('server switched web checkout off between page load and click', async () => {
     buyPage({ createOrder: vi.fn().mockRejectedValue(new ApiError(409, 'alternative_billing_required', 'x')) });
     await userEvent.click(await screen.findByRole('button', { name: /Buy 70,490 Diamonds/ }));
-    expect(await screen.findByText(/switched off right now/)).toBeInTheDocument();
+    expect(await screen.findByText(/Website payments are paused/)).toBeInTheDocument();
   });
   it('page refresh: a remembered order is offered for a status check', async () => {
     rememberOrder('ord_9', 'me');

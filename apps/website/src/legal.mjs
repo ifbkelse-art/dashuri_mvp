@@ -47,7 +47,7 @@ export const legalPages = [
 <ul>
 <li>Diamonds are a virtual item used to pay for video calls on Dashuri. They are a limited, personal, non-transferable licence to use a feature of the Service. They are not money, a deposit, a wallet balance, a prepaid payment instrument or property, and they have no cash value.</li>
 <li>Diamonds cannot be sold, exchanged, gifted to other users, withdrawn or redeemed for cash, except where the law requires a refund.</li>
-<li>Diamonds can be bought in two ways, at the price shown before you pay, which includes applicable taxes: (a) paying directly on our website (and in the app where offered) through our payment partner Razorpay Software Private Limited, using UPI, cards, netbanking or wallets; or (b) through Google Play in the Android app, where Google Play’s terms also apply. The number of Diamonds each pack gives for each way of paying is shown on our <a href="/pricing/">Pricing page</a> and before you pay. Diamonds are added only after the payment is confirmed, and each purchase is credited once.</li>
+<li>Diamonds are bought through Google Play in the Dashuri Android app, at the price shown before you pay, which includes applicable taxes; Google Play’s terms also apply. Paying directly on our website through our payment partner Razorpay Software Private Limited is paused; Diamonds bought that way earlier stay valid and are handled under the <a href="/refunds/">Diamonds, Billing &amp; Refunds Policy</a>. The number of Diamonds each pack gives is shown on our <a href="/pricing/">Pricing page</a> and before you pay. Diamonds are added only after the payment is confirmed, and each purchase is credited once.</li>
 <li>Purchased Diamonds do not expire while your account is open. Promotional Diamonds that we give for free expire 30 days after we give them. When you spend Diamonds, promotional Diamonds are used first.</li>
 <li>The full rules on charging, failed calls and refunds are in the <a href="/refunds/">Diamonds, Billing &amp; Refunds Policy</a>.</li>
 </ul>`],
@@ -226,7 +226,7 @@ export const legalPages = [
     title: 'Diamonds, Billing & Refunds Policy',
     summary: 'How Diamond purchases, call charges, failed calls and refunds work.',
     sections: [
-      ['Buying Diamonds', '<p>Diamonds are sold in packs, either by paying Razorpay directly or through Google Play (see the <a href="/pricing/">Pricing page</a>). The price shown before you pay includes applicable taxes. Diamonds are added only after Razorpay or Google Play confirms the payment, and each purchase is credited once. Your wallet shows every purchase.</p>'],
+      ['Buying Diamonds', '<p>Diamonds are sold in packs through Google Play in the Dashuri Android app (see the <a href="/pricing/">Pricing page</a>). The price shown before you pay includes applicable taxes. Diamonds are added only after Google Play confirms the payment, and each purchase is credited once. Your wallet shows every purchase.</p><p>Paying directly on our website through Razorpay is paused. Diamonds bought that way earlier stay in your wallet, and the refund terms below still apply to those payments.</p>'],
       ['How calls are charged', `
 <ul>
 <li>The host’s price in Diamonds per minute is shown before you call and is fixed for that call.</li>
@@ -238,7 +238,7 @@ export const legalPages = [
 <ul>
 <li>Refunds are not automatic. Diamonds are digital goods credited immediately, so a purchase is final once they are in your wallet, except as set out below.</li>
 <li>We refund a purchase if Diamonds were not credited, if you were charged more than once, or if the law requires it. To ask, email <a href="mailto:{email}">{email}</a> within 7 days of the payment with your order ID and proof of payment (for example the UPI reference or a bank statement). We review every request and reply within 7 working days.</li>
-<li>Direct (Razorpay) payments: approved refunds go back to the original payment method through Razorpay, usually within 5–7 working days after approval.</li>
+<li>Earlier direct (Razorpay) payments on our website: approved refunds go back to the original payment method through Razorpay, usually within 5–7 working days after approval.</li>
 <li>Google Play purchases: within 48 hours you can also ask Google Play for a refund from your Google Play order history. After that, email us with your Google Play order number. Approved refunds are paid through Google Play.</li>
 <li>We do not refund Diamonds already spent on calls that took place. When a purchase is refunded or charged back, the unspent Diamonds from it are removed from your wallet. Repeated refund or chargeback abuse may lead to account restrictions.</li>
 </ul>`],

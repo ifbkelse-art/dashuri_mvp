@@ -193,3 +193,56 @@ Read-only check through the Identity Toolkit and Firebase Management APIs:
 | B8 | Canonical origin and `help` redirect | Claude | FIXED 10 Dec, uncommitted: origin `https://dashuri.in`, `help.dashuri.in/*` → `/contact/` (301), plus `sitemap.xml` and `robots.txt` (`/app/` not indexed) |
 | B9 | Per-IP OTP limit behind the Netlify proxy | Decision (backend change) | P2, not blocking launch |
 | B10 | Raise DNS TTLs to 3600 | Founder (Hostinger) | After 1–2 stable days |
+
+## 16. Deployment artifact verification (10 Dec 2026, commit `58ed06a`)
+
+The artifact was built from a clean tree (website and web app sources identical to `58ed06a` and `origin/main`; CI run 48519555607 green). It has **not** been uploaded.
+
+- **Build:** `cd apps/website && node build-with-app.mjs` → exit 0.
+  - Site: 19 pages built, and `check.mjs --production` passes.
+  - App: `tsc` OK; Vite 153 modules. One warning: the main JS chunk is 508 KB (136 KB gzip, Firebase SDK). This affects performance only.
+- **Artifact:** `apps/website/dist`, 728 KB, 30 files.
+  - 19 site pages plus `404.html`, `styles.css`, `favicon.svg`, `robots.txt`, `sitemap.xml` (18 URLs), `_headers`, `_redirects`.
+  - The app: `app/index.html`, `app/manifest.webmanifest`, and `app/assets/` (2 JS files, 1 CSS file).
+  - No source maps, dotfiles, `.env`, `.md`, `.patch`, `.log` or TypeScript files.
+- **Links:** 629 local `href`/`src` references checked, 0 broken.
+- **Pricing:** the 8 rows on `/pricing/` match production `economy.diamond_packages` (active rows, read-only query) exactly: price, direct Diamonds and Google Play Diamonds.
+- **Policy:** Terms, Refunds and Privacy show "Version 1.3 · Effective 10 December 2026". **The date must equal the go-live day.** If the upload is not on 10 Dec 2026, change `effectiveDate` in `apps/website/src/site.mjs` first (founder's approval) and rebuild.
+- **Baked config (bundle):**
+  - `VITE_API_BASE_URL=/api`, with `_redirects` proxying to the prod run.app URL.
+  - Production Supabase URL and publishable key.
+  - Firebase: project `dashuri-prod`, auth domain `dashuri-prod.firebaseapp.com`, App ID `…:web:13b0ce…`, browser key (public).
+  - Not baked: Razorpay key (it comes from the API per order), `API_PROXY_TARGET` or `DEV_API_TARGET`.
+- **Absent from the bundle:** PayU, demo checkout, dev Supabase/project/API hosts, `rzp_live_`/`rzp_test_` strings, secrets, `sourceMappingURL`. Two `localhost` strings are library defaults (supabase-js, Firebase popup), not configuration.
+- **Production API (read-only):**
+  - Revision `00036-laf` at 100%; `readyz` 200 directly and through the local proxy emulation.
+  - `RAZORPAY_ENABLED=true`, `RAZORPAY_WEB_CHECKOUT_ENABLED=true`, `PLAY_ALT_BILLING_ENABLED=false`, `FIREBASE_PROJECT_ID=dashuri-prod`.
+  - Razorpay key secret and webhook secret come from Secret Manager.
+  - `RAZORPAY_KEY_ID` equals the dashboard's live key.
+- **Firebase:**
+  - `dashuri.in` is an authorized domain.
+  - The browser key is restricted: a request with Referer `https://dashuri.in/` is allowed; another site is denied.
+- **Local smoke test:** `dist` served by a Netlify-like server (same `_headers` CSP, `/app/*` fallback, `/api` proxy, GET only).
+  - `/`, `/pricing/`, `/terms/`, `/app/`, `/app/buy` and deep `/app/…` all return 200.
+  - `/app/buy` shows the sign-in page, with no CSP errors.
+  - No code was sent and no order was created.
+- **P3 (pre-existing, not blocking):** `/app/assets/*` also matches `/app/*`. Netlify then sends both `Cache-Control` values, so long caching of hashed assets may not apply. This is performance only.
+- **Note:** `OTP_UNLIMITED_NUMBERS` on prod holds one reviewer number (Play review). It bypasses the API's daily SMS limit only; Firebase still sends real SMS to it.
+
+## 17. Dev webhook on the live Razorpay account: inspection (10 Dec 2026, read-only)
+
+These facts come from Cloud Run request logs (dashuri-dev, last 40 days) and read-only queries of `finance.webhook_events` in the dev and prod databases.
+
+- **Dev requests:** the dev API (`dashuri-api-n5foxjcqja-el.a.run.app`, test keys `rzp_test_`) received 17 webhook requests: 1 Dec (3 × 200, 1 × 401), 9 Dec (6 × 200) and 10 Dec (7 × 200).
+- **Dev test payments:** 2 orders (1 Dec ₹99, 9 Dec ₹1) exist only in dev and were applied there. These came through the Test Mode webhook, as `docs/payments/RAZORPAY.md` describes.
+- **Live payments reaching dev:** 3 orders (10 Dec: one ₹1, two ₹19) exist in **prod**, and their events were *also* delivered to dev. Dev accepted the signatures (HTTP 200), stored the events, and marked them `ignored`, since there is no matching order in dev, so dev credited nothing. One live `payment.failed` event (₹19) was stored the same way.
+  - **Consequence:** live payment event payloads, which can include the payer's email and phone, are being copied into the dev database. They have no effect on money.
+- **Dependencies:** nothing depends on the live-mode dev webhook.
+  - Dev testing uses Test Mode payments, which Razorpay sends only to Test Mode webhooks.
+  - The repo's references to the dev URL are the scheduler and Firebase functions, not Razorpay.
+- **Recommendation (founder's decision, production change):** disable, don't delete, the live-mode webhook for the dev URL.
+  - First confirm in Razorpay with **Test Mode on → Webhooks** that a test-mode dev webhook exists, so dev testing keeps working.
+  - Leave the prod webhook untouched.
+  - Optionally, later, delete the 4 copied live events' payloads from the dev database (a separate approval).
+
+**Update, 10 Dec 2026:** Razorpay verified `https://dashuri.in` ("Your website has been successfully verified"). `dashuri.netlify.app` stays approved. No new key is needed: the live key `rzp_live_UA2YMveAA8EYcP` (generated 9 Dec) works for all approved sites and is already in production. Still open: the founder's optional ₹19 live payment on dashuri.in, then removing reviewer number …00101.

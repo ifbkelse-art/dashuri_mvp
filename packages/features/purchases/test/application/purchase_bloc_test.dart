@@ -265,6 +265,10 @@ void main() {
       expect(s.failure, const PlatformFailure(code: 'BillingResponse.error'));
       store.add(const PurchaseCancelled('dia_1199'));
       await b.stream.firstWhere((s) => s.status == PurchaseStatus.ready);
+      // No fallback: a failed or cancelled Play purchase never starts a
+      // Razorpay order or checkout.
+      verifyNever(() => create(any()));
+      verifyNever(() => open(any()));
       await b.close();
     });
 

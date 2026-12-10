@@ -91,9 +91,14 @@ func (s *Service) CreateGatewayOrder(ctx context.Context, p auth.Principal, in C
 			return GatewayOrder{}, apperr.Unavailable("alt_billing_disabled", "alternative billing is not enabled")
 		}
 	default:
+		// RAZORPAY_WEB_CHECKOUT_ENABLED=false is the Google Play Billing-only
+		// mode: no new direct Razorpay order from any client (website, any
+		// app build, or a hand-made request). RAZORPAY_ENABLED stays true so
+		// orders created before the switch still verify, credit, refund and
+		// reconcile. The code is kept stable for the website and older apps.
 		if !s.deps.WebCheckout {
 			return GatewayOrder{}, apperr.BusinessRule("alternative_billing_required",
-				"in the Android app, choose the alternative payment method in Google Play's payment choice screen")
+				"direct payments are switched off; buy Diamonds in the Dashuri Android app with Google Play")
 		}
 	}
 	pkg, err := s.pkg(ctx, in.ProductId)
