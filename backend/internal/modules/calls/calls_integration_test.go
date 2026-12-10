@@ -116,7 +116,9 @@ func (r *terminations) record(_ context.Context, id string) {
 
 func setup(t *testing.T) env {
 	api, admin := pgtest.Pools(t)
-	e := env{api: api, admin: admin, video: &fakeVideo{}, clock: &testClock{t: time.Now().UTC()}, ledger: postgres.LedgerStore{Pool: api},
+	// Microseconds: Postgres stores no finer, and Linux (CI) clocks have
+	// nanoseconds, which made StartedAt.Equal(t0) fail there.
+	e := env{api: api, admin: admin, video: &fakeVideo{}, clock: &testClock{t: time.Now().UTC().Truncate(time.Microsecond)}, ledger: postgres.LedgerStore{Pool: api},
 		terminated: &terminations{}, events: &published{}}
 	e.svc = calls.NewService(calls.Deps{
 		Rules: economy.Founder(), Video: e.video, Clock: e.clock, ProviderName: "stream", APIKey: "pk",
