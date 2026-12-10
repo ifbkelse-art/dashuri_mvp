@@ -69,3 +69,34 @@ func TestJobRunsClaimOnceAcrossInstances(t *testing.T) {
 		t.Fatalf("runs=%d failures=%d ok=%v err=%v", runs, failures, ok, lastErr)
 	}
 }
+
+// Failing lists only the named jobs whose latest run failed: a later good
+// run clears it, and jobs outside the list (retired names) are ignored.
+func TestJobRunsFailing(t *testing.T) {
+	api, _ := pgtest.Pools(t)
+	ctx := context.Background()
+	repo := postgres.JobRunsRepo{Pool: api}
+	suffix := pgtest.UUID()[:8]
+	good, bad, retired := "ok-"+suffix, "bad-"+suffix, "old-"+suffix
+	now := time.Now().UTC()
+	for _, n := range []string{good, bad, retired} {
+		if _, err := repo.Claim(ctx, n, now, now.Add(-time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = repo.Finish(ctx, good, now, nil, time.Second)
+	_ = repo.Finish(ctx, bad, now, errors.New("boom"), time.Second)
+	_ = repo.Finish(ctx, retired, now, errors.New("boom"), time.Second)
+	got, err := repo.Failing(ctx, []string{good, bad})
+	if err != nil || len(got) != 1 || got[0] != bad {
+		t.Fatalf("failing %v %v", got, err)
+	}
+	later := now.Add(2 * time.Minute)
+	if _, err := repo.Claim(ctx, bad, later, later.Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	_ = repo.Finish(ctx, bad, later, nil, time.Second)
+	if got, err := repo.Failing(ctx, []string{good, bad}); err != nil || len(got) != 0 {
+		t.Fatalf("after a good run: %v %v", got, err)
+	}
+}

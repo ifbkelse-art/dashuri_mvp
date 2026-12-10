@@ -22,6 +22,7 @@ import (
 	"dashuri/backend/internal/platform/clock"
 	"dashuri/backend/internal/platform/config"
 	"dashuri/backend/internal/platform/db"
+	"dashuri/backend/internal/platform/healthping"
 	"dashuri/backend/internal/platform/logging"
 	"dashuri/backend/internal/wiring"
 )
@@ -81,6 +82,7 @@ func withJobs(cfg config.Config, pool *pgxpool.Pool, api http.Handler) http.Hand
 			Config: cfg, Pool: pool, Tx: db.TxManager{Pool: pool}, Rules: economy.Founder(), Clock: clock.System{},
 			Realtime: supabase.Publisher{BaseURL: cfg.SupabaseURL, APIKey: cfg.RealtimeAPIKey},
 			HTTP:     &http.Client{Timeout: 15 * time.Second},
+			Health:   healthping.New(cfg.HealthchecksPingKey),
 		},
 		Claims: postgres.JobRunsRepo{Pool: pool},
 		Budget: jobs.TickBudget,

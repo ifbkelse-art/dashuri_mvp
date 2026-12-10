@@ -20,6 +20,23 @@ func TestHealthz(t *testing.T) {
 	}
 }
 
+// /readyz is polled by public uptime monitors: it answers with a status code
+// only (200 ready, 503 not), no body, no error text and no infrastructure
+// headers, and it needs no token.
+func TestReadyzRevealsNothing(t *testing.T) {
+	h := New(config.Config{Env: "development"}, nil) // no database: 503
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if rr.Code != http.StatusServiceUnavailable || rr.Body.Len() != 0 {
+		t.Fatalf("readyz %d body %q", rr.Code, rr.Body.String())
+	}
+	for k := range rr.Header() {
+		if k != "X-Request-Id" && k != "Vary" {
+			t.Errorf("unexpected header %s: %v", k, rr.Header()[k])
+		}
+	}
+}
+
 // Every user endpoint in the OpenAPI contract is mounted and refuses
 // requests without a token (401), proving routes exist and auth wraps them.
 func TestEveryContractRouteIsMountedAndAuthenticated(t *testing.T) {

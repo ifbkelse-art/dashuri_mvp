@@ -79,6 +79,10 @@ type Config struct {
 	// it on in production is refused by Validate (the server does not start),
 	// because a free test pack must never become withdrawable Beans.
 	PlayCreditTestPurchases bool
+	// HealthchecksPingKey (secret, Secret Manager healthchecks-ping-key)
+	// turns on dead-man-switch pings to Healthchecks.io, a monitoring path
+	// outside Google Cloud (internal/platform/healthping). Empty: off.
+	HealthchecksPingKey string
 	// Razorpay Payments: Diamond purchases (30 Nov 2026). Secrets come from
 	// Secret Manager; test keys (rzp_test_) outside production, live keys
 	// (rzp_live_) only in production.
@@ -252,6 +256,7 @@ func Load() (Config, error) {
 		PlayAltBillingEnabled:  getBool("PLAY_ALT_BILLING_ENABLED", false),
 		PlayAltBillingTaxBPS:   getNonNegativeInt64("PLAY_ALT_BILLING_TAX_BPS", 0),
 		RazorpayWebCheckout:    getBool("RAZORPAY_WEB_CHECKOUT_ENABLED", false),
+		HealthchecksPingKey:    get("HEALTHCHECKS_PING_KEY", ""),
 		PlayServiceFeeBPS:      getNonNegativeInt64("PLAY_SERVICE_FEE_BPS", 0),
 		RazorpayEnabled:        getBool("RAZORPAY_ENABLED", false),
 		RazorpayKeyID:          os.Getenv("RAZORPAY_KEY_ID"),

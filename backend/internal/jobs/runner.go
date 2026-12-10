@@ -21,6 +21,13 @@ type Claims interface {
 	Finish(ctx context.Context, name string, at time.Time, runErr error, took time.Duration) error
 }
 
+// FailingLister is implemented by Claims stores that can list the jobs whose
+// latest run failed (postgres.JobRunsRepo). Used for the external "jobs"
+// health check, which must not trust a successful tick alone.
+type FailingLister interface {
+	Failing(ctx context.Context, names []string) ([]string, error)
+}
+
 // Result is one job the runner looked at.
 type Result struct {
 	Name   string `json:"name"`

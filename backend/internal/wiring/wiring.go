@@ -13,6 +13,7 @@ import (
 	"dashuri/backend/internal/platform/clock"
 	"dashuri/backend/internal/platform/config"
 	"dashuri/backend/internal/platform/db"
+	"dashuri/backend/internal/platform/healthping"
 )
 
 // Publisher pushes server events to Realtime private channels.
@@ -30,4 +31,6 @@ type Env struct {
 	Clock    clock.Clock
 	Realtime Publisher
 	HTTP     *http.Client
+	// Health pings Healthchecks.io from scheduled jobs; nil = off.
+	Health *healthping.Pinger
 }

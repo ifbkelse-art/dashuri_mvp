@@ -30,6 +30,17 @@ func (r JobRunsRepo) Claim(ctx context.Context, name string, now, notBefore time
 	return err == nil, err
 }
 
+// Failing lists the jobs among names whose latest run failed.
+func (r JobRunsRepo) Failing(ctx context.Context, names []string) ([]string, error) {
+	rows, err := r.Pool.Query(ctx, `
+		select name from platform.job_runs
+		 where last_ok = false and name = any($1) order by name`, names)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // Finish records the outcome of the run.
 func (r JobRunsRepo) Finish(ctx context.Context, name string, at time.Time, runErr error, took time.Duration) error {
 	var msg *string

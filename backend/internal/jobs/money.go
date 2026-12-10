@@ -11,6 +11,7 @@ import (
 	"dashuri/backend/internal/app"
 	"dashuri/backend/internal/modules/purchases"
 	"dashuri/backend/internal/platform/apperr"
+	"dashuri/backend/internal/platform/healthping"
 	"dashuri/backend/internal/wiring"
 )
 
@@ -77,8 +78,10 @@ func ReconcileLedger(ctx context.Context, env wiring.Env) error {
 		"promotional_diamond_liability", rep.PromotionalDiamondLiability, "host_bean_liability", rep.HostBeanLiability,
 		"host_bean_liability_paise", rep.HostBeanLiabilityPaise, "discrepancies", rep.Discrepancies)
 	if rep.Discrepancies == 0 {
+		env.Health.Success(ctx, healthping.ReconLedger, "ledger balanced")
 		return nil
 	}
+	env.Health.Fail(ctx, healthping.ReconLedger, fmt.Sprintf("ledger drift: %d discrepancies; see audit ledger.drift_detected", rep.Discrepancies))
 	for _, d := range rep.DriftedAccounts {
 		slog.Error("ledger drift", "account_id", d.AccountID, "kind", d.Kind, "owner", d.Owner,
 			"projected", d.ProjectedValue, "posted", d.PostedValue)
@@ -156,6 +159,7 @@ func ReconcileGatewayPayments(ctx context.Context, env wiring.Env) error {
 		return skipUnavailable("reconcile-razorpay-payments", err)
 	}
 	logRecon("payments reconciliation", rep.RunID, rep.Checked, rep.Discrepancies, rep.NewFindings)
+	pingRecon(ctx, env, healthping.ReconPayments, rep.Checked, rep.Discrepancies, rep.NewFindings)
 	return nil
 }
 
@@ -170,6 +174,19 @@ func logRecon(msg, runID string, checked, discrepancies, newFindings int) {
 		return
 	}
 	slog.Info(msg, "run_id", runID, "checked", checked, "discrepancies", discrepancies)
+}
+
+// pingRecon reports a finished reconciliation run to its own external check:
+// down when the run found NEW problems, up otherwise (problems already open
+// are not new and do not alarm again). A run that did not happen sends
+// nothing, so the check goes late and alarms after its grace time.
+func pingRecon(ctx context.Context, env wiring.Env, check string, checked, discrepancies, newFindings int) {
+	body := fmt.Sprintf("checked %d, discrepancies %d, new findings %d", checked, discrepancies, newFindings)
+	if newFindings > 0 {
+		env.Health.Fail(ctx, check, body+": review in Dashuri Admin (Finance, Reconciliation)")
+		return
+	}
+	env.Health.Success(ctx, check, body)
 }
 
 // SyncPayouts repairs lost payout webhooks and lost create responses.
@@ -190,6 +207,7 @@ func ReconcilePayouts(ctx context.Context, env wiring.Env) error {
 		return skipUnavailable("reconcile-payouts", err)
 	}
 	logRecon("payouts reconciliation", rep.RunID, rep.Checked, rep.Discrepancies, rep.NewFindings)
+	pingRecon(ctx, env, healthping.ReconPayouts, rep.Checked, rep.Discrepancies, rep.NewFindings)
 	return nil
 }
 

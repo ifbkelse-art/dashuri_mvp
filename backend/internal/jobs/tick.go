@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"dashuri/backend/internal/platform/healthping"
 )
 
 // TickPath is called by Cloud Scheduler (OIDC token) once a minute.
@@ -72,7 +75,44 @@ func Handler(r Runner, auth PushAuth) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(map[string]any{"jobs": results})
+		reportHealth(req.Context(), r, ran)
 	})
+}
+
+// reportHealth sends the external (Healthchecks.io) pings after a tick:
+// the scheduler heartbeat, and separately whether every job's LATEST run
+// succeeded. A successful tick is not proof that all jobs pass: a daily job
+// that failed at 03:00 stays failing until its next good run. Bodies carry
+// job names and counts only.
+func reportHealth(ctx context.Context, r Runner, ran int) {
+	h := r.Env.Health
+	if h == nil {
+		return
+	}
+	h.Success(ctx, healthping.SchedulerTick, fmt.Sprintf("tick ok, %d jobs ran", ran))
+	lister, ok := r.Claims.(FailingLister)
+	if !ok {
+		return
+	}
+	list := r.Jobs
+	if list == nil {
+		list = All()
+	}
+	names := make([]string, 0, len(list))
+	for _, j := range list {
+		names = append(names, j.Name)
+	}
+	failing, err := lister.Failing(ctx, names)
+	if err != nil {
+		// No ping: the check goes late, then down, if this persists.
+		slog.WarnContext(ctx, "jobs health: listing failing jobs failed", "err", err)
+		return
+	}
+	if len(failing) > 0 {
+		h.Fail(ctx, healthping.Jobs, "failing jobs (latest run): "+strings.Join(failing, ", "))
+		return
+	}
+	h.Success(ctx, healthping.Jobs, fmt.Sprintf("all %d jobs: latest run ok", len(names)))
 }
 
 // Sweeper wraps the API: on API traffic it starts the fast sweeps in the

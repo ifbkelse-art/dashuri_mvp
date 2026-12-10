@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"dashuri/backend/internal/platform/clock"
+	"dashuri/backend/internal/platform/healthping"
 	"dashuri/backend/internal/wiring"
 )
 
@@ -80,6 +82,19 @@ func (m *memClaims) Finish(_ context.Context, name string, _ time.Time, err erro
 	defer m.mu.Unlock()
 	m.finished[name] = err
 	return nil
+}
+
+// Failing makes memClaims a FailingLister, like postgres.JobRunsRepo.
+func (m *memClaims) Failing(_ context.Context, names []string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []string
+	for _, n := range names {
+		if err, ok := m.finished[n]; ok && err != nil {
+			out = append(out, n)
+		}
+	}
+	return out, nil
 }
 
 func testJobs(calls *[]string) []Job {
@@ -235,5 +250,54 @@ func TestTickHeartbeatLogged(t *testing.T) {
 	}
 	if n := heartbeats(); n != 2 {
 		t.Fatalf("heartbeats %d, want 2 (one per authenticated tick)", n)
+	}
+}
+
+// External health checks (Healthchecks.io): the scheduler heartbeat is
+// reported apart from the jobs' own health, and a failing job turns only the
+// jobs check down, naming the job and nothing else.
+func TestTickReportsSchedulerAndJobsSeparately(t *testing.T) {
+	var mu sync.Mutex
+	pings := map[string]string{} // path -> body
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		pings[r.URL.Path] = string(b)
+		mu.Unlock()
+	}))
+	t.Cleanup(srv.Close)
+	pinger := &healthping.Pinger{Base: srv.URL, PingKey: "key", HTTP: srv.Client()}
+	now := time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC)
+	var calls []string
+
+	// One job panics: the tick itself still reached the API.
+	r := Runner{Env: wiring.Env{Clock: clock.Fixed{T: now}, Health: pinger}, Claims: newMem(), Jobs: testJobs(&calls), Budget: time.Minute}
+	Handler(r, fakeAuth{ok: true}).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, TickPath, nil))
+	if _, ok := pings["/key/dashuri-scheduler-tick"]; !ok {
+		t.Fatalf("no scheduler heartbeat: %v", pings)
+	}
+	if body, ok := pings["/key/dashuri-jobs/fail"]; !ok || body != "failing jobs (latest run): d-panics" {
+		t.Fatalf("jobs check not failed with the job name: %v", pings)
+	}
+	if _, ok := pings["/key/dashuri-jobs"]; ok {
+		t.Fatal("jobs check reported up while a job is failing")
+	}
+
+	// All jobs pass: the jobs check is up.
+	clear(pings)
+	r.Jobs, r.Claims = testJobs(&calls)[:3], newMem()
+	Handler(r, fakeAuth{ok: true}).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, TickPath, nil))
+	if _, ok := pings["/key/dashuri-jobs"]; !ok {
+		t.Fatalf("jobs check not reported up: %v", pings)
+	}
+	if _, ok := pings["/key/dashuri-jobs/fail"]; ok {
+		t.Fatal("jobs check failed with no failing job")
+	}
+
+	// A rejected (unauthenticated) call pings nothing.
+	clear(pings)
+	Handler(r, fakeAuth{}).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, TickPath, nil))
+	if len(pings) != 0 {
+		t.Fatalf("rejected tick pinged: %v", pings)
 	}
 }
