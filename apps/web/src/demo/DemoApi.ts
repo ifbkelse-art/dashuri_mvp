@@ -4,7 +4,7 @@
 import type { ApiClient } from '../lib/api';
 import { ApiError } from '../lib/api';
 import type {
-  AccountStatus, BlockedUser, ChatMessage, Consents, Conversation, HostDetail, MessagingPrivacy, PayUOrder, Profile, WalletEntry,
+  AccountStatus, BlockedUser, ChatMessage, Consents, Conversation, HostDetail, MessagingPrivacy, Profile, WalletEntry,
 } from '../lib/types';
 
 export const DEMO_CODE = '123456';
@@ -33,12 +33,12 @@ export const DEMO_PACKS = [
 interface Conv { id: string; peer: string; peerName: string; messages: ChatMessage[]; unread: number }
 interface State {
   signedIn: boolean; ageEligible: boolean; profile: Profile | null; rulesAccepted: boolean;
-  diamonds: number; entries: WalletEntry[]; orders: Record<string, PayUOrder>;
+  diamonds: number; entries: WalletEntry[];
   convs: Conv[]; blocked: BlockedUser[]; privacy: MessagingPrivacy; consents: Consents; deletionRequested: boolean;
 }
 
 const fresh = (): State => ({
-  signedIn: false, ageEligible: false, profile: null, rulesAccepted: false, diamonds: 0, entries: [], orders: {},
+  signedIn: false, ageEligible: false, profile: null, rulesAccepted: false, diamonds: 0, entries: [],
   convs: [], blocked: [], privacy: { who_can_message: 'everyone' }, consents: { analytics: false, marketing: false }, deletionRequested: false,
 });
 
@@ -141,31 +141,12 @@ export class DemoApi implements ApiClient {
     beans_on_hold: 0, beans_available: 0, beans_pending_payout: 0,
   }));
   walletEntries: ApiClient['walletEntries'] = () => this.tick(() => ({ items: [...this.s.entries].reverse(), next_cursor: null }));
-  packages = () => this.tick(() => ({ items: DEMO_PACKS, rails: ['demo'] }));
-
-  /** Demo checkout: creates a demo order. No payment provider is contacted. */
-  createPayUOrder: ApiClient['createPayUOrder'] = (productId) => this.tick(() => {
-    const p = DEMO_PACKS.find((x) => x.product_id === productId);
-    if (!p) throw new ApiError(404, 'product_unknown', 'Unknown package');
-    const order: PayUOrder = { order_id: `demo_${uid().slice(0, 12)}`, product_id: p.product_id, amount_paise: p.price_paise, diamonds: p.diamonds, state: 'created', diamonds_credited: 0 };
-    this.s.orders[order.order_id] = order;
-    return { order, action_url: '', fields: {} };
-  });
-  payuOrder: ApiClient['payuOrder'] = (id) => this.tick(() => {
-    const o = this.s.orders[id];
-    if (!o) throw new ApiError(404, 'not_found', 'Order not found');
-    return o;
-  });
-  /** Settles a demo order in the chosen state, the way the server would after the provider confirms. */
-  settleDemoOrder(id: string, outcome: 'success' | 'failure' | 'cancel') {
-    const o = this.s.orders[id];
-    if (!o || o.state === 'credited') return;
-    if (outcome === 'success') {
-      o.state = 'credited'; o.diamonds_credited = o.diamonds; this.s.diamonds += o.diamonds;
-      this.s.entries.push({ id: uid(), currency: 'DIAMOND', kind: 'purchase_credit', amount: o.diamonds, created_at: new Date().toISOString(), reference: o.order_id });
-    } else o.state = outcome === 'cancel' ? 'expired' : 'failed';
-    this.save();
-  }
+  /** The demo build never takes payments: no payment rail, no orders, no simulated success. */
+  packages = () => this.tick(() => ({ items: DEMO_PACKS, rails: [] as string[], direct_checkout: null }));
+  createOrder: ApiClient['createOrder'] = () => this.tick(() => { throw new ApiError(503, 'payments_unavailable_in_demo', 'Payments are not available in the demo.'); });
+  order: ApiClient['order'] = () => this.tick(() => { throw new ApiError(404, 'not_found', 'Order not found'); });
+  verifyOrder: ApiClient['verifyOrder'] = () => this.tick(() => { throw new ApiError(404, 'not_found', 'Order not found'); });
+  purchaseHistory: ApiClient['purchaseHistory'] = () => this.tick(() => ({ items: [], next_cursor: null }));
 }
 
 const CITIES = [

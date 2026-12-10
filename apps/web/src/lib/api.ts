@@ -1,6 +1,6 @@
 import type {
   AccountStatus, AgeStatus, BlockedUser, ChatMessage, City, Consents, Conversation, HostCard, HostDetail, MessagingPrivacy, Page,
-  PackageList, PayUCheckout, PayUOrder, Profile, ProfileUpdate, ReportCategory, WalletEntry, WalletSummary,
+  CheckoutSuccess, GatewayOrder, PackageList, Profile, PurchaseHistoryItem, ProfileUpdate, ReportCategory, WalletEntry, WalletSummary,
 } from './types';
 
 /** A problem+json error from the API, or a network failure (status 0). */
@@ -23,9 +23,14 @@ export class Api {
 
   private get<T>(path: string): Promise<T> { return this.request<T>('GET', path); }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /**
+   * idempotencyKey: pass the same key when retrying the same action (e.g. a
+   * checkout attempt after a network error) so the server replays its first
+   * answer instead of acting twice. Otherwise each write gets a fresh key.
+   */
+  private async request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (body !== undefined) { headers['Content-Type'] = 'application/json'; headers['Idempotency-Key'] = crypto.randomUUID(); }
+    if (body !== undefined) { headers['Content-Type'] = 'application/json'; headers['Idempotency-Key'] = idempotencyKey ?? crypto.randomUUID(); }
     const t = await this.token();
     if (t) headers.Authorization = `Bearer ${t}`;
     let res: Response;
@@ -71,8 +76,16 @@ export class Api {
   wallet = () => this.get<WalletSummary>('/v1/wallet');
   walletEntries = (cursor?: string) => this.get<Page<WalletEntry>>(`/v1/wallet/entries?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
   packages = () => this.get<PackageList>('/v1/purchases/packages');
-  createPayUOrder = (productId: string) => this.request<PayUCheckout>('POST', '/v1/purchases/payu/orders', { product_id: productId });
-  payuOrder = (orderId: string) => this.get<PayUOrder>(`/v1/purchases/payu/orders/${encodeURIComponent(orderId)}`);
+  /** Website checkout: the server prices the pack and decides the Diamonds (channel `web`, the pack's direct_diamonds). */
+  createOrder = (productId: string, idempotencyKey: string) =>
+    this.request<GatewayOrder>('POST', '/v1/purchases/orders', { product_id: productId, channel: 'web' }, idempotencyKey);
+  /** The order's authoritative state; an open order is re-checked with Razorpay by the server. */
+  order = (orderId: string) => this.get<GatewayOrder>(`/v1/purchases/orders/${encodeURIComponent(orderId)}`);
+  /** Hands Razorpay's success response to the server, which verifies the signature and the captured payment itself. */
+  verifyOrder = (orderId: string, r: CheckoutSuccess, idempotencyKey: string) =>
+    this.request<GatewayOrder>('POST', `/v1/purchases/orders/${encodeURIComponent(orderId)}/verify`, r, idempotencyKey);
+  purchaseHistory = (cursor?: string) =>
+    this.get<Page<PurchaseHistoryItem>>(`/v1/purchases/history?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
   conversations = () => this.get<Page<Conversation>>('/v1/conversations?limit=50');
 }
 

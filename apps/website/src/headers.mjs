@@ -15,15 +15,18 @@ export function appCsp(connect = []) {
   const conn = ["'self'", ...connect].join(' ');
   return [
     "default-src 'none'",
-    "script-src 'self'",
+    // Razorpay Checkout: its script, its payment frame, and the calls it makes.
+    // Card, UPI and bank details are entered only inside Razorpay's frame.
+    "script-src 'self' https://checkout.razorpay.com",
+    "frame-src https://api.razorpay.com https://checkout.razorpay.com",
     "style-src 'self' https://fonts.googleapis.com",
     "font-src https://fonts.gstatic.com",
     "img-src 'self' data: https:",
-    `connect-src ${conn}`,
+    `connect-src ${conn} https://api.razorpay.com https://lumberjack.razorpay.com`,
     "manifest-src 'self'",
     "base-uri 'none'",
-    // PayU's hosted checkout is the only place the app submits a form to.
-    "form-action https://secure.payu.in https://test.payu.in",
+    // Razorpay's frame posts to Razorpay (e.g. netbanking / 3-D Secure redirects).
+    "form-action 'self' https://api.razorpay.com",
     "frame-ancestors 'none'",
   ].join('; ');
 }

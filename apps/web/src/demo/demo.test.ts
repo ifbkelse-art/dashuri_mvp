@@ -4,18 +4,14 @@ import { DemoApi } from './DemoApi';
 const mem = (): Storage => { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k), clear: () => m.clear(), key: () => null, length: 0 } as Storage; };
 
 describe('frontend-only demo backend', () => {
-  it('only credits the demo wallet when the demo payment succeeds', async () => {
+  it('never takes payments or simulates a credit', async () => {
     const api = new DemoApi(mem());
-    const { order } = await api.createPayUOrder('diamonds_small');
+    const p = await api.packages();
+    expect(p.rails).toEqual([]);
+    expect(p.direct_checkout).toBeNull();
+    await expect(api.createOrder('diamonds_small', 'k'.repeat(16))).rejects.toMatchObject({ code: 'payments_unavailable_in_demo' });
     expect((await api.wallet()).available_diamonds).toBe(0);
-    api.settleDemoOrder(order.order_id, 'failure');
-    expect((await api.payuOrder(order.order_id)).state).toBe('failed');
-    expect((await api.wallet()).available_diamonds).toBe(0);
-    const second = (await api.createPayUOrder('diamonds_small')).order;
-    api.settleDemoOrder(second.order_id, 'success');
-    api.settleDemoOrder(second.order_id, 'success'); // settling twice never double-credits
-    expect((await api.wallet()).available_diamonds).toBe(12500);
-    expect((await api.walletEntries()).items).toHaveLength(1);
+    expect((await api.purchaseHistory()).items).toEqual([]);
   });
   it('treats under-18 as not eligible', async () => {
     const api = new DemoApi(mem());

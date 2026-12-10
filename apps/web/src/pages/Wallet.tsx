@@ -22,6 +22,7 @@ export function Wallet() {
             <div><div className="big">{s.available_diamonds.toLocaleString('en-IN')}</div><div className="muted">Diamonds available</div></div>
             {s.reserved_diamonds > 0 && <div className="muted">{s.reserved_diamonds} held for a call in progress</div>}
             <Link className="btn" to="/buy">Buy Diamonds</Link>
+            <Link className="fine wallet-link" to="/purchases">Purchase history</Link>
           </div>
         )}
       </Async>

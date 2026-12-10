@@ -34,12 +34,24 @@ export interface DiamondPackageItem {
   /** What paying on the web credits (Economy V2); `diamonds` is the Google Play amount. */
   direct_diamonds?: number;
 }
-export interface PackageList { items: DiamondPackageItem[]; rails: string[] }
-export interface PayUOrder {
-  order_id: string; product_id: string; amount_paise: number; diamonds: number;
-  state: 'created' | 'pending' | 'credited' | 'failed' | 'expired'; diamonds_credited: number;
+export interface PackageList {
+  items: DiamondPackageItem[]; rails: string[];
+  /** Present only while the server accepts website (Razorpay, channel `web`) orders: RAZORPAY_WEB_CHECKOUT_ENABLED. */
+  direct_checkout?: { bonus_bps: number } | null;
 }
-export interface PayUCheckout { order: PayUOrder; action_url: string; fields: Record<string, string> }
+/** A Razorpay order (POST/GET /v1/purchases/orders). Never contains a secret: key_id is Razorpay's public key id. */
+export interface GatewayOrder {
+  order_id: string; provider: string; provider_order_id: string; key_id: string; product_id: string;
+  amount_paise: number; currency: string; diamonds: number; environment: string;
+  state: 'created' | 'credited' | 'failed' | 'expired'; refund_state: string; channel: string;
+  diamonds_credited: number; checkout_name: string; description: string; contact?: string;
+}
+/** Razorpay Checkout's success response, passed to the server for verification (never trusted on its own). */
+export interface CheckoutSuccess { provider_order_id: string; provider_payment_id: string; provider_signature: string }
+export interface PurchaseHistoryItem {
+  purchase_id: string; product_id: string; diamonds: number; price_paise: number | null; rail: string;
+  state: 'credited' | 'reversed' | 'pending' | 'rejected'; order_id: string | null; created_at: string; refund_state: string | null;
+}
 export interface Conversation {
   id: string; peer_user_id: string; peer_display_name: string; last_message_preview: string | null; unread_count: number; updated_at: string;
 }
