@@ -1,6 +1,16 @@
 # Chargeback Bean recovery: proposed policy
 
-**Status: PROPOSAL, updated 3 Dec 2026 (checklist #15). Not implemented. Needs the founder's answers in section 5 before any code; the CA is needed only for the bookkeeping question (Q4).**
+**Status: DECIDED 10 Dec 2026 (checklist #15 closed). The clawback is NOT built.** Founder's decision:
+- Dashuri gives no automatic refunds. A customer who wants one contacts support with proof. When staff judge the request legitimate and the customer innocent, staff refund it: Razorpay from the admin console (Finance → Payments → Refund), Google Play from Play Console order management.
+- Hosts are never touched: no Beans are taken back for any refund, chargeback or dispute, held or released.
+- Dashuri takes the whole loss, including forced Google Play refunds and bank chargebacks. Unspent Diamonds are still removed automatically (section 1); spent Diamonds remain a recorded shortfall.
+- The CA still confirms how the loss is booked (Q4).
+
+The rest of this document is kept for history.
+
+---
+
+Previous status: PROPOSAL, updated 3 Dec 2026. Needed the founder's answers in section 5 before any code.
 Written 2026-11-27 (founder: document only). Updated 3 Dec 2026: P7 is obsolete (the Free Call Card was removed), the Host Agreement already allows reversal (Q1), and section 5 gives recommended answers.
 
 ## 1. What the code does today
