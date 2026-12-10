@@ -488,7 +488,6 @@ class _PricingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cubit = context.read<HostDashboardCubit>();
-    final levelMax = host.levelMaxRatePerMinute;
     final next = host.nextLevelMaxRatePerMinute;
     return HostCard(
       child: Column(
@@ -516,26 +515,24 @@ class _PricingCard extends StatelessWidget {
                 caption: 'per minute',
               ),
               HostStatCard(
-                label: 'Max you can set',
-                value: CurrencyAmount.diamonds(
-                  host.maxRatePerMinute,
-                  style: theme.textTheme.headlineSmall,
-                ),
+                label: 'Next level',
+                value: next == null
+                    ? Text('Top price', style: theme.textTheme.titleMedium)
+                    : CurrencyAmount.diamonds(
+                        next,
+                        style: theme.textTheme.headlineSmall,
+                      ),
                 caption: host.level == null
                     ? 'per minute'
-                    : 'Level ${host.level}'
-                          '${levelMax == null ? '' : ' · level limit ${DashuriFormat.count(levelMax)}'}',
+                    : 'You are level ${host.level}',
               ),
             ],
           ),
-          if (next != null) ...[
-            const SizedBox(height: DashuriTokens.space2),
-            Text(
-              'Next level: up to ${DashuriFormat.count(next)} Diamonds/minute'
-              '${!host.isVerified && next > host.verifiedRateThreshold ? ' (Verified Hosts only above ${DashuriFormat.count(host.verifiedRateThreshold)})' : ''}.',
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
+          const SizedBox(height: DashuriTokens.space2),
+          Text(
+            'Your level sets your price. Level up to earn more per minute.',
+            style: theme.textTheme.bodySmall,
+          ),
           if (!host.isVerified) ...[
             const SizedBox(height: DashuriTokens.space3),
             VerifiedHostCta(
@@ -568,7 +565,7 @@ class _QuickLinks extends StatelessWidget {
         ),
         HostLinkTile(
           icon: Icons.diamond_outlined,
-          title: 'Change my rate',
+          title: 'My price',
           trailingText: '${DashuriFormat.count(host.ratePerMinute)} / min',
           onTap: () async {
             await context.push(RoutePaths.hostRate);

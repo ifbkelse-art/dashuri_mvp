@@ -158,9 +158,9 @@ type Repository interface {
 type Tx interface {
 	LockCall(id string) (Call, error)
 	LockHost(hostID string) (HostForCall, error)
-	// CapHostRate lowers the locked host's stored rate (audited
-	// host.rate_capped) when it exceeds current eligibility.
-	CapHostRate(hostID string, from, to int64, reason string) error
+	// SetHostRate sets the locked host's stored rate to its level price
+	// (audited host.rate_set_by_level).
+	SetHostRate(hostID string, from, to int64, reason string) error
 	Blocked(a, b string) (bool, error)
 	InLiveCall(userID string) (bool, error)
 	// LockDiamonds locks the user's Diamond buckets (ascending account id)

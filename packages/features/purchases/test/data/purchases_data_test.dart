@@ -118,6 +118,23 @@ void main() {
       'direct_checkout': {'bonus_bps': 1000},
     });
     expect(direct.directBonusBps, 1000);
+    expect(direct.packages.single.directDiamonds, isNull);
+    expect(direct.packages.single.directAmount(1000), 1);
+    // Economy V2: each pack carries what paying Razorpay directly credits.
+    final v2 = packageCatalogueFromJson({
+      'items': [
+        {
+          'product_id': 'diamonds_1020',
+          'diamonds': 1020,
+          'direct_diamonds': 1200,
+          'price_paise': 1900,
+        },
+      ],
+      'direct_checkout': {'bonus_bps': 0},
+    });
+    expect(v2.packages.single.directDiamonds, 1200);
+    expect(v2.packages.single.directAmount(0), 1200);
+    expect(v2.packages.single.diamonds, 1020);
   });
 
   test('gateway order carries the buyer phone for the Razorpay prefill', () {

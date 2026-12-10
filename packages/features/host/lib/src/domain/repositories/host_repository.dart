@@ -23,8 +23,6 @@ abstract interface class HostRepository {
 
   Future<Result<void>> sendHeartbeat();
 
-  Future<Result<HostStatus>> setRate({required int ratePerMinute});
-
   Future<Result<HostEarnings>> getEarnings();
 
   Future<Result<Withdrawal>> requestWithdrawal({

@@ -45,7 +45,7 @@ func TestDiscoveryFiltersBlocksAndPagination(t *testing.T) {
 
 	viewer := pgtest.NewUser(t, admin, true)
 	identitytest.Profile(t, admin, viewer, "Viewer", nil, nil)
-	identitytest.Host(t, admin, viewer, 500, true) // the caller themself is never listed
+	identitytest.Host(t, admin, viewer, 600, true) // the caller themself is never listed
 
 	ids := map[string]string{}
 	mk := func(name string, rate int64, online bool, langs []string, city *string) string {
@@ -55,12 +55,12 @@ func TestDiscoveryFiltersBlocksAndPagination(t *testing.T) {
 		ids[id] = name
 		return id
 	}
-	a := mk("A", 800, true, []string{"hi"}, nil)
+	a := mk("A", 1200, true, []string{"hi"}, nil)
 	mk("B", 600, true, []string{"en"}, &pune)
 	off := mk("C-offline", 900, false, []string{"hi"}, nil)
-	blockedByMe := mk("D-blocked", 700, true, []string{"hi"}, nil)
-	blocksMe := mk("E-blocks-me", 700, true, []string{"hi"}, nil)
-	busy := mk("F-busy", 700, false, []string{"ta"}, nil)
+	blockedByMe := mk("D-blocked", 900, true, []string{"hi"}, nil)
+	blocksMe := mk("E-blocks-me", 900, true, []string{"hi"}, nil)
+	busy := mk("F-busy", 900, false, []string{"ta"}, nil)
 	identitytest.Block(t, admin, viewer, blockedByMe)
 	identitytest.Block(t, admin, blocksMe, viewer)
 	identitytest.Call(t, admin, pgtest.NewUser(t, admin, true), busy, "active", 0, 0)
@@ -112,7 +112,7 @@ func TestDiscoveryFiltersBlocksAndPagination(t *testing.T) {
 		case a:
 			// is_verified means an ACTIVE Verified Host (2026-11-23), not
 			// "hosting KYC approved": A is KYC-approved but not verified.
-			if c.Availability != "available" || c.Level != 2 || c.Age == nil || *c.Age < 27 || c.IsVerified {
+			if c.Availability != "available" || c.Level != 3 || c.Age == nil || *c.Age < 27 || c.IsVerified {
 				t.Fatalf("A card: %+v", c)
 			}
 		case busy:

@@ -134,14 +134,19 @@ class _BuyDiamondsPageState extends State<BuyDiamondsPage> {
                                     onSelectionChanged: (v) =>
                                         setState(() => _razorpay = v.first),
                                   ),
-                                  if (_razorpay && bonusBps > 0)
+                                  if (_razorpay &&
+                                      state.packages.any(
+                                        (p) =>
+                                            p.directAmount(bonusBps) >
+                                            p.diamonds,
+                                      ))
                                     Padding(
                                       padding: const EdgeInsets.only(
                                         top: DashuriTokens.space2,
                                       ),
                                       child: Text(
                                         'Pay with UPI, cards or net banking and '
-                                        'get ${bonusBps ~/ 100}% extra Diamonds.',
+                                        'get more Diamonds than with Google Play.',
                                         textAlign: TextAlign.center,
                                         style: Theme.of(
                                           context,

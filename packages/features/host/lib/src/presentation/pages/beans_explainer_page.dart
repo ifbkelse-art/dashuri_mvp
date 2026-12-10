@@ -61,13 +61,13 @@ class _BeansExplainerPageState extends State<BeansExplainerPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                step(const DiamondIcon(size: 28), '16,670', 'Diamonds spent'),
+                step(const DiamondIcon(size: 28), '1,000', 'Diamonds spent'),
                 arrow,
-                step(const BeanIcon(size: 28), '10,000', 'Beans earned'),
+                step(const BeanIcon(size: 28), '600', 'Beans earned'),
                 arrow,
                 step(
                   const Icon(Icons.currency_rupee_rounded, size: 28),
-                  '₹50',
+                  '₹3',
                   'Paid to you',
                 ),
               ],

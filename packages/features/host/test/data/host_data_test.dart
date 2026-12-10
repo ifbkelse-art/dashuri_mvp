@@ -190,28 +190,13 @@ void main() {
       expect(server.requests.single.headers['authorization'], 'Bearer token-1');
     });
 
-    test('availability, heartbeat and rate bodies', () async {
+    test('availability and heartbeat bodies', () async {
       server.routes
         ..['PUT /v1/host/availability'] = (200, _statusJson)
-        ..['POST /v1/host/availability/heartbeat'] = (204, null)
-        ..['PUT /v1/host/rate'] = (200, _statusJson);
+        ..['POST /v1/host/availability/heartbeat'] = (204, null);
       expect((await repo.setAvailability(isAvailable: true)).isSuccess, isTrue);
       expect((await repo.sendHeartbeat()).isSuccess, isTrue);
-      expect((await repo.setRate(ratePerMinute: 2400)).isSuccess, isTrue);
       expect(server.jsonBody(0), {'is_available': true});
-      expect(server.jsonBody(2), {'rate_per_minute': 2400});
-    });
-
-    test('rate_outside_level_limits maps to a business rule failure', () async {
-      server.routes['PUT /v1/host/rate'] = (
-        409,
-        {'code': 'business_rule', 'rule': 'rate_outside_level_limits'},
-      );
-      final r = await repo.setRate(ratePerMinute: 9000);
-      expect(
-        (r as Err).failure,
-        const BusinessRuleFailure(code: 'rate_outside_level_limits'),
-      );
     });
 
     test(

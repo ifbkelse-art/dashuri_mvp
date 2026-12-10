@@ -16,18 +16,21 @@ type DiamondPackageList struct {
 	DirectCheckout *DirectCheckoutInfo `json:"direct_checkout,omitempty"`
 }
 
-// DirectCheckoutInfo describes the direct Razorpay option.
+// DirectCheckoutInfo describes the direct Razorpay option. BonusBPS is
+// always 0 since Economy V2 (10 Dec 2026): packs carry direct_diamonds.
 type DirectCheckoutInfo struct {
 	BonusBPS int64 `json:"bonus_bps"`
 }
 
 type DiamondPackageItem struct {
-	ProductId   string  `json:"product_id"`
-	Diamonds    int64   `json:"diamonds"`
-	PricePaise  int64   `json:"price_paise"`
-	Label       string  `json:"label"`
-	Badge       *string `json:"badge"`
-	Provisional bool    `json:"provisional"`
+	ProductId string `json:"product_id"`
+	// Diamonds: through Google Play. DirectDiamonds: paying Razorpay directly.
+	Diamonds       int64   `json:"diamonds"`
+	DirectDiamonds int64   `json:"direct_diamonds"`
+	PricePaise     int64   `json:"price_paise"`
+	Label          string  `json:"label"`
+	Badge          *string `json:"badge"`
+	Provisional    bool    `json:"provisional"`
 }
 
 type VerifyGooglePlayRequest struct {

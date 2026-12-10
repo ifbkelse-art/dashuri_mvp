@@ -243,7 +243,6 @@ func (s *Service) ActOnVerification(ctx context.Context, p auth.Principal, hostI
 	if in.Action == "request_info" && in.InfoRequest == "" {
 		return AdminVerificationDetail{}, apperr.Validation(map[string]string{"info_request": "required"})
 	}
-	r := s.deps.Rules
 	now := s.deps.Clock.Now()
 	_, err := s.deps.Repo.ChangeVerification(ctx, hostID, func(st VerificationState) (VerificationChange, error) {
 		if !st.HostExists {
@@ -270,11 +269,6 @@ func (s *Service) ActOnVerification(ctx context.Context, p auth.Principal, hostI
 				}
 			}
 		}
-		if t.to != VerificationVerified {
-			if capped := r.CapRate(st.Pricing.RatePerMinute, r.LevelForXP(st.Pricing.LifetimeXP), false); capped != st.Pricing.RatePerMinute {
-				ch.CapRateTo = &capped
-			}
-		}
 		return ch, nil
 	})
 	if err != nil {
@@ -298,7 +292,7 @@ func (s *Service) adminDetail(ctx context.Context, hostID string) (AdminVerifica
 		status = VerificationNotApplied
 	}
 	out := AdminVerificationDetail{HostId: hostID, Status: status, Level: level,
-		RatePerMinute: r.CapRate(st.Pricing.RatePerMinute, level, st.Status == VerificationVerified),
+		RatePerMinute: r.PriceForLevel(level),
 		Evidence:      s.view(st).Evidence, History: []HistoryItem{}}
 	if a := st.Current; a != nil {
 		out.Application = &AdminApplication{Id: a.ID, Status: a.Status, SubmittedAt: a.SubmittedAt, ResubmittedAt: a.ResubmittedAt,

@@ -573,7 +573,7 @@ func TestUploadLimitConcurrent(t *testing.T) {
 func TestAttributionCountsOnlyNewCTACalls(t *testing.T) {
 	e := setup(t, nil)
 	hid, _ := e.user("Host")
-	identitytest.Host(t, e.adm, hid, 1500, true)
+	identitytest.Host(t, e.adm, hid, 1200, true)
 	vid, viewer := e.user("Viewer")
 	regularID, regular := e.user("Regular")
 	_, admin := e.user("Admin", "admin")
@@ -584,7 +584,7 @@ func TestAttributionCountsOnlyNewCTACalls(t *testing.T) {
 	}
 	reel := e.published(hid, time.Hour)
 	r, _ := e.svc.GetReel(e.ctx, viewer, reel)
-	if r.Creator.Host == nil || r.Creator.Host.Availability != "online" || r.Creator.Host.RatePerMinute != 1500 {
+	if r.Creator.Host == nil || r.Creator.Host.Availability != "online" || r.Creator.Host.RatePerMinute != 1200 {
 		t.Fatalf("host info on reel: %+v", r.Creator.Host)
 	}
 	// The regular already had a paid call with this host 3 days ago.

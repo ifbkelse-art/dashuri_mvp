@@ -208,8 +208,8 @@ func connectedCallsSQL(hostColumn string) string {
 	return `(select count(*) from calls.calls cr where cr.receiver_id = ` + hostColumn + ` and cr.connected_at is not null)`
 }
 
-func (t callsTx) CapHostRate(hostID string, from, to int64, reason string) error {
-	return capHostRate(t.ctx, t.tx, hostID, from, to, "system:calls", reason)
+func (t callsTx) SetHostRate(hostID string, from, to int64, reason string) error {
+	return setHostRate(t.ctx, t.tx, hostID, from, to, "system:calls", reason)
 }
 
 func (t callsTx) Blocked(a, b string) (bool, error) { return callsBlockedEitherWay(t.ctx, t.tx, a, b) }

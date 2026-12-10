@@ -178,3 +178,46 @@ func TestPayoutFeeIsBookedApart(t *testing.T) {
 		}
 	}
 }
+
+// Money flows one way (Economy V2 rule): Beans can never become Diamonds.
+// No template credits a user's Diamonds in an entry that touches Beans, and
+// Beans only ever arrive from Diamonds spent (call settlement, gift).
+func TestBeansNeverBecomeDiamonds(t *testing.T) {
+	settle, _ := CallSettlement(CallCharge{CallID: "c1", CustomerID: "u1", HostID: "h1", FromPurchased: 600, HostBeans: 360, At: now})
+	gift, _ := GiftSend(GiftCharge{GiftTransactionID: "g1", CallID: "c1", CustomerID: "u1", HostID: "h1", GiftID: "rose", FromPurchased: 10, HostBeans: 6, At: now})
+	adjD, _ := Adjustment("a1", User("u1", UserDiamondPurchased), 100, "r", "p", "q", now)
+	adjB, _ := Adjustment("a2", User("h1", UserBeanAvailable), 100, "r", "p", "q", now)
+	entries := []Entry{
+		PurchaseCredit("u1", "p1", "tokhash", 1200, "v1", now), settle, gift, adjD, adjB,
+		BeanRelease("h1", "e1", 360, now), WithdrawalRequested("h1", "w1", 100000, now),
+		WithdrawalReleased("h1", "w1", 100000, now), PayoutSettled("h1", "w1", 100000, true, now),
+		PayoutAttemptPaid("h1", "w1", "a1", 100000, 5000, now), PayoutAttemptReversed("h1", "w1", "a1", 100000, 5000, now),
+		PromoExpiry("u1", "g1", 500, now), PurchaseReversal("u1", "p1", 200, now), BeanClawback("h1", "case1", 60, now),
+	}
+	for _, e := range entries {
+		var userDiamondsIn, beans bool
+		var diamondsSpent int64
+		var beansToHost int64
+		for _, p := range e.Postings {
+			if p.Currency == Diamond && p.Account.UserID != "" {
+				if p.Amount > 0 {
+					userDiamondsIn = true
+				} else {
+					diamondsSpent -= p.Amount
+				}
+			}
+			if p.Currency == Bean {
+				beans = true
+				if p.Account.Kind == UserBeanHeld && p.Amount > 0 && e.Type != EntryBeanRelease {
+					beansToHost += p.Amount
+				}
+			}
+		}
+		if userDiamondsIn && beans {
+			t.Errorf("%s credits Diamonds in an entry that moves Beans", e.Type)
+		}
+		if beansToHost > 0 && diamondsSpent == 0 {
+			t.Errorf("%s earns Beans without spending Diamonds", e.Type)
+		}
+	}
+}

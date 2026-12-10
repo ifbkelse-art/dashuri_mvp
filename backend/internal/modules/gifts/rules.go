@@ -31,9 +31,9 @@ func DefaultLimits() Limits {
 	return Limits{
 		MaxPerCallPerMinute: 6,
 		DailySpendCap:       1_000_000,
-		HighValueFlag:       100_000,
+		HighValueFlag:       10_000, // the two top gifts (Economy V2 prices)
 		NewAccountAge:       72 * time.Hour,
-		NewAccountFlagValue: 25_000,
+		NewAccountFlagValue: 5_000,
 		PairVolumeFlag:      500_000,
 	}
 }

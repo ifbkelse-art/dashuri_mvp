@@ -193,9 +193,6 @@ type VerificationChange struct {
 	AttachEvidence    []string
 	Reason            string // decision reason (approve optional; negative actions required)
 	InfoRequest       string // request_info only
-	// CapRateTo lowers the stored rate in the same transaction (revocation,
-	// suspension). Nil leaves the rate untouched (approval never raises it).
-	CapRateTo *int64
 	// SuspendAccount suspends the account and takes the host offline.
 	SuspendAccount bool
 	At             time.Time

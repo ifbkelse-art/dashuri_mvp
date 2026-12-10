@@ -32,7 +32,7 @@ func TestConsoleViewsOnPostgres(t *testing.T) {
 	identitytest.Profile(t, adm, applicant, "Divya", nil, nil)
 	exec(`insert into hosting.hosts (user_id, state) values ($1, 'kyc_pending')`, applicant)
 	approved := pgtest.NewUser(t, adm, true, "customer", "host")
-	identitytest.Host(t, adm, approved, 500, false)
+	identitytest.Host(t, adm, approved, 600, false)
 
 	// Staff identity.
 	me, err := svc.StaffMe(ctx, auth.Principal{UserID: staff, Roles: []auth.Role{auth.RoleCustomer, auth.RoleAdmin}})

@@ -75,20 +75,17 @@ func TestHostLifecycleKycAndEarnings(t *testing.T) {
 	if st, err := svc.SetAvailability(ctx, p, hosts.SetAvailabilityRequest{IsAvailable: true}); err != nil || !st.IsAvailable {
 		t.Fatalf("%+v %v", st, err)
 	}
-	if _, err := svc.SetRate(ctx, p, hosts.SetRateRequest{RatePerMinute: 12000}); callstest.Rule(err) != "rate_outside_level_limits" {
-		t.Fatalf("rate cap: %v", err)
+	// Economy V2 (10 Dec 2026): the level sets the price; hosts cannot.
+	if _, err := svc.SetRate(ctx, p, hosts.SetRateRequest{RatePerMinute: 1200}); callstest.Rule(err) != "price_set_by_level" {
+		t.Fatalf("set rate: %v", err)
 	}
-	// Pricing rules 2026-11-23: level 1 tops out at 1,000; level 3 at 3,000.
-	if _, err := svc.SetRate(ctx, p, hosts.SetRateRequest{RatePerMinute: 3000}); callstest.Rule(err) != "rate_outside_level_limits" {
-		t.Fatalf("level 1 at 3,000: %v", err)
-	}
-	if st, err := svc.SetRate(ctx, p, hosts.SetRateRequest{RatePerMinute: 1000}); err != nil || st.RatePerMinute != 1000 {
+	if st, err := svc.GetHostStatus(ctx, p); err != nil || st.RatePerMinute != 600 || st.Level != 1 {
 		t.Fatalf("%+v %v", st, err)
 	}
 	if _, err := admin.Exec(ctx, `insert into ledger.xp_events (user_id, source_type, source_id, xp_delta) values ($1, 'purchase', gen_random_uuid()::text, 100000)`, u); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := svc.SetRate(ctx, p, hosts.SetRateRequest{RatePerMinute: 3000}); err != nil || st.RatePerMinute != 3000 || st.Level != 3 {
+	if st, err := svc.GetHostStatus(ctx, p); err != nil || st.RatePerMinute != 1200 || st.Level != 3 {
 		t.Fatalf("%+v %v", st, err)
 	}
 

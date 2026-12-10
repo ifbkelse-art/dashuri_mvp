@@ -52,17 +52,16 @@ abstract final class BeanRules {
   /// ₹500 minimum withdrawal.
   static const minWithdrawalBeans = 100000;
 
-  /// 16,670 Diamonds spent = 10,000 Beans earned.
-  static const diamondsPerConversion = 16670;
-  static const beansPerConversion = 10000;
+  /// 1 Diamond spent = 0.6 Beans earned: 5 Diamonds = 3 Beans (Economy V2).
+  static const diamondsPerConversion = 5;
+  static const beansPerConversion = 3;
 
   /// Beans become withdrawable 7 days after they are earned.
   static const holdDays = 7;
 
-  /// Platform rate range (Diamonds per minute).
-  static const minRate = 500;
-  static const maxRate = 10000;
-  static const rateStep = 100;
+  /// Call price by level, Diamonds per minute: L1 to L5; every level above
+  /// 5 pays the last one. The server sets each host's price.
+  static const levelPrices = [600, 900, 1200, 1800, 2400];
 
   /// Approximate ₹ value of [beans] in paise (Beans ÷ 2).
   static int beansToPaise(int beans) => beans ~/ 2;

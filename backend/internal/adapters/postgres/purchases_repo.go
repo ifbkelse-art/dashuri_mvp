@@ -18,13 +18,13 @@ import (
 type PurchasesRepo struct {
 	Pool *pgxpool.Pool
 	Tx   db.TxManager
-	// Rules caps a host's price after a reversal lowers their level. Zero
+	// Rules sets a host's price after a reversal lowers their level. Zero
 	// value: economy.Founder().
 	Rules economy.Rules
 }
 
 func (r PurchasesRepo) rules() economy.Rules {
-	if r.Rules.LevelRateStep == 0 {
+	if len(r.Rules.LevelPrices) == 0 {
 		return economy.Founder()
 	}
 	return r.Rules
@@ -34,7 +34,7 @@ var _ purchases.Repository = PurchasesRepo{}
 
 func (r PurchasesRepo) Packages(ctx context.Context) ([]purchases.Package, error) {
 	rows, err := r.Pool.Query(ctx, `
-		select product_id, diamonds, coalesce(price_paise, 0), coalesce(label, ''), badge, provisional
+		select product_id, diamonds, direct_diamonds, coalesce(price_paise, 0), coalesce(label, ''), badge, provisional
 		  from economy.diamond_packages where active order by sort_order, diamonds`)
 	if err != nil {
 		return nil, err
@@ -43,7 +43,7 @@ func (r PurchasesRepo) Packages(ctx context.Context) ([]purchases.Package, error
 	var out []purchases.Package
 	for rows.Next() {
 		var p purchases.Package
-		if err := rows.Scan(&p.ProductID, &p.Diamonds, &p.PricePaise, &p.Label, &p.Badge, &p.Provisional); err != nil {
+		if err := rows.Scan(&p.ProductID, &p.Diamonds, &p.DirectDiamonds, &p.PricePaise, &p.Label, &p.Badge, &p.Provisional); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -54,9 +54,9 @@ func (r PurchasesRepo) Packages(ctx context.Context) ([]purchases.Package, error
 func (r PurchasesRepo) Package(ctx context.Context, productID string) (purchases.Package, bool, error) {
 	var p purchases.Package
 	err := r.Pool.QueryRow(ctx, `
-		select product_id, diamonds, coalesce(price_paise, 0), coalesce(label, ''), badge, provisional
+		select product_id, diamonds, direct_diamonds, coalesce(price_paise, 0), coalesce(label, ''), badge, provisional
 		  from economy.diamond_packages where active and product_id = $1`, productID).
-		Scan(&p.ProductID, &p.Diamonds, &p.PricePaise, &p.Label, &p.Badge, &p.Provisional)
+		Scan(&p.ProductID, &p.Diamonds, &p.DirectDiamonds, &p.PricePaise, &p.Label, &p.Badge, &p.Provisional)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, false, nil
 	}
@@ -284,7 +284,7 @@ func (r PurchasesRepo) ReversePurchase(ctx context.Context, hash, reason string,
 			// A lower level lowers the price ceiling: cap the stored price in
 			// the same transaction, before any new call (live calls keep
 			// their snapshotted rate). No-op for non-hosts.
-			if _, err := capHostRateToEligibility(ctx, tx, r.rules(), p.UserID, "system:purchase_reversal", "level_decreased"); err != nil {
+			if _, err := syncHostRateToLevel(ctx, tx, r.rules(), p.UserID, "system:purchase_reversal", "level_decreased"); err != nil {
 				return err
 			}
 		}

@@ -81,9 +81,9 @@ func setup(t *testing.T) *env {
 		Limits: gifts.DefaultLimits(), Enabled: true})
 	e.customer = pgtest.NewUser(t, admin, true)
 	identitytest.Profile(t, admin, e.customer, "Asha", []string{"en"}, nil)
-	e.host = callstest.Host(t, admin, 500)
+	e.host = callstest.Host(t, admin, 600)
 	identitytest.Profile(t, admin, e.host, "Meera", []string{"en"}, nil)
-	callstest.Fund(t, api, e.customer, 100_000)
+	callstest.Fund(t, api, e.customer, 20_000)
 	e.call = identitytest.Call(t, admin, e.customer, e.host, "active", 0, 0)
 	e.pc = identitytest.Principal(e.customer)
 	e.ph = callstest.Principal(e.host, auth.RoleHost)
@@ -149,14 +149,14 @@ func TestSendGiftMovesMoneyOnceAndAppendsChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantBeans, _ := e.rules.BeansForDiamonds(1500)
-	if out.Replayed || out.Gift.DiamondValue != 1500 || out.Gift.GiftName != "Rose" || out.AvailableDiamonds != 98_500 {
+	wantBeans, _ := e.rules.BeansForDiamonds(10)
+	if out.Replayed || out.Gift.DiamondValue != 10 || out.Gift.GiftName != "Rose" || out.AvailableDiamonds != 19_990 {
 		t.Fatalf("receipt %+v", out)
 	}
 	if out.Gift.Sender.DisplayName != "Asha" || out.Gift.Recipient.DisplayName != "Meera" || out.Gift.ChatMessageId == nil {
 		t.Fatalf("parties %+v", out.Gift)
 	}
-	if got := e.balance(e.customer, "diamond_purchased"); got != 98_500 {
+	if got := e.balance(e.customer, "diamond_purchased"); got != 19_990 {
 		t.Fatalf("customer diamonds %d", got)
 	}
 	if got := e.balance(e.host, "bean_held"); got != wantBeans {
@@ -193,7 +193,7 @@ func TestSendGiftMovesMoneyOnceAndAppendsChat(t *testing.T) {
 	if err != nil || !again.Replayed || again.Gift.GiftTransactionId != out.Gift.GiftTransactionId {
 		t.Fatalf("replay %+v %v", again, err)
 	}
-	if e.balance(e.customer, "diamond_purchased") != 98_500 || e.balance(e.host, "bean_held") != wantBeans {
+	if e.balance(e.customer, "diamond_purchased") != 19_990 || e.balance(e.host, "bean_held") != wantBeans {
 		t.Fatal("replay moved money")
 	}
 	if e.count(`select count(*) from chat.messages where call_id = $1 and kind = 'gift'`, e.call) != 1 || e.rec.count(gifts.EventGift) != 1 {
@@ -231,8 +231,8 @@ func TestConcurrentSameKeyChargesOnce(t *testing.T) {
 	if e.count(`select count(*) from gifts.transactions where sender_id = $1`, e.customer) != 1 {
 		t.Fatal("more than one gift recorded")
 	}
-	if got := e.balance(e.customer, "diamond_purchased"); got != 95_000 {
-		t.Fatalf("charged %d", 100_000-got)
+	if got := e.balance(e.customer, "diamond_purchased"); got != 19_950 {
+		t.Fatalf("charged %d", 20_000-got)
 	}
 	e.ledgerBalanced()
 }
@@ -240,8 +240,8 @@ func TestConcurrentSameKeyChargesOnce(t *testing.T) {
 func TestConcurrentDifferentKeysNeverOverspend(t *testing.T) {
 	e := setup(t)
 	poor := pgtest.NewUser(t, e.admin, true)
-	callstest.Fund(t, e.api, poor, 4000) // covers two roses, not three
-	host2 := callstest.Host(t, e.admin, 500)
+	callstest.Fund(t, e.api, poor, 25) // covers two roses, not three
+	host2 := callstest.Host(t, e.admin, 600)
 	call := identitytest.Call(t, e.admin, poor, host2, "active", 0, 0)
 	pp := identitytest.Principal(poor)
 	var wg sync.WaitGroup
@@ -265,7 +265,7 @@ func TestConcurrentDifferentKeysNeverOverspend(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if ok != 2 || insufficient != 1 || e.balance(poor, "diamond_purchased") != 1000 {
+	if ok != 2 || insufficient != 1 || e.balance(poor, "diamond_purchased") != 5 {
 		t.Fatalf("ok %d insufficient %d balance %d", ok, insufficient, e.balance(poor, "diamond_purchased"))
 	}
 	e.ledgerBalanced()
@@ -274,7 +274,7 @@ func TestConcurrentDifferentKeysNeverOverspend(t *testing.T) {
 func TestReservedDiamondsCannotBeGifted(t *testing.T) {
 	e := setup(t)
 	if _, err := e.admin.Exec(e.ctx, `insert into ledger.diamond_reservations (user_id, call_id, amount, status)
-		values ($1, $2, 99000, 'active')`, e.customer, e.call); err != nil {
+		values ($1, $2, 19995, 'active')`, e.customer, e.call); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.send(e.pc, e.call, "rose", e.host, pgtest.UUID()); rule(err) != "insufficient_diamonds" {
@@ -289,9 +289,9 @@ func TestSendRefusals(t *testing.T) {
 	e := setup(t)
 	ended := identitytest.Call(t, e.admin, e.customer, e.host, "ended", 30, time.Minute)
 	ringing := pgtest.NewUser(t, e.admin, true)
-	ringHost := callstest.Host(t, e.admin, 500)
+	ringHost := callstest.Host(t, e.admin, 600)
 	ringingCall := identitytest.Call(t, e.admin, ringing, ringHost, "ringing", 0, 0)
-	other := callstest.Host(t, e.admin, 500)
+	other := callstest.Host(t, e.admin, 600)
 	suspended := pgtest.NewUser(t, e.admin, true)
 	callstest.Fund(t, e.api, suspended, 10_000)
 	suspCall := identitytest.Call(t, e.admin, suspended, other, "active", 0, 0)
@@ -358,8 +358,8 @@ func TestSendRefusals(t *testing.T) {
 // approved host may send a gift when they are the caller (the customer).
 func TestHostAccountCanSendWhenTheyAreTheCaller(t *testing.T) {
 	e := setup(t)
-	hostCaller := callstest.Host(t, e.admin, 500)
-	callee := callstest.Host(t, e.admin, 500)
+	hostCaller := callstest.Host(t, e.admin, 600)
+	callee := callstest.Host(t, e.admin, 600)
 	callstest.Fund(t, e.api, hostCaller, 10_000)
 	call := identitytest.Call(t, e.admin, hostCaller, callee, "active", 0, 0)
 	if _, err := e.send(callstest.Principal(hostCaller, auth.RoleHost), call, "rose", callee, pgtest.UUID()); err != nil {
@@ -383,7 +383,7 @@ func TestFailureAfterChargeRollsEverythingBack(t *testing.T) {
 	if _, err := e.send(e.pc, e.call, "rose", e.host, pgtest.UUID()); err == nil {
 		t.Fatal("expected failure")
 	}
-	if e.balance(e.customer, "diamond_purchased") != 100_000 || e.balance(e.host, "bean_held") != 0 {
+	if e.balance(e.customer, "diamond_purchased") != 20_000 || e.balance(e.host, "bean_held") != 0 {
 		t.Fatal("money moved on a failed gift")
 	}
 	if e.count(`select count(*) from gifts.transactions where sender_id = $1`, e.customer) != 0 ||
@@ -418,13 +418,13 @@ func TestPriceChangeNeverRepricesHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = e.svc.AdminChangePrice(context.Background(), e.staff, "rose", gifts.ChangePriceRequest{DiamondPrice: 1500, Reason: "test restore"})
+		_, _ = e.svc.AdminChangePrice(context.Background(), e.staff, "rose", gifts.ChangePriceRequest{DiamondPrice: 10, Reason: "test restore"})
 	})
 	if e.count(`select count(*) from audit.events where action = 'gift.price_changed' and target = 'rose' and actor = $1`, e.staff.UserID) != 1 {
 		t.Fatal("price change not audited")
 	}
 	hist, err := e.svc.AdminPriceHistory(e.ctx, "rose")
-	if err != nil || len(hist) < 2 || hist[0].NewPrice != 2000 || *hist[0].OldPrice != 1500 || hist[len(hist)-1].OldPrice != nil {
+	if err != nil || len(hist) < 2 || hist[0].NewPrice != 2000 || *hist[0].OldPrice != 10 || hist[len(hist)-1].OldPrice != nil {
 		t.Fatalf("history %+v %v", hist, err)
 	}
 	second, err := e.send(e.pc, e.call, "rose", e.host, pgtest.UUID())
@@ -435,10 +435,10 @@ func TestPriceChangeNeverRepricesHistory(t *testing.T) {
 	if err != nil || len(calls.Items) != 2 {
 		t.Fatalf("call gifts %+v %v", calls, err)
 	}
-	if calls.Items[0].GiftTransactionId != first.Gift.GiftTransactionId || calls.Items[0].DiamondValue != 1500 || calls.Items[1].DiamondValue != 2000 {
+	if calls.Items[0].GiftTransactionId != first.Gift.GiftTransactionId || calls.Items[0].DiamondValue != 10 || calls.Items[1].DiamondValue != 2000 {
 		t.Fatalf("history repriced or out of order: %+v", calls.Items)
 	}
-	if e.balance(e.customer, "diamond_purchased") != 100_000-3500 {
+	if e.balance(e.customer, "diamond_purchased") != 20_000-2010 {
 		t.Fatal("wrong total charge")
 	}
 	// Transactions are immutable even for the service role.
@@ -458,11 +458,11 @@ func TestHistoriesAndChatAfterCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent, err := e.svc.ListSentGifts(e.ctx, e.pc, gifts.PageRequest{Limit: 20})
-	if err != nil || len(sent.Items) != 1 || sent.Items[0].DiamondCost != 25_000 || sent.Items[0].Recipient.UserId != e.host {
+	if err != nil || len(sent.Items) != 1 || sent.Items[0].DiamondCost != 500 || sent.Items[0].Recipient.UserId != e.host {
 		t.Fatalf("sent %+v %v", sent, err)
 	}
 	got, err := e.svc.ListReceivedGifts(e.ctx, e.ph, gifts.PageRequest{Limit: 20})
-	wantBeans, _ := e.rules.BeansForDiamonds(25_000)
+	wantBeans, _ := e.rules.BeansForDiamonds(500)
 	if err != nil || len(got.Items) != 1 || got.Items[0].BeansEarned != wantBeans || got.Items[0].SettlementStatus != "on_hold" ||
 		got.Items[0].Sender.DisplayName != "Asha" {
 		t.Fatalf("received %+v %v", got, err)

@@ -25,7 +25,7 @@ func TestFavouriteHostsAndOnlineAlerts(t *testing.T) {
 	host := func(name string, online bool) string {
 		id := pgtest.NewUser(t, admin, true, "customer", "host")
 		identitytest.Profile(t, admin, id, name, nil, nil)
-		identitytest.Host(t, admin, id, 500, online)
+		identitytest.Host(t, admin, id, 600, online)
 		return id
 	}
 	online, offline, blocked := host("Online", true), host("Offline", false), host("Blocked", false)

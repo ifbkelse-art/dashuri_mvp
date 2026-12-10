@@ -37,6 +37,11 @@ func init() {
 		Run: ModerationMissingFrames, Sweep: true,
 	})
 	Register(Job{
+		Name: "sync-host-prices", Schedule: "every 1 min",
+		Doc: "Set each host's stored price to its level price after a level change (Economy V2).",
+		Run: SyncHostPrices,
+	})
+	Register(Job{
 		Name: "release-bean-holds", Schedule: "hourly",
 		Doc: "BeanRelease for held Beans older than 7 days (key per source entry).",
 		Run: ReleaseBeanHolds,
@@ -89,6 +94,15 @@ func ModerationMissingFrames(ctx context.Context, env wiring.Env) error {
 	n, err := app.BuildModeration(env).CheckMissingFrames(ctx, env.Clock.Now())
 	if err == nil && n > 0 {
 		slog.Info("moderation reviews queued", "cases", n)
+	}
+	return err
+}
+
+// SyncHostPrices keeps stored host prices equal to their level prices.
+func SyncHostPrices(ctx context.Context, env wiring.Env) error {
+	n, err := postgres.HostsRepo{Pool: env.Pool, Tx: env.Tx}.SyncLevelPrices(ctx, env.Rules)
+	if n > 0 {
+		slog.Info("host prices set to level", "hosts", n)
 	}
 	return err
 }

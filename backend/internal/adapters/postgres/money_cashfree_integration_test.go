@@ -35,11 +35,11 @@ func TestCashfreeWebhookAndPollRaceCreditOnce(t *testing.T) {
 	m := newMoneyEnv(t, api, admin)
 	ctx := context.Background()
 	user := userWithPhone(t, m)
-	o, err := m.svc.CreateCashfreeOrder(ctx, principal(user), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_54000"})
+	o, err := m.svc.CreateCashfreeOrder(ctx, principal(user), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_59915"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.AmountPaise != 119900 || o.Diamonds != 54000 || o.State != "created" || o.PaymentSessionId == "" || o.Environment != "sandbox" {
+	if o.AmountPaise != 99900 || o.Diamonds != 59915 || o.State != "created" || o.PaymentSessionId == "" || o.Environment != "sandbox" {
 		t.Fatalf("order %+v", o)
 	}
 	// Not paid yet: polling does not credit.
@@ -80,11 +80,11 @@ func TestCashfreeWebhookAndPollRaceCreditOnce(t *testing.T) {
 		t.Fatalf("errors: %v", failures)
 	}
 	got, err := m.svc.GetCashfreeOrder(ctx, principal(user), o.OrderId)
-	if err != nil || got.State != "credited" || got.DiamondsCredited != 54000 {
+	if err != nil || got.State != "credited" || got.DiamondsCredited != 59915 {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 54000 {
-		t.Fatalf("balance %d, want 54000 exactly once", b)
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 59915 {
+		t.Fatalf("balance %d, want 59915 exactly once", b)
 	}
 	if n := count(t, admin, `select count(*) from ledger.journal_entries where idempotency_key = $1`, "purchase_credit:cashfree:"+o.OrderId); n != 1 {
 		t.Fatalf("credit entries %d", n)
@@ -99,7 +99,7 @@ func TestCashfreeWebhookAndPollRaceCreditOnce(t *testing.T) {
 		purchases.CashfreeTokenHash(o.OrderId)); n != 1 {
 		t.Fatalf("purchase rows %d", n)
 	}
-	if xp := count(t, admin, `select coalesce(sum(xp_delta),0) from ledger.xp_events where user_id = $1`, user); xp != 8*54000 {
+	if xp := count(t, admin, `select coalesce(sum(xp_delta),0) from ledger.xp_events where user_id = $1`, user); xp != 8*59915 {
 		t.Fatalf("xp %d", xp)
 	}
 	// The poll job sees no open order for this user any more.
@@ -113,7 +113,7 @@ func TestCashfreeTamperedWebhookRefused(t *testing.T) {
 	m := newMoneyEnv(t, api, admin)
 	ctx := context.Background()
 	user := userWithPhone(t, m)
-	o, err := m.svc.CreateCashfreeOrder(ctx, principal(user), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_4000"})
+	o, err := m.svc.CreateCashfreeOrder(ctx, principal(user), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_5570"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestCashfreeAmountMismatchNotCredited(t *testing.T) {
 	m := newMoneyEnv(t, api, admin)
 	ctx := context.Background()
 	user := userWithPhone(t, m)
-	o, err := m.svc.CreateCashfreeOrder(ctx, principal(user), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_140000"})
+	o, err := m.svc.CreateCashfreeOrder(ctx, principal(user), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_152560"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,28 +167,28 @@ func TestCashfreeGuards(t *testing.T) {
 	m := newMoneyEnv(t, api, admin)
 	ctx := context.Background()
 	noPhone := pgtest.NewUser(t, admin, true)
-	if _, err := m.svc.CreateCashfreeOrder(ctx, principal(noPhone), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_4000"}); ruleCode(err) != "phone_required" {
+	if _, err := m.svc.CreateCashfreeOrder(ctx, principal(noPhone), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_5570"}); ruleCode(err) != "phone_required" {
 		t.Fatalf("phone_required: %v", err)
 	}
 	d := m.deps
 	d.CashfreeEnabled = false
-	if _, err := purchases.NewService(d).CreateCashfreeOrder(ctx, principal(noPhone), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_4000"}); ruleCode(err) != "rail_disabled" {
+	if _, err := purchases.NewService(d).CreateCashfreeOrder(ctx, principal(noPhone), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_5570"}); ruleCode(err) != "rail_disabled" {
 		t.Fatalf("rail_disabled: %v", err)
 	}
 	d = m.deps
 	d.Cashfree = nil
-	if _, err := purchases.NewService(d).CreateCashfreeOrder(ctx, principal(noPhone), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_4000"}); ruleCode(err) != "cashfree_not_configured" {
+	if _, err := purchases.NewService(d).CreateCashfreeOrder(ctx, principal(noPhone), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_5570"}); ruleCode(err) != "cashfree_not_configured" {
 		t.Fatalf("cashfree_not_configured: %v", err)
 	}
 	// Packages expose prices, rails and the ₹ estimate basis.
 	list, err := m.svc.ListDiamondPackages(ctx, principal(noPhone))
-	if err != nil || len(list.Items) != 6 || list.Items[0].PricePaise != 9900 || list.ApproxPaisePerDiamondMilli != 2475 ||
+	if err != nil || len(list.Items) != 8 || list.Items[0].PricePaise != 1900 || list.ApproxPaisePerDiamondMilli != 1862 ||
 		len(list.Rails) != 3 || list.Rails[0] != "google_play" || list.Rails[1] != "razorpay" || list.Rails[2] != "cashfree" {
 		t.Fatalf("%+v %v", list, err)
 	}
 	// Poll job expires orders older than 24 h after a final check.
 	user := userWithPhone(t, m)
-	o, err := m.svc.CreateCashfreeOrder(ctx, principal(user), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_4000"})
+	o, err := m.svc.CreateCashfreeOrder(ctx, principal(user), purchases.CreateCashfreeOrderRequest{ProductId: "diamonds_5570"})
 	if err != nil {
 		t.Fatal(err)
 	}

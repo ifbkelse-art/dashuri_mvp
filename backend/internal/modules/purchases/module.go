@@ -43,10 +43,6 @@ type Deps struct {
 	AltTaxBPS int64
 	// WebCheckout allows Razorpay orders without a Play token (outside the app).
 	WebCheckout bool
-	// DirectBonusBPS: extra Diamonds on direct (web channel) Razorpay orders,
-	// in basis points of the pack (1000 = +10%). Google Play packs never get it.
-	DirectBonusBPS int64
-
 	// Cashfree PG (legacy rail, production application rejected; kept for
 	// history). CashfreeEnabled false → 503 rail_disabled.
 	CashfreeEnabled   bool

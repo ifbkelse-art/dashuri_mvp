@@ -42,8 +42,7 @@ func Profile(t *testing.T, admin *pgxpool.Pool, userID, name string, languages [
 
 // Host makes the user an approved host. online sets is_available with a
 // fresh heartbeat.
-// The host is made eligible for rate under the 2026-11-23 pricing rules
-// (EligibleForRate).
+// rate must be a level price; the host gets that level's XP (EligibleForRate).
 func Host(t *testing.T, admin *pgxpool.Pool, userID string, rate int64, online bool) {
 	t.Helper()
 	exec(t, admin, `insert into hosting.hosts (user_id, state, kyc_state, rate_per_minute, is_available, last_heartbeat_at, approved_at,
@@ -53,18 +52,21 @@ func Host(t *testing.T, admin *pgxpool.Pool, userID string, rate int64, online b
 	EligibleForRate(t, admin, userID, rate)
 }
 
-// EligibleForRate gives a host the XP of the lowest level whose ceiling
-// (level × 1,000) covers rate, so fixtures priced above 1,000 D/min stay
-// valid under the pricing rules (call creation would otherwise cap them).
-// Rates above 3,000 also need verification_status = 'verified' on the row.
+// EligibleForRate gives a host the XP of the level whose price is rate
+// (Economy V2: the level sets the price), so call creation keeps the
+// fixture's rate. rate must be one of the level prices.
 func EligibleForRate(t *testing.T, admin *pgxpool.Pool, userID string, rate int64) {
 	t.Helper()
 	r := economy.Founder()
-	level := int((rate + r.LevelRateStep - 1) / r.LevelRateStep)
-	if level <= 1 {
-		return
+	for i, p := range r.LevelPrices {
+		if p == rate {
+			if i > 0 {
+				XP(t, admin, userID, r.XPThresholds[i])
+			}
+			return
+		}
 	}
-	XP(t, admin, userID, r.XPThresholds[level-1])
+	t.Fatalf("rate %d is not a level price %v", rate, r.LevelPrices)
 }
 
 // Block inserts a block.

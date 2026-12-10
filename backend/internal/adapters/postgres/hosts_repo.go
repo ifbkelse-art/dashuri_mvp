@@ -209,28 +209,69 @@ func lockPricing(ctx context.Context, q Querier, userID string) (hosts.PricingSt
 	return ps, err
 }
 
-// capHostRateToEligibility locks the host row and lowers the stored rate to
-// the host's current eligibility (level max; 3,000 unless an active
-// Verified Host). It never raises a rate. Used after a level drop (purchase
-// reversal). Returns whether the rate changed.
-func capHostRateToEligibility(ctx context.Context, q Querier, rules economy.Rules, hostID, actor, reason string) (bool, error) {
+// syncHostRateToLevel locks the host row and sets the stored rate to the
+// price of the host's current level (Economy V2: the level sets the price).
+// Used after a level change (purchase reversal). Returns whether it changed.
+func syncHostRateToLevel(ctx context.Context, q Querier, rules economy.Rules, hostID, actor, reason string) (bool, error) {
 	ps, err := lockPricing(ctx, q, hostID)
 	if err != nil || !ps.Exists {
 		return false, err
 	}
-	to := rules.CapRate(ps.RatePerMinute, rules.LevelForXP(ps.LifetimeXP), ps.Verified())
-	if to >= ps.RatePerMinute {
+	to := rules.PriceForLevel(rules.LevelForXP(ps.LifetimeXP))
+	if to == ps.RatePerMinute {
 		return false, nil
 	}
-	return true, capHostRate(ctx, q, hostID, ps.RatePerMinute, to, actor, reason)
+	return true, setHostRate(ctx, q, hostID, ps.RatePerMinute, to, actor, reason)
 }
 
-// capHostRate writes a lowered rate and its audit row (host.rate_capped).
-func capHostRate(ctx context.Context, q Querier, hostID string, from, to int64, actor, reason string) error {
+// SyncLevelPrices sets every host's stored rate to its level price (Economy
+// V2), so reels, discovery sorting and the console show the price the next
+// call will charge after a level-up. Each change locks the host row and is
+// audited. Returns how many rates changed.
+func (r HostsRepo) SyncLevelPrices(ctx context.Context, rules economy.Rules) (int, error) {
+	rows, err := r.Pool.Query(ctx, `select h.user_id, h.rate_per_minute, `+idLifetimeXP("h.user_id")+` from hosting.hosts h`)
+	if err != nil {
+		return 0, err
+	}
+	type stale struct{ id string }
+	var todo []stale
+	for rows.Next() {
+		var id string
+		var rate, xp int64
+		if err := rows.Scan(&id, &rate, &xp); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if rules.PriceForLevel(rules.LevelForXP(xp)) != rate {
+			todo = append(todo, stale{id})
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, h := range todo {
+		err := r.Tx.WithTx(ctx, pgx.ReadCommitted, func(tx pgx.Tx) error {
+			changed, err := syncHostRateToLevel(ctx, tx, rules, h.id, "system:worker", "level_changed")
+			if changed {
+				n++
+			}
+			return err
+		})
+		if err != nil {
+			return n, err
+		}
+	}
+	return n, nil
+}
+
+// setHostRate writes the level price and its audit row (host.rate_set_by_level).
+func setHostRate(ctx context.Context, q Querier, hostID string, from, to int64, actor, reason string) error {
 	if _, err := q.Exec(ctx, `update hosting.hosts set rate_per_minute = $2 where user_id = $1`, hostID, to); err != nil {
 		return err
 	}
-	return callsAudit(ctx, q, actor, "host.rate_capped", hostID, map[string]any{"from": from, "to": to, "reason": reason})
+	return callsAudit(ctx, q, actor, "host.rate_set_by_level", hostID, map[string]any{"from": from, "to": to, "reason": reason})
 }
 
 func (r HostsRepo) DecideKyc(ctx context.Context, d hosts.KycDecision) error {

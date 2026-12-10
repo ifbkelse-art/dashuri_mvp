@@ -22,8 +22,6 @@ class MockSetAvailability extends Mock implements SetAvailability {}
 
 class MockSendHeartbeat extends Mock implements SendHeartbeat {}
 
-class MockSetRate extends Mock implements SetRate {}
-
 class MockGetEarnings extends Mock implements GetEarnings {}
 
 class MockRequestWithdrawal extends Mock implements RequestWithdrawal {}

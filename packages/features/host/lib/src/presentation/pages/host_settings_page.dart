@@ -27,7 +27,7 @@ class HostSettingsPage extends StatelessWidget {
               ),
               HostLinkTile(
                 icon: Icons.diamond_outlined,
-                title: 'My rate',
+                title: 'My price',
                 onTap: () => push(RoutePaths.hostRate),
               ),
               HostLinkTile(

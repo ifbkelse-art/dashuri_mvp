@@ -122,7 +122,7 @@ class HostProfileTabPage extends StatelessWidget {
                 ),
               HostLinkTile(
                 icon: Icons.diamond_outlined,
-                title: 'My rate',
+                title: 'My price',
                 onTap: () async {
                   await context.push(RoutePaths.hostRate);
                   await cubit.load();

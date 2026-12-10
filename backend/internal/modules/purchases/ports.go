@@ -97,12 +97,17 @@ type Publisher interface {
 
 // Package is one row of economy.diamond_packages.
 type Package struct {
-	ProductID   string
-	Diamonds    int64
-	PricePaise  int64
-	Label       string
-	Badge       *string
-	Provisional bool
+	ProductID string
+	// Diamonds is what a Google Play purchase credits (Play Billing or
+	// Razorpay through Play's user choice billing). DirectDiamonds is what a
+	// direct Razorpay (web channel) purchase credits: more, because Google's
+	// fee is not paid (Economy V2: Play = 85% of direct).
+	Diamonds       int64
+	DirectDiamonds int64
+	PricePaise     int64
+	Label          string
+	Badge          *string
+	Provisional    bool
 }
 
 // PurchaseRecord is one commerce.purchases row.

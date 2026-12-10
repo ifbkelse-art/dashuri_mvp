@@ -12,30 +12,28 @@ import '../helpers.dart';
 
 class MockVerificationRepo extends Mock implements HostVerificationRepository {}
 
-/// Level 5 host, not verified: may charge 3,000 now, 5,000 once verified.
+/// Level 5 host, not verified: the level sets the price (Economy V2).
 const level5NotVerified = HostStatus(
   state: HostStates.approved,
   kycState: KycStates.approved,
   isAvailable: false,
-  ratePerMinute: 2500,
-  minRatePerMinute: 500,
-  maxRatePerMinute: 3000,
+  ratePerMinute: 2400,
+  minRatePerMinute: 2400,
+  maxRatePerMinute: 2400,
   level: 5,
-  levelMaxRatePerMinute: 5000,
-  nextLevelMaxRatePerMinute: 6000,
+  levelMaxRatePerMinute: 2400,
 );
 
 const level5Verified = HostStatus(
   state: HostStates.approved,
   kycState: KycStates.approved,
   isAvailable: false,
-  ratePerMinute: 4500,
-  minRatePerMinute: 500,
-  maxRatePerMinute: 5000,
+  ratePerMinute: 2400,
+  minRatePerMinute: 2400,
+  maxRatePerMinute: 2400,
   level: 5,
   verificationStatus: VerificationStatuses.verified,
-  levelMaxRatePerMinute: 5000,
-  nextLevelMaxRatePerMinute: 6000,
+  levelMaxRatePerMinute: 2400,
 );
 
 void main() {
@@ -44,54 +42,6 @@ void main() {
     registerFallbackValue(EvidenceKind.faceVideo);
     registerFallbackValue(samplePhoto);
     registerFallbackValue(IdempotencyKey.generate());
-  });
-
-  group('client-side price check (server stays authoritative)', () {
-    test('every level 1–10, verified and not', () {
-      for (var level = 1; level <= 10; level++) {
-        final levelMax = level * 1000;
-        for (final verified in [false, true]) {
-          final limit = verified
-              ? levelMax
-              : (levelMax < 3000 ? levelMax : 3000);
-          RateError? check(int r) => HostRateCubit.validate(
-            r,
-            floor: 500,
-            limit: limit,
-            levelLimit: levelMax,
-          );
-          expect(check(499), RateError.belowMinimum);
-          expect(check(500), isNull);
-          expect(check(limit), isNull);
-          expect(
-            check(limit + 1),
-            limit + 1 > 10000
-                ? RateError.abovePlatformMaximum
-                : !verified && levelMax > 3000
-                ? RateError.requiresVerification
-                : RateError.aboveLevelLimit,
-            reason: 'L$level verified=$verified',
-          );
-          expect(
-            check(levelMax + 1),
-            levelMax == 10000
-                ? RateError.abovePlatformMaximum
-                : RateError.aboveLevelLimit,
-          );
-        }
-      }
-    });
-
-    test('3,000 / 3,001 boundary', () {
-      RateError? nonVerified(int r) =>
-          HostRateCubit.validate(r, floor: 500, limit: 3000, levelLimit: 8000);
-      expect(nonVerified(3000), isNull);
-      expect(nonVerified(3001), RateError.requiresVerification);
-      expect(
-        HostRateCubit.validate(3001, floor: 500, limit: 8000, levelLimit: 8000),
-        isNull,
-      );
-    });
   });
 
   group('HostStatus pricing fields', () {
@@ -122,67 +72,11 @@ void main() {
     });
   });
 
-  group('rate cubit maps server pricing errors', () {
+  group('price page', () {
     late MockGetHostStatus getStatus;
-    late MockSetRate setRate;
-    setUp(() {
-      getStatus = MockGetHostStatus();
-      setRate = MockSetRate();
-    });
-
-    blocTest<HostRateCubit, HostRateState>(
-      'verification_required_for_rate → requiresVerification',
-      setUp: () => when(() => setRate(any())).thenAnswer(
-        (_) async => const Err(
-          BusinessRuleFailure(code: 'verification_required_for_rate'),
-        ),
-      ),
-      build: () => HostRateCubit(getStatus, setRate),
-      // The local check passes (an older server said 4,000 is allowed); the
-      // server refuses: the server wins.
-      seed: () => const HostRateState(
-        status: HostRateStatus.ready,
-        host: approvedOffline,
-        rate: 3500,
-      ),
-      act: (c) => c.save(),
-      skip: 1,
-      expect: () => [
-        isA<HostRateState>().having(
-          (s) => s.error,
-          'error',
-          RateError.requiresVerification,
-        ),
-      ],
-    );
-
-    blocTest<HostRateCubit, HostRateState>(
-      'a non-verified level-5 host stepping past 3,000 is told to verify',
-      build: () => HostRateCubit(getStatus, setRate),
-      seed: () => const HostRateState(
-        status: HostRateStatus.ready,
-        host: level5NotVerified,
-        rate: 3000,
-      ),
-      act: (c) => c.increment(),
-      expect: () => [
-        isA<HostRateState>()
-            .having((s) => s.rate, 'rate', 3100)
-            .having((s) => s.error, 'error', RateError.requiresVerification)
-            .having((s) => s.showVerificationCta, 'cta', isTrue),
-      ],
-    );
-  });
-
-  group('rate page', () {
-    late MockGetHostStatus getStatus;
-    late MockSetRate setRate;
-    setUp(() {
-      getStatus = MockGetHostStatus();
-      setRate = MockSetRate();
-    });
+    setUp(() => getStatus = MockGetHostStatus());
     Widget page() => BlocProvider(
-      create: (_) => HostRateCubit(getStatus, setRate)..load(),
+      create: (_) => HostRateCubit(getStatus)..load(),
       child: const HostRatePage(),
     );
 
@@ -196,13 +90,7 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(
-        find.text(
-          'Want to charge more than 3,000 Diamonds/minute? Become a Verified Host.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Your limit 3,000'), findsOneWidget);
+      expect(find.text(HostRatePage.verificationCta), findsOneWidget);
       final start = find.widgetWithText(TextButton, 'Start');
       await tester.dragUntilVisible(
         start,
@@ -215,15 +103,16 @@ void main() {
       expect(find.text('stub:/host/verified-host'), findsOneWidget);
     });
 
-    testWidgets('verified host has the full level range and no CTA', (
+    testWidgets('verified host at the top price: no CTA, no editing', (
       tester,
     ) async {
       when(
         () => getStatus(any()),
       ).thenAnswer((_) async => const Success(level5Verified));
       await pumpHostPage(tester, page());
-      expect(find.text('Your limit 5,000'), findsOneWidget);
       expect(find.text(HostRatePage.verificationCta), findsNothing);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.textContaining('LEVEL 5'), findsOneWidget);
     });
   });
 

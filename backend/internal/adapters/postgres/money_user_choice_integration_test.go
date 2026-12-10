@@ -21,7 +21,7 @@ import (
 func userChoiceOrder(t *testing.T, m *moneyEnv, user, token string) purchases.GatewayOrder {
 	t.Helper()
 	o, err := m.svc.CreateGatewayOrder(context.Background(), principal(user), purchases.CreateGatewayOrderRequest{
-		ProductId: "diamonds_54000", Channel: "play_user_choice", ExternalTransactionToken: token, BillingState: "TAMIL NADU"})
+		ProductId: "diamonds_59915", Channel: "play_user_choice", ExternalTransactionToken: token, BillingState: "TAMIL NADU"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,13 +61,13 @@ func TestRazorpayInAppNeedsPlayUserChoiceToken(t *testing.T) {
 	d := m.deps
 	d.WebCheckout = false
 	svc := purchases.NewService(d)
-	if _, err := svc.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_54000"}); ruleCode(err) != "alternative_billing_required" {
+	if _, err := svc.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_59915"}); ruleCode(err) != "alternative_billing_required" {
 		t.Fatalf("want alternative_billing_required, got %v", err)
 	}
 	// Program not enabled on the server: refused even with a token.
 	d.AltBillingEnabled = false
 	off := purchases.NewService(d)
-	if _, err := off.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_54000",
+	if _, err := off.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_59915",
 		Channel: "play_user_choice", ExternalTransactionToken: "tok", BillingState: "KERALA"}); ruleCode(err) != "alt_billing_disabled" {
 		t.Fatalf("want alt_billing_disabled, got %v", err)
 	}
@@ -76,7 +76,7 @@ func TestRazorpayInAppNeedsPlayUserChoiceToken(t *testing.T) {
 	if o.Channel != "play_user_choice" {
 		t.Fatalf("%+v", o)
 	}
-	if _, err := m.svc.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_54000",
+	if _, err := m.svc.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_59915",
 		Channel: "play_user_choice", ExternalTransactionToken: "ext-tok-1", BillingState: "KERALA"}); ruleCode(err) != "external_transaction_token_used" {
 		t.Fatalf("want external_transaction_token_used, got %v", err)
 	}
@@ -100,7 +100,7 @@ func TestUserChoicePurchaseIsCreditedOnceAndReportedToGoogle(t *testing.T) {
 		go func() { defer wg.Done(); _, _ = m.svc.ReportAltBilling(ctx, 5) }()
 	}
 	wg.Wait()
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 54000 {
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 59915 {
 		t.Fatalf("balance %d", b)
 	}
 	if _, err := m.svc.ReportAltBilling(ctx, 5); err != nil {
@@ -127,7 +127,7 @@ func TestUserChoicePurchaseIsCreditedOnceAndReportedToGoogle(t *testing.T) {
 	tax := got["originalTaxAmount"].(map[string]any)
 	addr := got["userTaxAddress"].(map[string]any)
 	one := got["oneTimeTransaction"].(map[string]any)
-	if pre["priceMicros"] != "1016100000" || tax["priceMicros"] != "182900000" || pre["currency"] != "INR" ||
+	if pre["priceMicros"] != "846610000" || tax["priceMicros"] != "152390000" || pre["currency"] != "INR" ||
 		addr["regionCode"] != "IN" || addr["administrativeArea"] != "TAMIL NADU" || one["externalTransactionToken"] == "" ||
 		got["transactionTime"] == "" {
 		t.Fatalf("report body %+v", got)
@@ -155,7 +155,7 @@ func TestReportRetriesThenSucceedsAndLostResponseIsRecovered(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Diamonds are credited even though Google was down; the report waits.
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 54000 {
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 59915 {
 		t.Fatalf("balance %d", b)
 	}
 	if s, attempts, _ := report(t, m, o.OrderId, "transaction"); s != "retrying" || attempts != 1 {
@@ -319,7 +319,7 @@ func TestUserChoiceRefundAndChargebackAreReportedAfterTheTransaction(t *testing.
 	if _, err := m.svc.VerifyGatewayPayment(ctx, principal(user), o3.OrderId, verifyReq(o3, pay3)); err != nil {
 		t.Fatal(err)
 	}
-	disp := m.rzp.dispute(pay3, "lost", 119900)
+	disp := m.rzp.dispute(pay3, "lost", 99900)
 	body, h = signed(rzpWebhook, eventID(), entityEvent("payment.dispute.lost", "dispute", disp, map[string]any{"payment_id": pay3}))
 	if err := m.svc.GatewayWebhook(ctx, body, h); err != nil {
 		t.Fatal(err)
@@ -349,7 +349,7 @@ func TestPlayAndRazorpayCreditTheSameLedgerAndAreTellable(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			_, _ = m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+			_, _ = m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token})
 		}()
 		go func() {
 			defer wg.Done()
@@ -357,8 +357,8 @@ func TestPlayAndRazorpayCreditTheSameLedgerAndAreTellable(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 4000+54000 {
-		t.Fatalf("balance %d, want 58000", b)
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 5570+59915 {
+		t.Fatalf("balance %d, want 65485", b)
 	}
 	page, err := m.svc.AdminListCredits(ctx, purchases.AdminCreditFilter{Limit: 50})
 	if err != nil {

@@ -15,7 +15,7 @@ type Rules struct {
 	Version string
 
 	// Conversion: BeansNumerator Beans per DiamondsDenominator Diamonds spent.
-	// Founder decision S3: 16,670 Diamonds spent = 10,000 Beans.
+	// Economy V2 (founder, 10 Dec 2026): 1 Diamond spent = 0.6 Beans (3 per 5).
 	BeansNumerator      int64
 	DiamondsDenominator int64
 
@@ -23,15 +23,18 @@ type Rules struct {
 	PaisePerBeanNumerator   int64
 	PaisePerBeanDenominator int64
 
-	// Host rates in Diamonds per minute, integers only (founder spec
-	// 2026-11-23): every host may charge at least MinRatePerMinute; the
-	// maximum is level × LevelRateStep (levels 1–10, so 1,000–10,000), never
-	// above MaxRatePerMinute; a rate above VerifiedRateThreshold requires an
-	// ACTIVE Verified Host status. See EligibleMaxRate.
-	MinRatePerMinute      int64
-	MaxRatePerMinute      int64
-	LevelRateStep         int64
-	VerifiedRateThreshold int64
+	// Call prices in Diamonds per minute, set by the host's level (Economy
+	// V2, founder 10 Dec 2026): LevelPrices[i] is the price at level i+1;
+	// every level above the table pays the last price. Hosts cannot choose
+	// their own price. See PriceForLevel.
+	LevelPrices []int64
+
+	// PriceStep: every Diamond amount (call price, gift, pack) is a multiple
+	// of it, so 0.6 Beans per Diamond always gives whole Beans.
+	PriceStep int64
+	// MaxHostShareBps caps the host's share of what a customer pays for any
+	// regular pack, in basis points (3600 = 36%). Checked by tests.
+	MaxHostShareBps int64
 
 	// XP = XPDiamondWeight × Diamonds purchased + XPBeanWeight × Beans earned (R3-3, S8).
 	XPDiamondWeight int64
@@ -62,15 +65,14 @@ type Rules struct {
 // UNRESOLVED are proposals and must be confirmed before launch.
 func Founder() Rules {
 	return Rules{
-		Version:                 "2026-11-23-verified-pricing",
-		BeansNumerator:          10000,
-		DiamondsDenominator:     16670,
+		Version:                 "2026-12-10-economy-v2",
+		BeansNumerator:          3,
+		DiamondsDenominator:     5,
 		PaisePerBeanNumerator:   1,
 		PaisePerBeanDenominator: 2,
-		MinRatePerMinute:        500,
-		MaxRatePerMinute:        10000,
-		LevelRateStep:           1000,
-		VerifiedRateThreshold:   3000,
+		LevelPrices:             []int64{600, 900, 1200, 1800, 2400},
+		PriceStep:               5,
+		MaxHostShareBps:         3600,
 		XPDiamondWeight:         8,
 		XPBeanWeight:            1,
 		XPThresholds:            []int64{0, 32000, 100000, 250000, 600000, 1500000, 3500000, 8000000, 18000000, 40000000}, // UNRESOLVED (P12)
@@ -161,49 +163,32 @@ func (r Rules) LevelForXP(xp int64) int {
 	return level
 }
 
-// LevelMaxRate is the level's own ceiling (level × LevelRateStep), within
-// the platform range. Levels outside 1..len(XPThresholds) are clamped.
-func (r Rules) LevelMaxRate(level int) int64 {
-	level = min(max(level, 1), max(len(r.XPThresholds), 1))
-	return max(min(int64(level)*r.LevelRateStep, r.MaxRatePerMinute), r.MinRatePerMinute)
-}
-
-// EligibleMaxRate is the highest rate a host may charge: the level ceiling,
-// further capped at VerifiedRateThreshold unless the host is an ACTIVE
-// Verified Host. It never drops below the platform minimum.
-func (r Rules) EligibleMaxRate(level int, verified bool) int64 {
-	m := r.LevelMaxRate(level)
-	if !verified {
-		m = min(m, r.VerifiedRateThreshold)
+// PriceForLevel is the call price in Diamonds per minute for a host at
+// level. Levels below 1 pay the first price; levels above the table pay the
+// last one.
+func (r Rules) PriceForLevel(level int) int64 {
+	if len(r.LevelPrices) == 0 {
+		return 0
 	}
-	return max(m, r.MinRatePerMinute)
+	return r.LevelPrices[min(max(level, 1), len(r.LevelPrices))-1]
 }
 
-// Rate validation failures (the API maps them to distinct error codes).
-var (
-	ErrRateBelowMinimum         = errors.New("rate_below_minimum")
-	ErrRateAboveLevelMax        = errors.New("rate_above_level_max")
-	ErrRateRequiresVerification = errors.New("rate_requires_verification")
-)
-
-// CheckRate validates a host's chosen integer rate against the pricing
-// rules. The order of checks decides the error: below the minimum, above the
-// level's ceiling, then above the non-verified threshold.
-func (r Rules) CheckRate(ratePerMinute int64, level int, verified bool) error {
-	switch {
-	case ratePerMinute < r.MinRatePerMinute:
-		return ErrRateBelowMinimum
-	case ratePerMinute > r.LevelMaxRate(level):
-		return ErrRateAboveLevelMax
-	case ratePerMinute > r.EligibleMaxRate(level, verified):
-		return ErrRateRequiresVerification
+// NextLevelPrice is the price one level up, or false at the top price.
+func (r Rules) NextLevelPrice(level int) (int64, bool) {
+	level = max(level, 1)
+	if level >= len(r.LevelPrices) {
+		return 0, false
 	}
-	return nil
+	return r.LevelPrices[level], true
 }
 
-// CapRate returns the stored rate clamped to the host's current
-// eligibility. Used on verification revocation/suspension, on a level drop
-// and before a new call; approvals and level-ups never raise a rate.
-func (r Rules) CapRate(ratePerMinute int64, level int, verified bool) int64 {
-	return max(min(ratePerMinute, r.EligibleMaxRate(level, verified)), r.MinRatePerMinute)
+// HostShareBps is the share of a pack's price (paise, GST included) that
+// reaches hosts when all its Diamonds are spent on them, in basis points,
+// rounded down.
+func (r Rules) HostShareBps(diamonds, pricePaise int64) int64 {
+	if diamonds <= 0 || pricePaise <= 0 {
+		return 0
+	}
+	beans := diamonds * r.BeansNumerator / r.DiamondsDenominator
+	return beans * r.PaisePerBeanNumerator * 10000 / (r.PaisePerBeanDenominator * pricePaise)
 }

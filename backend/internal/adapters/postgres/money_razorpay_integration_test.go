@@ -18,7 +18,7 @@ import (
 
 func checkout(t *testing.T, m *moneyEnv, user string) purchases.GatewayOrder {
 	t.Helper()
-	o, err := m.svc.CreateGatewayOrder(context.Background(), principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_54000"})
+	o, err := m.svc.CreateGatewayOrder(context.Background(), principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_59915"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,21 +35,21 @@ func TestRazorpayOrderUsesServerPriceAndNoSecret(t *testing.T) {
 	m := newMoneyEnv(t, api, adm)
 	user := pgtest.NewUser(t, adm, true)
 	o := checkout(t, m, user)
-	if o.AmountPaise != 119900 || o.Diamonds != 54000 || o.Currency != "INR" || o.KeyId != rzpKey || o.State != "created" ||
+	if o.AmountPaise != 99900 || o.Diamonds != 70490 || o.Currency != "INR" || o.KeyId != rzpKey || o.State != "created" ||
 		o.Environment != "test" || o.ProviderOrderId == "" || o.Provider != "razorpay" {
 		t.Fatalf("%+v", o)
 	}
 	m.rzp.mu.Lock()
 	remote := m.rzp.orders[o.ProviderOrderId]
 	m.rzp.mu.Unlock()
-	if toI(remote["amount"]) != 119900 || remote["receipt"] != o.OrderId {
+	if toI(remote["amount"]) != 99900 || remote["receipt"] != o.OrderId {
 		t.Fatalf("provider order %+v", remote)
 	}
 	// Minors and restricted accounts cannot buy.
 	minor := pgtest.NewUser(t, adm, false)
 	p := principal(minor)
 	p.AgeEligible = false
-	if _, err := m.svc.CreateGatewayOrder(context.Background(), p, purchases.CreateGatewayOrderRequest{ProductId: "diamonds_54000"}); ruleCode(err) != "not_age_eligible" {
+	if _, err := m.svc.CreateGatewayOrder(context.Background(), p, purchases.CreateGatewayOrderRequest{ProductId: "diamonds_59915"}); ruleCode(err) != "not_age_eligible" {
 		t.Fatalf("minor: %v", err)
 	}
 	if _, err := m.svc.CreateGatewayOrder(context.Background(), principal(user), purchases.CreateGatewayOrderRequest{ProductId: "nope"}); ruleCode(err) != "product_unknown" {
@@ -128,24 +128,24 @@ func TestCapturedPaymentCreditsOnceAcrossVerifyWebhookAndPoll(t *testing.T) {
 	if len(errs) > 0 {
 		t.Fatalf("errors: %v", errs)
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 54000 {
-		t.Fatalf("balance %d, want 54000 exactly once", b)
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 70490 {
+		t.Fatalf("balance %d, want 70490 exactly once", b)
 	}
 	if n := count(t, adm, `select count(*) from ledger.journal_entries where idempotency_key = $1`, "purchase_credit:razorpay:"+o.OrderId); n != 1 {
 		t.Fatalf("entries %d", n)
 	}
 	got, err := m.svc.GetGatewayOrder(ctx, principal(user), o.OrderId)
-	if err != nil || got.State != "credited" || got.DiamondsCredited != 54000 {
+	if err != nil || got.State != "credited" || got.DiamondsCredited != 70490 {
 		t.Fatalf("%+v %v", got, err)
 	}
 	var fee, price int64
 	if err := adm.QueryRow(ctx, `select p.fee_paise, pu.price_paise from commerce.gateway_orders o
 		join commerce.gateway_payments p on p.provider_payment_id = o.paid_payment_id
-		join commerce.purchases pu on pu.id = o.purchase_id where o.order_id = $1`, o.OrderId).Scan(&fee, &price); err != nil || fee != 236 || price != 119900 {
+		join commerce.purchases pu on pu.id = o.purchase_id where o.order_id = $1`, o.OrderId).Scan(&fee, &price); err != nil || fee != 236 || price != 99900 {
 		t.Fatalf("fee=%d price=%d %v", fee, price, err)
 	}
 	hist, err := m.svc.PurchaseHistory(ctx, principal(user), "", 10)
-	if err != nil || len(hist.Items) != 1 || hist.Items[0].Rail != "razorpay" || *hist.Items[0].PricePaise != 119900 {
+	if err != nil || len(hist.Items) != 1 || hist.Items[0].Rail != "razorpay" || *hist.Items[0].PricePaise != 99900 {
 		t.Fatalf("%+v %v", hist, err)
 	}
 }
@@ -213,7 +213,7 @@ func TestWebhookSignatureAndReplay(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 54000 {
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 70490 {
 		t.Fatalf("balance %d", b)
 	}
 	var attempts int
@@ -262,7 +262,7 @@ func TestFullRefundReversesOnlyUnspentDiamonds(t *testing.T) {
 		t.Fatalf("own refund: %v", err)
 	}
 	rf, err := m.svc.RefundGatewayOrder(ctx, fin, o.OrderId, purchases.RefundRequest{Reason: "customer request"})
-	if err != nil || rf.AmountPaise != 119900 || rf.Status != "processed" {
+	if err != nil || rf.AmountPaise != 99900 || rf.Status != "processed" {
 		t.Fatalf("%+v %v", rf, err)
 	}
 	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 0 {
@@ -271,7 +271,7 @@ func TestFullRefundReversesOnlyUnspentDiamonds(t *testing.T) {
 	var reversed, unrecovered int64
 	if err := adm.QueryRow(ctx, `select reversed_diamonds, unrecovered_diamonds from commerce.purchases p
 		join commerce.gateway_orders o on o.purchase_id = p.id where o.order_id = $1`, o.OrderId).Scan(&reversed, &unrecovered); err != nil ||
-		reversed != 50000 || unrecovered != 4000 {
+		reversed != 66490 || unrecovered != 4000 {
 		t.Fatalf("reversed=%d unrecovered=%d %v", reversed, unrecovered, err)
 	}
 	// The refund webhook arriving afterwards changes nothing.
@@ -300,7 +300,7 @@ func TestPartialDashboardRefundIsFlaggedNotReversed(t *testing.T) {
 	if err := m.svc.GatewayWebhook(ctx, body, h); err != nil {
 		t.Fatal(err)
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 54000 {
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 70490 {
 		t.Fatalf("partial refund moved Diamonds: %d", b)
 	}
 	if n := count(t, adm, `select count(*) from audit.events where action = 'gateway.partial_refund_review' and target = $1`, o.OrderId); n != 1 {
@@ -327,12 +327,12 @@ func TestLostDisputeReversesPurchase(t *testing.T) {
 	if _, err := m.svc.VerifyGatewayPayment(ctx, principal(user), o.OrderId, verifyReq(o, payID)); err != nil {
 		t.Fatal(err)
 	}
-	d := m.rzp.dispute(payID, "open", 119900)
+	d := m.rzp.dispute(payID, "open", 99900)
 	body, h := signed(rzpWebhook, eventID(), entityEvent("payment.dispute.created", "dispute", d, map[string]any{"payment_id": payID}))
 	if err := m.svc.GatewayWebhook(ctx, body, h); err != nil {
 		t.Fatal(err)
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 54000 {
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 70490 {
 		t.Fatalf("opening a dispute moved Diamonds: %d", b)
 	}
 	m.rzp.set(m.rzp.disputes, d, map[string]any{"status": "lost"})
@@ -360,7 +360,7 @@ func TestReconciliationRepairsMissedCreditAndChecksLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 54000 {
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 70490 {
 		t.Fatalf("reconciliation did not repair the credit: %d (report %+v)", b, rep)
 	}
 	var status string
@@ -379,38 +379,48 @@ func TestOrderCreationIsRateLimited(t *testing.T) {
 	svc := purchases.NewService(m.deps)
 	user := pgtest.NewUser(t, adm, true)
 	for i := 0; i < 2; i++ {
-		if _, err := svc.CreateGatewayOrder(context.Background(), principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_4000"}); err != nil {
+		if _, err := svc.CreateGatewayOrder(context.Background(), principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_5570"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := svc.CreateGatewayOrder(context.Background(), principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_4000"}); ruleCode(err) != "too_many_orders" {
+	if _, err := svc.CreateGatewayOrder(context.Background(), principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_5570"}); ruleCode(err) != "too_many_orders" {
 		t.Fatalf("want too_many_orders, got %v", err)
 	}
 }
 
-func TestDirectRazorpayOrderCreditsTheBonusAndTheSwitchTurnsItOff(t *testing.T) {
+// Paying Razorpay directly credits the pack's direct_diamonds (Economy V2:
+// 63 Diamonds per ₹1 plus the pack bonus); Google Play gets 85% of it. The
+// switch turns direct checkout off.
+func TestDirectRazorpayOrderCreditsDirectDiamondsAndTheSwitchTurnsItOff(t *testing.T) {
 	api, adm := pgtest.Pools(t)
 	m := newMoneyEnv(t, api, adm)
 	ctx := context.Background()
 	user := pgtest.NewUser(t, adm, true)
 
-	// Switched on with +10%: the catalogue says so, the order credits the bonus.
-	m.deps.DirectBonusBPS = 1000
 	on := purchases.NewService(m.deps)
 	list, err := on.ListDiamondPackages(ctx, principal(user))
-	if err != nil || list.DirectCheckout == nil || list.DirectCheckout.BonusBPS != 1000 {
+	if err != nil || list.DirectCheckout == nil || list.DirectCheckout.BonusBPS != 0 {
 		t.Fatalf("catalogue %+v err %v", list.DirectCheckout, err)
 	}
-	o, err := on.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_54000", Channel: "web"})
+	var item *purchases.DiamondPackageItem
+	for i := range list.Items {
+		if list.Items[i].ProductId == "diamonds_59915" {
+			item = &list.Items[i]
+		}
+	}
+	if item == nil || item.Diamonds != 59915 || item.DirectDiamonds != 70490 || item.PricePaise != 99900 {
+		t.Fatalf("₹999 pack %+v", item)
+	}
+	o, err := on.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_59915", Channel: "web"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.AmountPaise != 119900 || o.Diamonds != 59400 || o.Channel != "web" {
+	if o.AmountPaise != 99900 || o.Diamonds != 70490 || o.Channel != "web" {
 		t.Fatalf("order %+v", o)
 	}
 	pay := m.rzp.pay(o.ProviderOrderId, "captured", 0)
 	got, err := on.VerifyGatewayPayment(ctx, principal(user), o.OrderId, verifyReq(o, pay))
-	if err != nil || got.State != "credited" || got.DiamondsCredited != 59400 {
+	if err != nil || got.State != "credited" || got.DiamondsCredited != 70490 {
 		t.Fatalf("verify %+v err %v", got, err)
 	}
 
@@ -421,7 +431,7 @@ func TestDirectRazorpayOrderCreditsTheBonusAndTheSwitchTurnsItOff(t *testing.T) 
 	if err != nil || list.DirectCheckout != nil {
 		t.Fatalf("catalogue still offers direct checkout: %+v err %v", list.DirectCheckout, err)
 	}
-	if _, err = off.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_54000", Channel: "web"}); err == nil {
+	if _, err = off.CreateGatewayOrder(ctx, principal(user), purchases.CreateGatewayOrderRequest{ProductId: "diamonds_59915", Channel: "web"}); err == nil {
 		t.Fatal("a direct order was accepted while the switch is off")
 	}
 }
@@ -462,11 +472,11 @@ func TestStaffRefundStopsOnUnrecordedProviderRefund(t *testing.T) {
 		t.Fatalf("lost refund not recorded: %d", c)
 	}
 	// With the state known, a deliberate second refund is allowed, capped by what remains.
-	if _, err := m.svc.RefundGatewayOrder(ctx, fin, o.OrderId, purchases.RefundRequest{AmountPaise: 119900, Reason: "rest"}); ruleCode(err) != "refund_exceeds_remaining" {
+	if _, err := m.svc.RefundGatewayOrder(ctx, fin, o.OrderId, purchases.RefundRequest{AmountPaise: 99900, Reason: "rest"}); ruleCode(err) != "refund_exceeds_remaining" {
 		t.Fatalf("cap: %v", err)
 	}
 	rf, err := m.svc.RefundGatewayOrder(ctx, fin, o.OrderId, purchases.RefundRequest{Reason: "rest"})
-	if err != nil || rf.AmountPaise != 99900 {
+	if err != nil || rf.AmountPaise != 79900 {
 		t.Fatalf("%+v %v", rf, err)
 	}
 }

@@ -2,13 +2,18 @@ package economy
 
 import "testing"
 
+// Economy V2 (founder, 10 Dec 2026): 1 Diamond spent = 0.6 Beans,
+// 200 Beans = ₹1, minimum withdrawal 1,00,000 Beans (₹500).
 func TestConversionMatchesFounderDecision(t *testing.T) {
 	r := Founder()
-	if b, _ := r.BeansForDiamonds(16670); b != 10000 {
-		t.Fatalf("16,670 D → %d Beans, want 10,000", b)
+	if b, _ := r.BeansForDiamonds(10); b != 6 {
+		t.Fatalf("10 D → %d Beans, want 6", b)
 	}
-	if p := r.PaiseForBeans(10000); p != 5000 {
-		t.Fatalf("10,000 Beans → %d paise, want 5,000 (₹50)", p)
+	if b, _ := r.BeansForDiamonds(30000); b != 18000 {
+		t.Fatalf("30,000 D → %d Beans, want 18,000", b)
+	}
+	if p := r.PaiseForBeans(200); p != 100 {
+		t.Fatalf("200 Beans → %d paise, want 100 (₹1)", p)
 	}
 	if b := r.MinWithdrawalBeans(); b != 100000 {
 		t.Fatalf("₹500 minimum = %d Beans, want 100,000", b)
@@ -20,32 +25,95 @@ func TestConversionMatchesFounderDecision(t *testing.T) {
 
 func TestConversionRoundsDownOnTotalsNotPerSecond(t *testing.T) {
 	r := Founder()
-	// 1 Diamond → 0.5998 Beans: floor gives 0. Summing per-second floors
-	// would systematically under-pay; we convert the call total once.
+	// 1 Diamond → 0.6 Beans: floor gives 0. Summing per-second floors
+	// would under-pay; calls convert the total once.
 	if b, _ := r.BeansForDiamonds(1); b != 0 {
 		t.Fatalf("got %d", b)
 	}
-	if b, _ := r.BeansForDiamonds(4333); b != 2599 { // 4333×10000/16670 = 2599.28
+	if b, _ := r.BeansForDiamonds(653); b != 391 { // 653 × 0.6 = 391.8
 		t.Fatalf("got %d", b)
 	}
 }
 
-func TestPerSecondBillingFounderExamples(t *testing.T) {
+// Every Diamond amount the rules set is a multiple of PriceStep, so Beans
+// are always whole: 5 Diamonds = 3 Beans.
+func TestEveryPriceIsAMultipleOfFiveAndGivesWholeBeans(t *testing.T) {
 	r := Founder()
-	cases := map[int64]int64{15: 1000, 30: 2000, 45: 3000, 60: 4000, 65: 4333, 0: 0}
+	if r.PriceStep != 5 {
+		t.Fatalf("price step %d, want 5", r.PriceStep)
+	}
+	for i, p := range r.LevelPrices {
+		if p <= 0 || p%r.PriceStep != 0 {
+			t.Fatalf("L%d price %d is not a positive multiple of 5", i+1, p)
+		}
+		if b, _ := r.BeansForDiamonds(p); b*r.DiamondsDenominator != p*r.BeansNumerator {
+			t.Fatalf("L%d price %d gives a fractional Bean", i+1, p)
+		}
+	}
+	// One second at any level price is a whole number of Diamonds too.
+	for _, p := range r.LevelPrices {
+		if p%60 != 0 {
+			t.Fatalf("price %d per minute is not a whole number per second", p)
+		}
+	}
+}
+
+// Level prices (Diamonds per minute → Beans per minute for the host).
+func TestLevelPrices(t *testing.T) {
+	r := Founder()
+	want := map[int][2]int64{1: {600, 360}, 2: {900, 540}, 3: {1200, 720}, 4: {1800, 1080}, 5: {2400, 1440}}
+	for level, w := range want {
+		p := r.PriceForLevel(level)
+		b, _ := r.BeansForDiamonds(p)
+		if p != w[0] || b != w[1] {
+			t.Fatalf("L%d = %d D → %d Beans, want %d → %d", level, p, b, w[0], w[1])
+		}
+	}
+	// Above the table: the top price. Below 1: the first.
+	if r.PriceForLevel(10) != 2400 || r.PriceForLevel(0) != 600 {
+		t.Fatalf("clamp %d %d", r.PriceForLevel(10), r.PriceForLevel(0))
+	}
+	if n, ok := r.NextLevelPrice(1); !ok || n != 900 {
+		t.Fatalf("next after L1 = %d %v", n, ok)
+	}
+	if _, ok := r.NextLevelPrice(5); ok {
+		t.Fatal("L5 has no higher price")
+	}
+	if _, ok := r.NextLevelPrice(8); ok {
+		t.Fatal("L8 has no higher price")
+	}
+}
+
+func TestHostShare(t *testing.T) {
+	r := Founder()
+	// ₹19 for 1,200 Diamonds: 720 Beans = ₹3.60 = 18.94%.
+	if got := r.HostShareBps(1200, 1900); got != 1894 {
+		t.Fatalf("share %d bps, want 1894", got)
+	}
+	if r.MaxHostShareBps != 3600 {
+		t.Fatalf("max share %d", r.MaxHostShareBps)
+	}
+	if r.HostShareBps(0, 100) != 0 || r.HostShareBps(100, 0) != 0 {
+		t.Fatal("zero inputs must give 0")
+	}
+}
+
+func TestPerSecondBilling(t *testing.T) {
+	r := Founder()
+	cases := map[int64]int64{1: 10, 15: 150, 30: 300, 60: 600, 65: 650, 0: 0}
 	for secs, want := range cases {
-		if got := r.DiamondsForSeconds(4000, secs); got != want {
-			t.Errorf("%ds at 4,000/min = %d, want %d", secs, got, want)
+		if got := r.DiamondsForSeconds(600, secs); got != want {
+			t.Errorf("%ds at 600/min = %d, want %d", secs, got, want)
 		}
 	}
 }
 
 func TestStartRequiresSixtySeconds(t *testing.T) {
 	r := Founder()
-	if r.CanStartCall(3999, 4000) {
-		t.Fatal("59.98 s of balance must not start a call")
+	if r.CanStartCall(599, 600) {
+		t.Fatal("59.9 s of balance must not start a call")
 	}
-	if !r.CanStartCall(4000, 4000) {
+	if !r.CanStartCall(600, 600) {
 		t.Fatal("60 s of balance must start a call")
 	}
 }
@@ -60,94 +128,6 @@ func TestXPAndLevels(t *testing.T) {
 	}
 	if l := r.LevelForXP(32000); l != 2 {
 		t.Fatalf("level %d", l)
-	}
-}
-
-// Founder spec 2026-11-23: min 500 for every host; max = level × 1,000;
-// above 3,000 needs an active Verified Host; integers only.
-func TestPricingEveryLevel(t *testing.T) {
-	r := Founder()
-	for level := 1; level <= 10; level++ {
-		levelMax := int64(level) * 1000
-		nonVerifiedMax := min(levelMax, 3000)
-		if got := r.LevelMaxRate(level); got != levelMax {
-			t.Fatalf("L%d level max %d, want %d", level, got, levelMax)
-		}
-		if got := r.EligibleMaxRate(level, true); got != levelMax {
-			t.Fatalf("L%d verified max %d, want %d", level, got, levelMax)
-		}
-		if got := r.EligibleMaxRate(level, false); got != nonVerifiedMax {
-			t.Fatalf("L%d non-verified max %d, want %d", level, got, nonVerifiedMax)
-		}
-		for _, verified := range []bool{false, true} {
-			eligible := r.EligibleMaxRate(level, verified)
-			if err := r.CheckRate(499, level, verified); err != ErrRateBelowMinimum {
-				t.Fatalf("L%d v=%v 499: %v", level, verified, err)
-			}
-			if err := r.CheckRate(500, level, verified); err != nil {
-				t.Fatalf("L%d v=%v 500: %v", level, verified, err)
-			}
-			if err := r.CheckRate(eligible, level, verified); err != nil {
-				t.Fatalf("L%d v=%v max %d: %v", level, verified, eligible, err)
-			}
-			want := ErrRateAboveLevelMax
-			if !verified && levelMax > 3000 {
-				want = ErrRateRequiresVerification
-			}
-			if err := r.CheckRate(eligible+1, level, verified); err != want {
-				t.Fatalf("L%d v=%v max+1: %v, want %v", level, verified, err, want)
-			}
-			if err := r.CheckRate(levelMax+1, level, verified); err != ErrRateAboveLevelMax {
-				t.Fatalf("L%d v=%v level max+1: %v", level, verified, err)
-			}
-		}
-	}
-}
-
-func TestPricingVerifiedThresholdBoundary(t *testing.T) {
-	r := Founder()
-	for level := 3; level <= 10; level++ {
-		if err := r.CheckRate(3000, level, false); err != nil {
-			t.Fatalf("L%d 3,000 non-verified: %v", level, err)
-		}
-	}
-	for level := 4; level <= 10; level++ {
-		if err := r.CheckRate(3001, level, false); err != ErrRateRequiresVerification {
-			t.Fatalf("L%d 3,001 non-verified: %v", level, err)
-		}
-		if err := r.CheckRate(3001, level, true); err != nil {
-			t.Fatalf("L%d 3,001 verified: %v", level, err)
-		}
-	}
-	// Level 3 tops out at 3,000 even when verified.
-	if err := r.CheckRate(3001, 3, true); err != ErrRateAboveLevelMax {
-		t.Fatalf("L3 3,001 verified: %v", err)
-	}
-	// Out-of-range levels are clamped to the ladder.
-	if r.LevelMaxRate(0) != 1000 || r.LevelMaxRate(11) != 10000 {
-		t.Fatalf("clamp %d %d", r.LevelMaxRate(0), r.LevelMaxRate(11))
-	}
-}
-
-func TestCapRate(t *testing.T) {
-	r := Founder()
-	cases := []struct {
-		rate     int64
-		level    int
-		verified bool
-		want     int64
-	}{
-		{9000, 10, false, 3000}, // revocation: capped to 3,000
-		{9000, 10, true, 9000},  // still verified: untouched
-		{9000, 6, true, 6000},   // level drop: capped to the new level max
-		{9000, 2, false, 2000},  // revoked and dropped to level 2
-		{2500, 10, true, 2500},  // approval / level-up never raises a price
-		{500, 1, false, 500},
-	}
-	for _, c := range cases {
-		if got := r.CapRate(c.rate, c.level, c.verified); got != c.want {
-			t.Fatalf("CapRate(%d, L%d, %v) = %d, want %d", c.rate, c.level, c.verified, got, c.want)
-		}
 	}
 }
 

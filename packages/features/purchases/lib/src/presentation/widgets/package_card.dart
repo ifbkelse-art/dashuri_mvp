@@ -2,7 +2,6 @@ import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/diamond_package.dart';
-import '../../domain/entities/direct_checkout.dart';
 import 'purchase_copy.dart';
 
 /// DS10 package card: default and selected states, optional ribbon.
@@ -23,15 +22,18 @@ class PackageCard extends StatelessWidget {
   /// Talk-time hint, e.g. "≈ 22 min with Ananya".
   final String? hint;
 
-  /// Direct Razorpay purchase: extra Diamonds in basis points (1000 = +10%).
+  /// Non-null for a direct Razorpay purchase: the card shows what paying
+  /// Razorpay directly credits. Older servers: the bonus in basis points.
   final int? bonusBps;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final bonus = bonusBps ?? 0;
-    final diamonds = directDiamonds(package.diamonds, bonus);
+    final diamonds = bonusBps == null
+        ? package.diamonds
+        : package.directAmount(bonusBps!);
+    final extra = diamonds - package.diamonds;
     final card = Material(
       color: scheme.surface,
       clipBehavior: Clip.antiAlias,
@@ -81,9 +83,9 @@ class PackageCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (bonus > 0)
+              if (extra > 0)
                 Text(
-                  '+${DashuriFormat.count(diamonds - package.diamonds)} bonus',
+                  '+${DashuriFormat.count(extra)} extra',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.primary,
                     fontWeight: FontWeight.w700,

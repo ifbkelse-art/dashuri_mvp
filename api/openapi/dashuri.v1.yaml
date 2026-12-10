@@ -727,14 +727,11 @@ paths:
       operationId: setRate
       tags:
         - host
-      summary: "Set an integer Diamonds/min price. Applies to the next call; live calls keep their rate."
+      summary: "Retired: the host's level sets the price (Economy V2, 2026-12-10)."
       description: >-
-        Founder rules 2026-11-23, validated by the server under the host row
-        lock (level and Verified Host status are read in the same transaction,
-        never taken from the client): minimum 500; maximum level × 1,000
-        (levels 1–10); above 3,000 requires an ACTIVE Verified Host.
-        Errors (422 business_rule): rate_below_minimum,
-        rate_outside_level_limits, verification_required_for_rate; 422
+        Hosts no longer choose a price. Level prices in Diamonds/minute:
+        L1 600, L2 900, L3 1,200, L4 1,800, L5 and above 2,400. Every
+        approved host gets 422 business_rule price_set_by_level; 422
         validation rate_per_minute: must_be_integer for fractional numbers.
       x-required-roles:
         - host
@@ -7609,6 +7606,11 @@ components:
         diamonds:
           type: integer
           format: int64
+          description: "Diamonds credited through Google Play (Play Billing or user choice billing)."
+        direct_diamonds:
+          type: integer
+          format: int64
+          description: "Diamonds credited paying Razorpay directly (channel web). Economy V2 (2026-12-10): 63 per ₹1 plus the pack bonus; Google Play gives 85% of it."
     DiamondPackageList:
       type: object
       additionalProperties: false
@@ -7630,7 +7632,7 @@ components:
           format: int64
         direct_checkout:
           type: object
-          description: "Present only while paying with Razorpay inside the app is switched on (RAZORPAY_WEB_CHECKOUT_ENABLED). Orders use channel web; bonus_bps extra Diamonds are credited (1000 = +10%)."
+          description: "Present only while paying with Razorpay inside the app is switched on (RAZORPAY_WEB_CHECKOUT_ENABLED). Orders use channel web and credit the pack's direct_diamonds. bonus_bps is always 0 since Economy V2 (2026-12-10); kept for older app builds."
           required:
             - bonus_bps
           properties:

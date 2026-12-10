@@ -30,7 +30,7 @@ func TestHostDetailPhotoURLsInOrder(t *testing.T) {
 	s := discovery.NewService(discovery.Deps{Repo: postgres.DiscoveryRepo{Pool: api}, Photos: signer{}, Rules: economy.Founder()})
 	host := pgtest.NewUser(t, admin, true, "customer", "host")
 	identitytest.Profile(t, admin, host, "Host", []string{"hi"}, nil)
-	identitytest.Host(t, admin, host, 700, false)
+	identitytest.Host(t, admin, host, 900, false)
 	if _, err := admin.Exec(ctx, `insert into identity.profile_photos (user_id, storage_path, status, position) values
 		($1::uuid, $1::text || '/second.jpg', 'approved', 2),
 		($1::uuid, $1::text || '/first.jpg', 'approved', 1),

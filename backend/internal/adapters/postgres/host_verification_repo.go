@@ -155,12 +155,7 @@ func (r HostsRepo) ChangeVerification(ctx context.Context, hostID string, decide
 		// Price cap first: the CHECK constraint refuses a non-verified status
 		// while the stored rate is above 3,000.
 		details := map[string]any{"application_id": appID, "from": from, "to": ch.HostStatus}
-		if ch.CapRateTo != nil && *ch.CapRateTo < st.Pricing.RatePerMinute {
-			if err := capHostRate(ctx, tx, hostID, st.Pricing.RatePerMinute, *ch.CapRateTo, ch.ActorID, "verification_"+ch.Action); err != nil {
-				return err
-			}
-			details["rate_capped_from"], details["rate_capped_to"] = st.Pricing.RatePerMinute, *ch.CapRateTo
-		}
+
 		if ch.SuspendAccount {
 			details["account_suspended"] = "under_age"
 		}
@@ -232,7 +227,7 @@ func (r HostsRepo) VerificationQueue(ctx context.Context, statuses []string, lim
 
 func (r HostsRepo) VerificationHistory(ctx context.Context, hostID string, limit int) ([]hosts.HistoryEvent, error) {
 	rows, err := r.Pool.Query(ctx, `select at, actor, action, details from audit.events
-		where target = $1 and (action like 'host.verification.%' or action in ('host.rate_capped','host.rate_changed'))
+		where target = $1 and (action like 'host.verification.%' or action in ('host.rate_capped','host.rate_changed','host.rate_set_by_level'))
 		  and action <> 'host.verification.viewed'
 		order by at desc, id desc limit $2`, hostID, limit)
 	if err != nil {

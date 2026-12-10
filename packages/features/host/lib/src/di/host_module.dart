@@ -48,7 +48,6 @@ import '../domain/usecases/send_heartbeat.dart';
 import '../domain/usecases/session_usecases.dart';
 import '../domain/usecases/set_availability.dart';
 import '../domain/usecases/set_payout_method.dart';
-import '../domain/usecases/set_rate.dart';
 import '../domain/usecases/start_kyc.dart';
 import '../domain/usecases/update_host_profile.dart';
 import '../domain/usecases/upload_host_photo.dart';
@@ -92,7 +91,6 @@ void registerHostFeature(GetIt sl) {
       () => SetAvailability(sl<HostRepository>()),
     )
     ..registerFactory<SendHeartbeat>(() => SendHeartbeat(sl<HostRepository>()))
-    ..registerFactory<SetRate>(() => SetRate(sl<HostRepository>()))
     ..registerFactory<GetEarnings>(() => GetEarnings(sl<HostRepository>()))
     ..registerFactory<RequestWithdrawal>(
       () => RequestWithdrawal(sl<HostRepository>()),
@@ -135,9 +133,7 @@ void registerHostFeature(GetIt sl) {
         sl<UploadHostPhoto>(),
       ),
     )
-    ..registerFactory<HostRateCubit>(
-      () => HostRateCubit(sl<GetHostStatus>(), sl<SetRate>()),
-    )
+    ..registerFactory<HostRateCubit>(() => HostRateCubit(sl<GetHostStatus>()))
     ..registerFactory<HostEarningsCubit>(
       () => HostEarningsCubit(sl<GetEarnings>()),
     )

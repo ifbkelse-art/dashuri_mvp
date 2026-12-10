@@ -51,7 +51,6 @@ export 'src/domain/usecases/request_withdrawal.dart';
 export 'src/domain/usecases/send_heartbeat.dart';
 export 'src/domain/usecases/session_usecases.dart';
 export 'src/domain/usecases/set_availability.dart';
-export 'src/domain/usecases/set_rate.dart';
 export 'src/domain/usecases/start_kyc.dart';
 export 'src/domain/usecases/update_host_profile.dart';
 export 'src/domain/usecases/upload_host_photo.dart';

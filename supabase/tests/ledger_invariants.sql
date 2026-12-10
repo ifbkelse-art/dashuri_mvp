@@ -205,13 +205,13 @@ select pg_temp.expect_error($q$
 set role authenticated;
 select pg_temp.expect_error($q$ select * from gifts.transactions $q$, 'authenticated role cannot read gift transactions');
 reset role;
--- Gift catalogue names (2026-11-27): recognisable names, prices unchanged.
+-- Gift catalogue names (2026-11-27) and Economy V2 prices (2026-12-10).
 select case when (select count(*) from gifts.catalogue where name ilike '%gift%') = 0
              and (select string_agg(id || '=' || name || ':' || diamond_price, ',' order by sort_order) from gifts.catalogue)
-               = 'rose=Rose:1500,teddy=Teddy Bear:5000,watch=Watch:10000,gold_ring=Gold Ring:15000,'
-                 'diamond_ring=Diamond Ring:25000,luxury_gift=Sports Car:50000,royal_gift=Crown:100000,'
-                 'premium_gift=Yacht:150000,super_gift=Rocket:200000,elite_gift=Castle:300000'
-            then 'PASS gift catalogue has recognisable names and unchanged prices'
+               = 'rose=Rose:10,teddy=Teddy Bear:50,watch=Watch:100,gold_ring=Gold Ring:200,'
+                 'diamond_ring=Diamond Ring:500,luxury_gift=Sports Car:1000,royal_gift=Crown:2000,'
+                 'premium_gift=Yacht:5000,super_gift=Rocket:10000,elite_gift=Castle:30000'
+            then 'PASS gift catalogue has recognisable names and Economy V2 prices'
             else 'FAIL gift catalogue names/prices: ' || (select string_agg(id || '=' || name || ':' || diamond_price, ',' order by sort_order) from gifts.catalogue) end;
 -- Sign-in SMS daily allowance (2026-12-01): 3 per number per day, then NULL.
 -- Each call is its own statement so they run in this order.

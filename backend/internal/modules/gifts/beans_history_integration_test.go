@@ -59,7 +59,7 @@ func TestHostBeansHistoryReconcilesToBalances(t *testing.T) {
 	if _, err := e.send(e.pc, e.call, "teddy", e.host, pgtest.UUID()); err != nil {
 		t.Fatal(err)
 	}
-	post(ledger.BeanClawback(e.host, pgtest.UUID(), 100, time.Now().Add(time.Second)))
+	post(ledger.BeanClawback(e.host, pgtest.UUID(), 30, time.Now().Add(time.Second)))
 
 	// Another host's entries must never leak into this history.
 	pgtestHost(t, e)
@@ -174,7 +174,7 @@ func TestHostBeansHistoryReconcilesToBalances(t *testing.T) {
 	if f := byType["payout_failed"][0]; f.Beans != 50 {
 		t.Fatalf("a failed withdrawal returns its Beans: %+v", f)
 	}
-	if c := byType["reversal"][0]; c.Beans != -100 || c.Title != "Earnings reversed" {
+	if c := byType["reversal"][0]; c.Beans != -30 || c.Title != "Earnings reversed" {
 		t.Fatalf("clawback line: %+v", c)
 	}
 
@@ -197,7 +197,7 @@ func TestHostBeansHistoryReconcilesToBalances(t *testing.T) {
 		t.Fatalf("earned %d - reversed %d + adjustments %d != balance %d + pending %d + paid %d",
 			s.LifetimeEarned, s.Reversed, s.Adjustments, s.Balance, s.PendingPayout, s.PaidOut)
 	}
-	if s.PaidOut != 400 || s.Reversed != 100 || s.PendingPayout != 40 {
+	if s.PaidOut != 400 || s.Reversed != 30 || s.PendingPayout != 40 {
 		t.Fatalf("summary movements: %+v", s)
 	}
 	if s.EarnedToday > s.Earned7Days || s.Earned7Days > s.Earned30Days || s.Earned30Days > s.LifetimeEarned {

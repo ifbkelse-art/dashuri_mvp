@@ -135,7 +135,7 @@ func (e env) host(t *testing.T, rate int64) string {
 		values ($1, 'approved', 'approved', $2::bigint, true, now(), case when $2::bigint > 3000 then 'verified' else 'not_applied' end)`, id, rate); err != nil {
 		t.Fatal(err)
 	}
-	// Eligible for its price under the 2026-11-23 rules (level × 1,000).
+	// rate must be a level price: the host gets that level's XP.
 	identitytest.EligibleForRate(t, e.admin, id, rate)
 	return id
 }
@@ -210,14 +210,14 @@ func (e env) startActiveCall(t *testing.T, customer, host string, t0 time.Time) 
 func TestFullPaidCallSettlesExactAmounts(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	host := e.host(t, 4000)
+	host := e.host(t, 2400)
 	cust := e.customer(t, 10000)
 	t0 := time.Now().UTC().Truncate(time.Second)
 	s := e.startActiveCall(t, cust, host, t0)
 
 	var reserved int64
-	if err := e.api.QueryRow(ctx, `select amount from ledger.diamond_reservations where call_id = $1 and status = 'active'`, s.CallId).Scan(&reserved); err != nil || reserved != 8000 {
-		t.Fatalf("reservation %d %v (want 120 s = 8000)", reserved, err)
+	if err := e.api.QueryRow(ctx, `select amount from ledger.diamond_reservations where call_id = $1 and status = 'active'`, s.CallId).Scan(&reserved); err != nil || reserved != 4800 {
+		t.Fatalf("reservation %d %v (want 120 s = 4800)", reserved, err)
 	}
 	// Strangers cannot see the call.
 	if _, err := e.svc.GetCall(ctx, principal(pgtest.UUID()), s.CallId); rule(err) != "not_found" {
@@ -229,13 +229,13 @@ func TestFullPaidCallSettlesExactAmounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Phase != "ended" || out.BilledSeconds != 65 || out.DiamondsCharged != 4333 {
+	if out.Phase != "ended" || out.BilledSeconds != 65 || out.DiamondsCharged != 2600 {
 		t.Fatalf("end: %+v", out)
 	}
-	if got := e.balance(t, cust, ledger.UserDiamondPurchased, ledger.Diamond); got != 10000-4333 {
+	if got := e.balance(t, cust, ledger.UserDiamondPurchased, ledger.Diamond); got != 10000-2600 {
 		t.Fatalf("customer diamonds %d", got)
 	}
-	if got := e.balance(t, host, ledger.UserBeanHeld, ledger.Bean); got != 2599 {
+	if got := e.balance(t, host, ledger.UserBeanHeld, ledger.Bean); got != 1560 {
 		t.Fatalf("host beans %d", got)
 	}
 	var beans, xp int64
@@ -243,7 +243,7 @@ func TestFullPaidCallSettlesExactAmounts(t *testing.T) {
 	if err := e.api.QueryRow(ctx, `select s.beans_earned, r.status, x.xp_delta from calls.settlements s
 		join ledger.diamond_reservations r on r.call_id = s.call_id
 		join ledger.xp_events x on x.source_id = 'call:' || s.call_id::text
-		where s.call_id = $1`, s.CallId).Scan(&beans, &status, &xp); err != nil || beans != 2599 || status != "settled" || xp != 2599 {
+		where s.call_id = $1`, s.CallId).Scan(&beans, &status, &xp); err != nil || beans != 1560 || status != "settled" || xp != 1560 {
 		t.Fatalf("settlement row %d %s %d %v", beans, status, xp, err)
 	}
 	// Regression (2026-11-27): settlement changed both wallets without a
@@ -254,10 +254,10 @@ func TestFullPaidCallSettlesExactAmounts(t *testing.T) {
 	// Idempotent replay: same result, no second charge.
 	e.clock.Set(t0.Add(500 * time.Second))
 	again, err := e.svc.EndCall(ctx, principal(host), s.CallId, calls.EndCallRequest{Reason: "hangup"})
-	if err != nil || again.DiamondsCharged != 4333 || again.BilledSeconds != 65 {
+	if err != nil || again.DiamondsCharged != 2600 || again.BilledSeconds != 65 {
 		t.Fatalf("replay %+v %v", again, err)
 	}
-	if got := e.balance(t, cust, ledger.UserDiamondPurchased, ledger.Diamond); got != 5667 {
+	if got := e.balance(t, cust, ledger.UserDiamondPurchased, ledger.Diamond); got != 7400 {
 		t.Fatalf("charged twice: %d", got)
 	}
 	if e.events.count("user:"+cust+" wallet.updated") != 1 {
@@ -272,8 +272,8 @@ func TestFullPaidCallSettlesExactAmounts(t *testing.T) {
 
 func TestInsufficientBalanceRefused(t *testing.T) {
 	e := setup(t)
-	host := e.host(t, 4000)
-	cust := e.customer(t, 3999) // 59.98 s at 4,000 D/min
+	host := e.host(t, 2400)
+	cust := e.customer(t, 2399) // 59.98 s at 2,400 D/min
 	_, err := e.svc.RequestCall(context.Background(), principal(cust), calls.CallRequestBody{HostUserId: host})
 	if rule(err) != "insufficient_diamonds" {
 		t.Fatalf("want insufficient_diamonds, got %v", err)
@@ -285,7 +285,7 @@ func TestInsufficientBalanceRefused(t *testing.T) {
 
 func TestParallelRequestsProduceOneLiveCall(t *testing.T) {
 	e := setup(t)
-	host := e.host(t, 1000)
+	host := e.host(t, 1200)
 	custs := make([]string, 50)
 	for i := range custs {
 		custs[i] = e.customer(t, 5000)
@@ -317,7 +317,7 @@ func TestParallelRequestsProduceOneLiveCall(t *testing.T) {
 		t.Fatalf("ok=%d busy=%d live=%d", ok, busy, live)
 	}
 	// The same caller twice in parallel → one live call.
-	host2 := e.host(t, 1000)
+	host2 := e.host(t, 1200)
 	cust := e.customer(t, 50000)
 	var wins int
 	for i := 0; i < 10; i++ {
@@ -342,7 +342,7 @@ func TestParallelRequestsProduceOneLiveCall(t *testing.T) {
 func TestParallelEndAndStaleSweepSettleOnce(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	host := e.host(t, 4000)
+	host := e.host(t, 2400)
 	cust := e.customer(t, 10000)
 	t0 := time.Now().UTC().Truncate(time.Second)
 	s := e.startActiveCall(t, cust, host, t0)
@@ -380,7 +380,7 @@ func TestParallelEndAndStaleSweepSettleOnce(t *testing.T) {
 	if n := slices.Index(e.terminated.ids, s.CallId); n < 0 || slices.Contains(e.terminated.ids[n+1:], s.CallId) {
 		t.Fatalf("OnTerminated must run exactly once for %s: %v", s.CallId, e.terminated.ids)
 	}
-	if got := e.balance(t, cust, ledger.UserDiamondPurchased, ledger.Diamond); got != 10000-4333 {
+	if got := e.balance(t, cust, ledger.UserDiamondPurchased, ledger.Diamond); got != 10000-2600 {
 		t.Fatalf("customer diamonds %d (want 65 s billed once)", got)
 	}
 }
@@ -388,7 +388,7 @@ func TestParallelEndAndStaleSweepSettleOnce(t *testing.T) {
 func TestRingTimeoutAndDeclineReleaseReservation(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	host := e.host(t, 1000)
+	host := e.host(t, 1200)
 	cust := e.customer(t, 5000)
 	t0 := time.Now().UTC()
 	e.clock.Set(t0)
@@ -441,8 +441,8 @@ func TestRingTimeoutAndDeclineReleaseReservation(t *testing.T) {
 func TestLowBalanceEndsCallAtZero(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	host := e.host(t, 6000)
-	cust := e.customer(t, 6500) // 65 s at 6,000 D/min
+	host := e.host(t, 2400)
+	cust := e.customer(t, 2600) // 65 s at 2,400 D/min
 	t0 := time.Now().UTC().Truncate(time.Second)
 	s := e.startActiveCall(t, cust, host, t0)
 	e.clock.Set(t0.Add(40 * time.Second))
@@ -459,7 +459,7 @@ func TestLowBalanceEndsCallAtZero(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := e.svc.GetCall(ctx, principal(cust), s.CallId)
-	if got.Phase != "ended" || got.EndReason == nil || *got.EndReason != "low_balance" || got.DiamondsCharged != 6500 {
+	if got.Phase != "ended" || got.EndReason == nil || *got.EndReason != "low_balance" || got.DiamondsCharged != 2600 {
 		t.Fatalf("%+v", got)
 	}
 	if b := e.balance(t, cust, ledger.UserDiamondPurchased, ledger.Diamond); b != 0 {
@@ -478,7 +478,7 @@ func TestLowBalanceEndsCallAtZero(t *testing.T) {
 func TestPresenceCheckInsBoundBilling(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	host := e.host(t, 4000)
+	host := e.host(t, 2400)
 	cust := e.customer(t, 10000)
 	t0 := time.Now().UTC().Truncate(time.Second)
 	s := e.startActiveCall(t, cust, host, t0)
@@ -543,7 +543,7 @@ func TestPresenceCheckInsBoundBilling(t *testing.T) {
 func TestBackgroundAwayEndsTheCallAfter45Seconds(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	host := e.host(t, 4000)
+	host := e.host(t, 2400)
 	cust := e.customer(t, 10000)
 	t0 := time.Now().UTC().Truncate(time.Second)
 	s := e.startActiveCall(t, cust, host, t0)
@@ -603,7 +603,7 @@ func TestCallRefusedAtUnverifiedLimit(t *testing.T) {
 	ctx := context.Background()
 	e.svc = calls.NewService(calls.Deps{Rules: economy.Founder(), Video: e.video, Clock: e.clock, ProviderName: "stream", APIKey: "pk",
 		Repo: postgres.CallsRepo{Pool: e.api, Tx: db.TxManager{Pool: e.api}}, UnverifiedCallLimit: 1})
-	host := e.host(t, 500)
+	host := e.host(t, 600)
 	first := e.customer(t, 10_000)
 	e.startActiveCall(t, first, host, e.clock.t)
 	if _, err := e.admin.Exec(ctx, `update calls.calls set phase = 'ended', ended_at = now() where receiver_id = $1`, host); err != nil {

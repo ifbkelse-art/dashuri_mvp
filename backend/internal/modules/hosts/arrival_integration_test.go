@@ -147,7 +147,7 @@ func (e aEnv) offlineHost(t *testing.T) (string, auth.Principal) {
 	t.Helper()
 	id := pgtest.NewUser(t, e.admin, true, "customer", "host")
 	identitytest.Profile(t, e.admin, id, "Riya", []string{"hi"}, nil)
-	identitytest.Host(t, e.admin, id, 500, false)
+	identitytest.Host(t, e.admin, id, 600, false)
 	return id, callstest.Principal(id, auth.RoleHost)
 }
 

@@ -51,7 +51,7 @@ func TestModerationFlagEndsCallAndOpensReport(t *testing.T) {
 	flagging := moderation.NewService(moderation.Deps{Enabled: true, Repo: repo, Calls: callSvc,
 		Classifier: fakeClassifier{moderation.NudityScore{Vendor: "fake", SexualDisplay: 0.93}}})
 
-	host := callstest.Host(t, admin, 1000)
+	host := callstest.Host(t, admin, 1200)
 	cust := pgtest.NewUser(t, admin, true)
 	callstest.Fund(t, api, cust, 10000)
 	callID := activeCall(t, callSvc, cust, host, time.Now().UTC())
@@ -153,7 +153,7 @@ func TestMissingFramesQueueReviewOnce(t *testing.T) {
 	svc := moderation.NewService(moderation.Deps{Enabled: true, Calls: callSvc,
 		Repo:       postgres.ModerationRepo{Pool: api, Tx: db.TxManager{Pool: api}},
 		Classifier: fakeClassifier{moderation.NudityScore{Vendor: "fake"}}})
-	host := callstest.Host(t, admin, 1000)
+	host := callstest.Host(t, admin, 1200)
 	cust := pgtest.NewUser(t, admin, true)
 	callstest.Fund(t, api, cust, 100000)
 	now := time.Now().UTC()
@@ -192,7 +192,7 @@ func TestEnforcementEndsLiveCallsAndConflictRules(t *testing.T) {
 	svc := moderation.NewService(moderation.Deps{Enabled: true, Calls: callSvc,
 		Repo:       postgres.ModerationRepo{Pool: api, Tx: db.TxManager{Pool: api}},
 		Classifier: fakeClassifier{moderation.NudityScore{Vendor: "fake"}}})
-	host := callstest.Host(t, admin, 1000)
+	host := callstest.Host(t, admin, 1200)
 	cust := pgtest.NewUser(t, admin, true)
 	mod := pgtest.NewUser(t, admin, true, "customer", "moderator")
 	otherMod := pgtest.NewUser(t, admin, true, "customer", "moderator")

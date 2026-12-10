@@ -7,10 +7,12 @@ import '../../domain/entities/payment_rail.dart';
 import '../../domain/entities/purchase_history_item.dart';
 import '../../domain/entities/purchase_verification.dart';
 
-/// `DiamondPackageItem`: `{product_id, diamonds, price_paise, label, badge, provisional}`.
+/// `DiamondPackageItem`: `{product_id, diamonds, direct_diamonds, price_paise,
+/// label, badge, provisional}`.
 DiamondPackage diamondPackageFromJson(JsonMap json) => DiamondPackage(
   productId: json['product_id']! as String,
   diamonds: (json['diamonds']! as num).toInt(),
+  directDiamonds: (json['direct_diamonds'] as num?)?.toInt(),
   pricePaise: (json['price_paise'] as num?)?.toInt(),
   label: json['label'] as String?,
   badge: json['badge'] as String?,

@@ -77,7 +77,7 @@ func (e vEnv) host(t *testing.T, level int) (string, auth.Principal) {
 	t.Helper()
 	id := pgtest.NewUser(t, e.admin, true, "customer", "host")
 	identitytest.Profile(t, e.admin, id, "Host", []string{"hi"}, nil)
-	identitytest.Host(t, e.admin, id, 500, true)
+	identitytest.Host(t, e.admin, id, 600, true)
 	if level > 1 {
 		identitytest.XP(t, e.admin, id, e.rules.XPThresholds[level-1])
 	}
@@ -150,8 +150,9 @@ func TestUnderAgeRejectsAndSuspends(t *testing.T) {
 	}
 }
 
-// Every level 1–10, verified and not: 499/500, max, max+1, 3,000/3,001.
-func TestPricingEveryLevelAgainstDatabase(t *testing.T) {
+// Economy V2 (10 Dec 2026): the level sets the price, verified or not, and
+// hosts cannot change it.
+func TestLevelSetsThePriceAgainstDatabase(t *testing.T) {
 	e := newVEnv(t)
 	mod := e.moderator(t)
 	for level := 1; level <= 10; level++ {
@@ -161,39 +162,22 @@ func TestPricingEveryLevelAgainstDatabase(t *testing.T) {
 				e.verify(t, hid, hp, mod)
 			}
 			st, err := e.svc.GetHostStatus(e.ctx, hp)
-			levelMax := int64(level) * 1000
-			eligible := levelMax
-			if !verified {
-				eligible = min(levelMax, 3000)
-			}
-			if err != nil || st.Level != level || st.IsVerified != verified || st.MaxRatePerMinute != eligible ||
-				st.LevelMaxRatePerMinute != levelMax || st.MinRatePerMinute != 500 || st.VerifiedRateThreshold != 3000 {
+			price := e.rules.PriceForLevel(level)
+			if err != nil || st.Level != level || st.IsVerified != verified || st.RatePerMinute != price ||
+				st.MinRatePerMinute != price || st.MaxRatePerMinute != price || st.LevelMaxRatePerMinute != price ||
+				st.VerifiedRateThreshold != 2400 {
 				t.Fatalf("L%d v=%v status %+v %v", level, verified, st, err)
 			}
-			if _, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 499}); callstest.Rule(err) != "rate_below_minimum" {
-				t.Fatalf("L%d 499: %v", level, err)
+			next, ok := e.rules.NextLevelPrice(level)
+			if ok != (st.NextLevelMaxRatePerMinute != nil) || (ok && *st.NextLevelMaxRatePerMinute != next) {
+				t.Fatalf("L%d next level price %v, want %d %v", level, st.NextLevelMaxRatePerMinute, next, ok)
 			}
-			for _, ok := range []int64{500, eligible} {
-				if st, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: ok}); err != nil || st.RatePerMinute != ok {
-					t.Fatalf("L%d v=%v %d: %+v %v", level, verified, ok, st, err)
-				}
+			before := e.storedRate(t, hid)
+			if _, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 2400}); callstest.Rule(err) != "price_set_by_level" {
+				t.Fatalf("L%d set rate: %v", level, err)
 			}
-			want := "rate_outside_level_limits"
-			if !verified && levelMax > 3000 {
-				want = "verification_required_for_rate"
-			}
-			if _, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: eligible + 1}); callstest.Rule(err) != want {
-				t.Fatalf("L%d v=%v max+1: %v want %s", level, verified, err, want)
-			}
-			if e.storedRate(t, hid) != eligible {
-				t.Fatalf("L%d rejected update changed the price", level)
-			}
-			if level >= 4 {
-				_, err3000 := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 3000})
-				_, err3001 := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 3001})
-				if err3000 != nil || (verified != (err3001 == nil)) {
-					t.Fatalf("L%d v=%v 3000=%v 3001=%v", level, verified, err3000, err3001)
-				}
+			if e.storedRate(t, hid) != before {
+				t.Fatalf("L%d a refused update changed the price", level)
 			}
 		}
 	}
@@ -312,32 +296,24 @@ func TestVerificationWorkflowAuditAndPriceCaps(t *testing.T) {
 		}
 	}
 	st, _ := e.svc.GetHostStatus(e.ctx, hp)
-	if !st.IsVerified || st.VerificationStatus != "verified" || st.MaxRatePerMinute != 5000 || st.RatePerMinute != 500 {
+	// Level 5: 2,400 Diamonds/minute. Verification never changes the price.
+	if !st.IsVerified || st.VerificationStatus != "verified" || st.RatePerMinute != 2400 {
 		t.Fatalf("approval must not change the price: %+v", st)
 	}
-	if _, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 5000}); err != nil {
-		t.Fatal(err)
-	}
 
-	// Suspend → capped to 3,000; reinstate keeps 3,000; revoke caps again.
+	// Suspend, reinstate and revoke leave the level price alone.
 	d, err := e.svc.ActOnVerification(e.ctx, mod, hid, hosts.VerificationActionRequest{Action: "suspend", Reason: "report under review"})
-	if err != nil || d.Status != "suspended" || e.storedRate(t, hid) != 3000 || d.RatePerMinute != 3000 {
-		t.Fatalf("suspend %+v %v rate=%d", d, err, e.storedRate(t, hid))
+	if err != nil || d.Status != "suspended" || d.RatePerMinute != 2400 {
+		t.Fatalf("suspend %+v %v", d, err)
 	}
-	if _, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 3001}); callstest.Rule(err) != "verification_required_for_rate" {
-		t.Fatalf("suspended host raised price: %v", err)
-	}
-	if _, err := e.svc.ActOnVerification(e.ctx, mod, hid, hosts.VerificationActionRequest{Action: "reinstate", Reason: "cleared"}); err != nil || e.storedRate(t, hid) != 3000 {
-		t.Fatalf("reinstate %v rate=%d", err, e.storedRate(t, hid))
-	}
-	if _, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 4500}); err != nil {
-		t.Fatal(err)
+	if _, err := e.svc.ActOnVerification(e.ctx, mod, hid, hosts.VerificationActionRequest{Action: "reinstate", Reason: "cleared"}); err != nil {
+		t.Fatalf("reinstate %v", err)
 	}
 	if _, err := e.svc.ActOnVerification(e.ctx, adm, hid, hosts.VerificationActionRequest{Action: "revoke", Reason: "ID was forged"}); err != nil {
 		t.Fatal(err)
 	}
 	st, _ = e.svc.GetHostStatus(e.ctx, hp)
-	if st.IsVerified || st.VerificationStatus != "revoked" || st.RatePerMinute != 3000 || *st.VerificationNote != "ID was forged" {
+	if st.IsVerified || st.VerificationStatus != "revoked" || st.RatePerMinute != 2400 || *st.VerificationNote != "ID was forged" {
 		t.Fatalf("after revoke %+v", st)
 	}
 	if _, err := e.svc.ActOnVerification(e.ctx, mod, hid, hosts.VerificationActionRequest{Action: "reinstate", Reason: "x"}); callstest.Rule(err) != "invalid_transition" {
@@ -363,8 +339,8 @@ func TestVerificationWorkflowAuditAndPriceCaps(t *testing.T) {
 			t.Fatalf("missing audit %s in %v", a, actions)
 		}
 	}
-	if actions["host.rate_capped"] != 2 {
-		t.Fatalf("rate caps audited %d", actions["host.rate_capped"])
+	if actions["host.rate_capped"] != 0 {
+		t.Fatalf("verification changed the price %d times", actions["host.rate_capped"])
 	}
 	var reason string
 	_ = e.admin.QueryRow(e.ctx, `select details->>'reason' from audit.events where target = $1 and action = 'host.verification.revoked'`, hid).Scan(&reason)
@@ -390,21 +366,18 @@ func TestVerificationWorkflowAuditAndPriceCaps(t *testing.T) {
 }
 
 // Revocation while a call is live: the live call keeps its rate and is
-// billed at it; the next call uses the capped price.
+// billed at it.
 func TestRevocationNeverChangesALiveCall(t *testing.T) {
 	e := newVEnv(t)
 	hid, hp := e.host(t, 4)
 	mod := e.moderator(t)
 	e.verify(t, hid, hp, mod)
-	if _, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 4000}); err != nil {
-		t.Fatal(err)
-	}
 	video := &callstest.Video{}
 	csvc := callstest.Calls(e.api, video)
 	cust := pgtest.NewUser(t, e.admin, true)
 	callstest.Fund(t, e.api, cust, 100000)
 	cs, err := csvc.RequestCall(e.ctx, callstest.Principal(cust), calls.CallRequestBody{HostUserId: hid})
-	if err != nil || cs.RatePerMinute != 4000 {
+	if err != nil || cs.RatePerMinute != 1800 {
 		t.Fatalf("%+v %v", cs, err)
 	}
 	if _, err := e.svc.ActOnVerification(e.ctx, mod, hid, hosts.VerificationActionRequest{Action: "revoke", Reason: "policy"}); err != nil {
@@ -412,19 +385,19 @@ func TestRevocationNeverChangesALiveCall(t *testing.T) {
 	}
 	var live int64
 	_ = e.admin.QueryRow(e.ctx, `select rate_per_minute from calls.calls where id = $1`, cs.CallId).Scan(&live)
-	if live != 4000 || e.storedRate(t, hid) != 3000 {
+	if live != 1800 || e.storedRate(t, hid) != 1800 {
 		t.Fatalf("live call rate %d, stored %d", live, e.storedRate(t, hid))
 	}
 }
 
 // A level drop that bypassed the reversal path (e.g. thresholds changed) is
 // still caught at call creation, under the host row lock, before the rate
-// is snapshotted; the cap is persisted and audited.
-func TestCallCreationCapsPriceAfterLevelDrop(t *testing.T) {
+// is snapshotted; the new price is persisted and audited.
+func TestCallCreationUsesTheLevelPriceAfterLevelDrop(t *testing.T) {
 	e := newVEnv(t)
 	hid, hp := e.host(t, 6)
 	e.verify(t, hid, hp, e.moderator(t))
-	if _, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 6000}); err != nil {
+	if _, err := e.admin.Exec(e.ctx, `update hosting.hosts set rate_per_minute = 2400 where user_id = $1`, hid); err != nil {
 		t.Fatal(err)
 	}
 	// Level 6 → level 2 behind the API's back.
@@ -432,28 +405,29 @@ func TestCallCreationCapsPriceAfterLevelDrop(t *testing.T) {
 		hid, -(e.rules.XPThresholds[5] - e.rules.XPThresholds[1])); err != nil {
 		t.Fatal(err)
 	}
-	// Discovery already shows the eligible price.
+	// Discovery already shows the level price.
 	d := discovery.NewService(discovery.Deps{Repo: postgres.DiscoveryRepo{Pool: e.api}, Rules: e.rules})
 	viewer := pgtest.NewUser(t, e.admin, true)
-	if card, err := d.GetHost(e.ctx, callstest.Principal(viewer), hid); err != nil || card.RatePerMinute != 2000 || !card.IsVerified || card.Level != 2 {
+	if card, err := d.GetHost(e.ctx, callstest.Principal(viewer), hid); err != nil || card.RatePerMinute != 900 || !card.IsVerified || card.Level != 2 {
 		t.Fatalf("discovery %+v %v", card, err)
 	}
 	csvc := callstest.Calls(e.api, &callstest.Video{})
 	cust := pgtest.NewUser(t, e.admin, true)
 	callstest.Fund(t, e.api, cust, 100000)
 	cs, err := csvc.RequestCall(e.ctx, callstest.Principal(cust), calls.CallRequestBody{HostUserId: hid})
-	if err != nil || cs.RatePerMinute != 2000 || e.storedRate(t, hid) != 2000 || e.audits(t, hid, "host.rate_capped") != 1 {
+	if err != nil || cs.RatePerMinute != 900 || e.storedRate(t, hid) != 900 || e.audits(t, hid, "host.rate_set_by_level") != 1 {
 		t.Fatalf("%+v %v stored=%d", cs, err, e.storedRate(t, hid))
 	}
 }
 
-// A purchase reversal that lowers a host's level caps the stored price in
-// the same transaction.
-func TestPurchaseReversalLevelDropCapsPrice(t *testing.T) {
+// A purchase reversal that lowers a host's level sets the stored price in
+// the same transaction; the sync job raises it after a level-up.
+func TestPurchaseReversalAndLevelUpMoveTheStoredPrice(t *testing.T) {
 	e := newVEnv(t)
 	hid, hp := e.host(t, 1)
 	e.verify(t, hid, hp, e.moderator(t))
 	repo := postgres.PurchasesRepo{Pool: e.api, Tx: db.TxManager{Pool: e.api}, Rules: e.rules}
+	hostsRepo := postgres.HostsRepo{Pool: e.api, Tx: db.TxManager{Pool: e.api}}
 	var product string
 	if err := e.admin.QueryRow(e.ctx, `select product_id from economy.diamond_packages order by diamonds limit 1`).Scan(&product); err != nil {
 		t.Fatal(err)
@@ -467,8 +441,13 @@ func TestPurchaseReversalLevelDropCapsPrice(t *testing.T) {
 		}}); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 6000}); err != nil || st.Level != 6 {
-		t.Fatalf("%+v %v", st, err)
+	// Level 6 now: the sync job moves the stored price up, once.
+	if n, err := hostsRepo.SyncLevelPrices(e.ctx, e.rules); err != nil || n < 1 || e.storedRate(t, hid) != 2400 {
+		t.Fatalf("sync %d %v stored %d", n, err, e.storedRate(t, hid))
+	}
+	before := e.audits(t, hid, "host.rate_set_by_level")
+	if _, err := hostsRepo.SyncLevelPrices(e.ctx, e.rules); err != nil || e.audits(t, hid, "host.rate_set_by_level") != before {
+		t.Fatalf("a second sync changed the price again: %v", err)
 	}
 	if _, err := repo.ReversePurchase(e.ctx, token, "refund", time.Now(),
 		func(p purchases.PurchaseRecord, purchased, promo, reserved int64) int64 {
@@ -477,44 +456,14 @@ func TestPurchaseReversalLevelDropCapsPrice(t *testing.T) {
 		e.rules.XPDiamondWeight); err != nil {
 		t.Fatal(err)
 	}
-	if r := e.storedRate(t, hid); r != 1000 {
-		t.Fatalf("after level drop to 1 the stored price is %d, want 1,000", r)
+	if r := e.storedRate(t, hid); r != 600 {
+		t.Fatalf("after level drop to 1 the stored price is %d, want 600", r)
 	}
 	var reason string
-	_ = e.admin.QueryRow(e.ctx, `select details->>'reason' from audit.events where target = $1 and action = 'host.rate_capped'`, hid).Scan(&reason)
+	_ = e.admin.QueryRow(e.ctx, `select details->>'reason' from audit.events where target = $1 and action = 'host.rate_set_by_level'
+		order by id desc limit 1`, hid).Scan(&reason)
 	if reason != "level_decreased" {
-		t.Fatalf("cap reason %q", reason)
-	}
-}
-
-// Concurrent price updates and a revocation never leave a non-verified
-// host above 3,000 (serialised on the host row; CHECK as a backstop).
-func TestConcurrentRateUpdatesAndRevocation(t *testing.T) {
-	e := newVEnv(t)
-	hid, hp := e.host(t, 10)
-	mod := e.moderator(t)
-	e.verify(t, hid, hp, mod)
-	var wg sync.WaitGroup
-	for i := 0; i < 20; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			_, _ = e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 9000 + int64(i)})
-		}(i)
-	}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		if _, err := e.svc.ActOnVerification(e.ctx, mod, hid, hosts.VerificationActionRequest{Action: "revoke", Reason: "race"}); err != nil {
-			t.Error(err)
-		}
-	}()
-	wg.Wait()
-	var rate int64
-	var status string
-	_ = e.admin.QueryRow(e.ctx, `select rate_per_minute, verification_status from hosting.hosts where user_id = $1`, hid).Scan(&rate, &status)
-	if status != "revoked" || rate > 3000 {
-		t.Fatalf("status %s rate %d", status, rate)
+		t.Fatalf("reason %q", reason)
 	}
 }
 
@@ -590,7 +539,6 @@ func TestLedgerUnaffectedByVerificationAndPricing(t *testing.T) {
 	hid, hp := e.host(t, 4)
 	mod := e.moderator(t)
 	e.verify(t, hid, hp, mod)
-	_, _ = e.svc.SetRate(e.ctx, hp, hosts.SetRateRequest{RatePerMinute: 4000})
 	_, _ = e.svc.ActOnVerification(e.ctx, mod, hid, hosts.VerificationActionRequest{Action: "revoke", Reason: "x"})
 	rc, err := (postgres.AdminRepo{Pool: e.api, Tx: db.TxManager{Pool: e.api}}).Reconcile(e.ctx)
 	if err != nil {

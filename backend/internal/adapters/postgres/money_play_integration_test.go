@@ -30,17 +30,17 @@ func TestPlayPurchaseCreditedOnceUnderConcurrency(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			results[i], errs[i] = m.svc.VerifyGooglePlayPurchase(context.Background(), principal(user),
-				purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+				purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token})
 		}(i)
 	}
 	wg.Wait()
 	for i := range results {
-		if errs[i] != nil || results[i].Status != "credited" || results[i].DiamondsCredited != 4000 || results[i].PurchaseId != results[0].PurchaseId {
+		if errs[i] != nil || results[i].Status != "credited" || results[i].DiamondsCredited != 5570 || results[i].PurchaseId != results[0].PurchaseId {
 			t.Fatalf("verify %d: %+v %v", i, results[i], errs[i])
 		}
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 4000 {
-		t.Fatalf("balance %d, want 4000", b)
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 5570 {
+		t.Fatalf("balance %d, want 5570", b)
 	}
 	hash := purchases.SHA256Hex(token)
 	if n := count(t, admin, `select count(*) from ledger.journal_entries where idempotency_key = $1`, "purchase_credit:"+hash); n != 1 {
@@ -49,8 +49,8 @@ func TestPlayPurchaseCreditedOnceUnderConcurrency(t *testing.T) {
 	if n := count(t, admin, `select count(*) from commerce.purchases where purchase_token_hash = $1 and state = 'credited' and rail = 'google_play'`, hash); n != 1 {
 		t.Fatalf("%d purchase rows", n)
 	}
-	if xp := count(t, admin, `select coalesce(sum(xp_delta),0) from ledger.xp_events where user_id = $1`, user); xp != 32000 {
-		t.Fatalf("xp %d, want 8 × 4000", xp)
+	if xp := count(t, admin, `select coalesce(sum(xp_delta),0) from ledger.xp_events where user_id = $1`, user); xp != 8*5570 {
+		t.Fatalf("xp %d, want 8 × 5570", xp)
 	}
 	m.play.mu.Lock()
 	acks := m.play.acks[token]
@@ -67,20 +67,20 @@ func TestPlayTokenReusedByAnotherAccountRefused(t *testing.T) {
 	token := "tok" + pgtest.UUID()[:8]
 	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(a)})
 	ctx := context.Background()
-	if _, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(a), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token}); err != nil {
+	if _, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(a), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(b), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+	_, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(b), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token})
 	if ruleCode(err) != "purchase_already_used_by_other_account" {
 		t.Fatalf("want purchase_already_used_by_other_account, got %v", err)
 	}
-	if balance(t, api, b, ledger.UserDiamondPurchased) != 0 || balance(t, api, a, ledger.UserDiamondPurchased) != 4000 {
+	if balance(t, api, b, ledger.UserDiamondPurchased) != 0 || balance(t, api, a, ledger.UserDiamondPurchased) != 5570 {
 		t.Fatal("balances changed")
 	}
 	// Obfuscated account id bound to another user is refused before crediting.
 	tok2 := "tok" + pgtest.UUID()[:8]
 	m.play.set(tok2, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(a)})
-	_, err = m.svc.VerifyGooglePlayPurchase(ctx, principal(b), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: tok2})
+	_, err = m.svc.VerifyGooglePlayPurchase(ctx, principal(b), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: tok2})
 	if ruleCode(err) != "purchase_already_used_by_other_account" {
 		t.Fatalf("obfuscated mismatch: %v", err)
 	}
@@ -88,13 +88,13 @@ func TestPlayTokenReusedByAnotherAccountRefused(t *testing.T) {
 	if _, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(b), purchases.VerifyGooglePlayRequest{ProductId: "nope", PurchaseToken: tok2}); ruleCode(err) != "product_unknown" {
 		t.Fatalf("unknown product: %v", err)
 	}
-	if _, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(b), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: "unknown-token"}); ruleCode(err) != "purchase_token_invalid" {
+	if _, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(b), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: "unknown-token"}); ruleCode(err) != "purchase_token_invalid" {
 		t.Fatalf("invalid token: %v", err)
 	}
 	// No credentials → 503 play_not_configured.
 	d := m.deps
 	d.Play = nil
-	if _, err := purchases.NewService(d).VerifyGooglePlayPurchase(ctx, principal(b), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: tok2}); ruleCode(err) != "play_not_configured" {
+	if _, err := purchases.NewService(d).VerifyGooglePlayPurchase(ctx, principal(b), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: tok2}); ruleCode(err) != "play_not_configured" {
 		t.Fatalf("no play: %v", err)
 	}
 }
@@ -106,7 +106,7 @@ func TestPlayPendingPurchaseNotCreditedUntilRTDN(t *testing.T) {
 	token := "tok" + pgtest.UUID()[:8]
 	m.play.set(token, 2, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
 	ctx := context.Background()
-	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_12500", PurchaseToken: token})
+	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_14400", PurchaseToken: token})
 	if err != nil || res.Status != "pending" || res.DiamondsCredited != 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -116,13 +116,13 @@ func TestPlayPendingPurchaseNotCreditedUntilRTDN(t *testing.T) {
 	// Payment completes; RTDN ONE_TIME_PRODUCT_PURCHASED credits it.
 	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
 	msg := pgtest.UUID()
-	if err := m.rtdn(t, msg, map[string]any{"oneTimeProductNotification": map[string]any{"notificationType": 1, "purchaseToken": token, "sku": "diamonds_12500"}}); err != nil {
+	if err := m.rtdn(t, msg, map[string]any{"oneTimeProductNotification": map[string]any{"notificationType": 1, "purchaseToken": token, "sku": "diamonds_14400"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.rtdn(t, msg, map[string]any{"oneTimeProductNotification": map[string]any{"notificationType": 1, "purchaseToken": token, "sku": "diamonds_12500"}}); err != nil {
+	if err := m.rtdn(t, msg, map[string]any{"oneTimeProductNotification": map[string]any{"notificationType": 1, "purchaseToken": token, "sku": "diamonds_14400"}}); err != nil {
 		t.Fatal(err)
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 12500 {
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 14400 {
 		t.Fatalf("late credit balance %d", b)
 	}
 	if n := count(t, admin, `select count(*) from commerce.play_notifications where message_id = $1`, msg); n != 1 {
@@ -142,7 +142,7 @@ func TestVoidedPurchaseReversesOnlyUnspent(t *testing.T) {
 	host := pgtest.NewUser(t, admin, true, "customer", "host")
 	token := "tok" + pgtest.UUID()[:8]
 	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
-	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestVoidedPurchaseReversesOnlyUnspent(t *testing.T) {
 		Scan(&state, &removed, &unrecovered); err != nil {
 		t.Fatal(err)
 	}
-	if state != "reversed" || removed != 1000 || unrecovered != 3000 {
+	if state != "reversed" || removed != 2570 || unrecovered != 3000 {
 		t.Fatalf("state=%s removed=%d unrecovered=%d", state, removed, unrecovered)
 	}
 	if xp := count(t, admin, `select coalesce(sum(xp_delta),0) from ledger.xp_events where user_id = $1`, user); xp != 0 {
@@ -195,7 +195,7 @@ func TestVoidedPurchaseMatchedByOrderIDWhenTokenDiffers(t *testing.T) {
 	user := pgtest.NewUser(t, admin, true)
 	token := "tok" + pgtest.UUID()[:8]
 	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
-	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,8 +208,8 @@ func TestVoidedPurchaseMatchedByOrderIDWhenTokenDiffers(t *testing.T) {
 	if err := admin.QueryRow(ctx, `select state, reversed_diamonds from commerce.purchases where id = $1`, res.PurchaseId).Scan(&state, &removed); err != nil {
 		t.Fatal(err)
 	}
-	if state != "reversed" || removed != 4000 {
-		t.Fatalf("state=%s removed=%d, want reversed/4000", state, removed)
+	if state != "reversed" || removed != 5570 {
+		t.Fatalf("state=%s removed=%d, want reversed/5570", state, removed)
 	}
 	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 0 {
 		t.Fatalf("balance after reversal %d, want 0", b)
@@ -224,7 +224,7 @@ func TestVoidedPurchaseMatchingNothingChangesNothing(t *testing.T) {
 	user := pgtest.NewUser(t, admin, true)
 	token := "tok" + pgtest.UUID()[:8]
 	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
-	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,8 +239,8 @@ func TestVoidedPurchaseMatchingNothingChangesNothing(t *testing.T) {
 	if state != "credited" {
 		t.Fatalf("state=%s, want credited", state)
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 4000 {
-		t.Fatalf("balance %d, want 4000", b)
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 5570 {
+		t.Fatalf("balance %d, want 5570", b)
 	}
 }
 
@@ -251,7 +251,7 @@ func TestPollVoidedPurchasesReversesCreditedPurchase(t *testing.T) {
 	user := pgtest.NewUser(t, admin, true)
 	token := "tok" + pgtest.UUID()[:8]
 	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
-	if _, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token}); err != nil {
+	if _, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token}); err != nil {
 		t.Fatal(err)
 	}
 	m.play.mu.Lock()
@@ -272,7 +272,7 @@ func TestPlayTokenWithoutAccountBindingRefused(t *testing.T) {
 	user := pgtest.NewUser(t, admin, true)
 	token := "tok" + pgtest.UUID()[:8]
 	m.play.set(token, 0, nil)
-	_, err := m.svc.VerifyGooglePlayPurchase(context.Background(), principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+	_, err := m.svc.VerifyGooglePlayPurchase(context.Background(), principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token})
 	if e := apperr.As(err); e == nil || e.Code != "purchase_already_used_by_other_account" {
 		t.Fatalf("unbound token: %v", err)
 	}
@@ -292,10 +292,10 @@ func TestPlayReplayRetriesFailedConsumeWithoutRecrediting(t *testing.T) {
 	m.play.failConsume = 1
 	m.play.mu.Unlock()
 	ctx := context.Background()
-	req := purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token}
+	req := purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token}
 
 	first, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), req)
-	if err != nil || first.Status != "credited" || first.DiamondsCredited != 4000 {
+	if err != nil || first.Status != "credited" || first.DiamondsCredited != 5570 {
 		t.Fatalf("first verify: %+v %v", first, err)
 	}
 	m.play.mu.Lock()
@@ -325,8 +325,8 @@ func TestPlayReplayRetriesFailedConsumeWithoutRecrediting(t *testing.T) {
 	if acks != 1 {
 		t.Fatalf("consumed twice, acks=%d", acks)
 	}
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 4000 {
-		t.Fatalf("balance %d, want 4000 (credited once)", b)
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 5570 {
+		t.Fatalf("balance %d, want 5570 (credited once)", b)
 	}
 	// Regression (2026-11-27): the purchase row now records what was paid.
 	var price int64
@@ -353,7 +353,7 @@ func TestVoidedPurchaseDuringLiveCallKeepsReservedDiamonds(t *testing.T) {
 	host := pgtest.NewUser(t, admin, true, "customer", "host")
 	token := "tok" + pgtest.UUID()[:8]
 	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
-	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,8 +371,8 @@ func TestVoidedPurchaseDuringLiveCallKeepsReservedDiamonds(t *testing.T) {
 		Scan(&removed, &unrecovered); err != nil {
 		t.Fatal(err)
 	}
-	if removed != 2500 || unrecovered != 1500 {
-		t.Fatalf("removed=%d unrecovered=%d, want 2500/1500", removed, unrecovered)
+	if removed != 4070 || unrecovered != 1500 {
+		t.Fatalf("removed=%d unrecovered=%d, want 4070/1500", removed, unrecovered)
 	}
 	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 1500 {
 		t.Fatalf("balance during call %d, want 1500 (held for the call)", b)

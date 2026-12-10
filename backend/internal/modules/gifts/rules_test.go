@@ -69,7 +69,7 @@ func TestDecideSuccessUsesAuthoritativePriceAndRuleSet(t *testing.T) {
 	if plan.Replay || tx.DiamondPrice != 1500 || tx.FromPurchased != 1500 || tx.FromPromotional != 0 {
 		t.Fatalf("bad split %+v", tx)
 	}
-	if tx.HostBeans != wantBeans || tx.HostBeans != 899 { // 1500 × 10000 / 16670, rounded down
+	if tx.HostBeans != wantBeans || tx.HostBeans != 900 { // 1500 × 0.6
 		t.Fatalf("beans %d, want %d", tx.HostBeans, wantBeans)
 	}
 	if tx.RuleSetVersion != r.Version || tx.ID != "gift-tx-1" || tx.RecipientID != host || tx.CallID != callID {

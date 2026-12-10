@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../application/purchase_bloc.dart';
 import '../../domain/entities/diamond_package.dart';
-import '../../domain/entities/direct_checkout.dart';
 import '../../domain/entities/payment_rail.dart';
 import '../../domain/entities/payment_result.dart';
 import '../widgets/billing_state_sheet.dart';
@@ -249,6 +248,9 @@ class _Summary extends StatelessWidget {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final diamonds = bonusBps == null
+        ? package.diamonds
+        : package.directAmount(bonusBps!);
     return Container(
       padding: const EdgeInsets.all(DashuriTokens.space4),
       decoration: BoxDecoration(
@@ -282,8 +284,8 @@ class _Summary extends StatelessWidget {
                       style: theme.textTheme.titleMedium,
                     ),
                     Text(
-                      '${DashuriFormat.count(directDiamonds(package.diamonds, bonusBps ?? 0))} Diamonds'
-                      '${(bonusBps ?? 0) > 0 ? ' (incl. ${bonusBps! ~/ 100}% bonus)' : ''}',
+                      '${DashuriFormat.count(diamonds)} Diamonds'
+                      '${diamonds > package.diamonds ? ' (incl. ${DashuriFormat.count(diamonds - package.diamonds)} extra)' : ''}',
                       style: muted,
                     ),
                   ],

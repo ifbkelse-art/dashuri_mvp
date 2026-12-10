@@ -47,12 +47,6 @@ final class HostRemoteDataSource {
   Future<Result<void>> sendHeartbeat() =>
       _api.post('/v1/host/availability/heartbeat', decode: (_) {});
 
-  Future<Result<HostStatus>> setRate({required int ratePerMinute}) => _api.put(
-    '/v1/host/rate',
-    decode: objectDecoder(hostStatusFromJson),
-    body: {'rate_per_minute': ratePerMinute},
-  );
-
   Future<Result<HostEarnings>> getEarnings() => _api.get(
     '/v1/host/earnings',
     decode: objectDecoder(hostEarningsFromJson),

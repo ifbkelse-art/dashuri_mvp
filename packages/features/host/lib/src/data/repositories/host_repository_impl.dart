@@ -50,10 +50,6 @@ final class HostRepositoryImpl implements HostRepository {
   Future<Result<void>> sendHeartbeat() => _remote.sendHeartbeat();
 
   @override
-  Future<Result<HostStatus>> setRate({required int ratePerMinute}) =>
-      _remote.setRate(ratePerMinute: ratePerMinute);
-
-  @override
   Future<Result<HostEarnings>> getEarnings() => _remote.getEarnings();
 
   @override

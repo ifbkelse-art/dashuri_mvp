@@ -47,7 +47,7 @@ func TestFiveStrikesSuspendOnceAndDuplicatesNeverCount(t *testing.T) {
 	api, admin := pgtest.Pools(t)
 	ctx := context.Background()
 	svc := strikeService(api, callstest.Calls(api, &callstest.Video{}))
-	host := callstest.Host(t, admin, 1000) // a host, so going offline is checked too
+	host := callstest.Host(t, admin, 1200) // a host, so going offline is checked too
 	_, _ = admin.Exec(ctx, `update hosting.hosts set is_available = true, last_heartbeat_at = now() where user_id = $1`, host)
 
 	for i := 1; i <= 4; i++ {
@@ -312,7 +312,7 @@ func TestVideoViolationEndsCallOnceWithOneStrikeAndOneSettlement(t *testing.T) {
 		Repo:       postgres.ModerationRepo{Pool: api, Tx: tx},
 		Strikes:    postgres.StrikesRepo{Pool: api, Tx: tx},
 		Classifier: fakeClassifier{moderation.NudityScore{Vendor: "stream", SexualDisplay: 0.97}}})
-	host := callstest.Host(t, admin, 1000)
+	host := callstest.Host(t, admin, 1200)
 	cust := pgtest.NewUser(t, admin, true)
 	callstest.Fund(t, api, cust, 100000)
 	// Live for 60 s before the detection (inside the 180 s window).

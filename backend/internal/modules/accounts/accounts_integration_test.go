@@ -96,7 +96,7 @@ func TestProfileLifecycleAndMe(t *testing.T) {
 	if err != nil || !me.RulesAccepted || !me.ProfileComplete || !me.AgeEligible {
 		t.Fatalf("me after: %+v %v", me, err)
 	}
-	identitytest.Host(t, admin, u, 800, true)
+	identitytest.Host(t, admin, u, 900, true)
 	if me, _ = s.GetMe(ctx, p); !me.IsHost || *me.HostState != "approved" {
 		t.Fatalf("host me: %+v", me)
 	}

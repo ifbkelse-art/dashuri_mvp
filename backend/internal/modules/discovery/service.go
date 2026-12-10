@@ -179,12 +179,12 @@ func (s *Service) card(h HostRow, photos map[string]string) HostCard {
 	level := s.deps.Rules.LevelForXP(h.LifetimeXP)
 	c := HostCard{
 		UserId: h.UserID, DisplayName: h.DisplayName, Languages: h.Languages, Level: level,
-		// Discovery exposes the price the next call will use: the stored
-		// rate within current eligibility (the same cap call creation applies).
+		// Discovery exposes the price the next call will use: the level's
+		// price (call creation applies the same rule).
 		RatePerMinute: h.RatePerMinute, City: h.City, IsVerified: h.Verified, Availability: Availability(h),
 	}
-	if s.deps.Rules.LevelRateStep > 0 {
-		c.RatePerMinute = s.deps.Rules.CapRate(h.RatePerMinute, level, h.Verified)
+	if p := s.deps.Rules.PriceForLevel(level); p > 0 {
+		c.RatePerMinute = p
 	}
 	if c.Languages == nil {
 		c.Languages = []string{}

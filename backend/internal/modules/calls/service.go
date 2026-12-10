@@ -104,15 +104,14 @@ func (s *Service) RequestCall(ctx context.Context, p auth.Principal, in CallRequ
 		if lim := s.deps.UnverifiedCallLimit; lim > 0 && !h.Verified && h.CallsReceived >= lim {
 			return apperr.BusinessRule("host_unavailable", "the host is not available")
 		}
-		// Price authority: the stored price must be within the host's current
-		// eligibility (level max; 3,000 unless an active Verified Host). A
-		// revocation or level drop that was not yet applied is applied here,
+		// Price authority: the host's level sets the price (Economy V2). A
+		// level change not yet applied to the stored rate is applied here,
 		// under the host row lock, before the rate is snapshotted.
-		if capped := r.CapRate(h.RatePerMinute, r.LevelForXP(h.LifetimeXP), h.Verified); capped < h.RatePerMinute {
-			if err := tx.CapHostRate(in.HostUserId, h.RatePerMinute, capped, "call_start_eligibility"); err != nil {
+		if price := r.PriceForLevel(r.LevelForXP(h.LifetimeXP)); price != h.RatePerMinute {
+			if err := tx.SetHostRate(in.HostUserId, h.RatePerMinute, price, "call_start_level"); err != nil {
 				return err
 			}
-			h.RatePerMinute = capped
+			h.RatePerMinute = price
 		}
 		if blocked, err := tx.Blocked(p.UserID, in.HostUserId); err != nil {
 			return err

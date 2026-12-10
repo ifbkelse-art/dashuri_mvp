@@ -205,6 +205,9 @@ type AdminGiftTransaction struct {
 // Validation limits for catalogue writes.
 const (
 	MaxGiftPrice = 1_000_000
+	// GiftPriceStep: gift prices are multiples of 5 so 0.6 Beans per
+	// Diamond always gives the host whole Beans (Economy V2).
+	GiftPriceStep = 5
 )
 
 var tiers = map[string]bool{"common": true, "rare": true, "epic": true, "legendary": true, "mythic": true}
@@ -252,8 +255,10 @@ func (r CreateGiftRequest) validate() map[string]string {
 	if utf8.RuneCountInString(r.Description) > 200 {
 		errs["description"] = "too_long"
 	}
-	if r.DiamondPrice < 1 || r.DiamondPrice > MaxGiftPrice {
+	if r.DiamondPrice < GiftPriceStep || r.DiamondPrice > MaxGiftPrice {
 		errs["diamond_price"] = "must_be_1_to_1000000"
+	} else if r.DiamondPrice%GiftPriceStep != 0 {
+		errs["diamond_price"] = "must_be_multiple_of_5"
 	}
 	if !validText(r.Reason, 3, 500) {
 		errs["reason"] = "required"
@@ -274,8 +279,10 @@ func (r UpdateGiftRequest) validate() map[string]string {
 
 func (r ChangePriceRequest) validate() map[string]string {
 	errs := map[string]string{}
-	if r.DiamondPrice < 1 || r.DiamondPrice > MaxGiftPrice {
+	if r.DiamondPrice < GiftPriceStep || r.DiamondPrice > MaxGiftPrice {
 		errs["diamond_price"] = "must_be_1_to_1000000"
+	} else if r.DiamondPrice%GiftPriceStep != 0 {
+		errs["diamond_price"] = "must_be_multiple_of_5"
 	}
 	if !validText(r.Reason, 3, 500) {
 		errs["reason"] = "required"

@@ -316,63 +316,40 @@ void main() {
     }
   });
 
-  group('H10 rate', () {
+  group('H10 price', () {
     late MockGetHostStatus getStatus;
-    late MockSetRate setRate;
     setUp(() {
       getStatus = MockGetHostStatus();
-      setRate = MockSetRate();
       when(
         () => getStatus(any()),
       ).thenAnswer((_) async => const Success(approvedOffline));
     });
 
     Widget page({bool apply = false}) => BlocProvider(
-      create: (_) => HostRateCubit(getStatus, setRate)..load(),
+      create: (_) => HostRateCubit(getStatus)..load(),
       child: HostRatePage(fromApplication: apply),
     );
 
     for (final MapEntry(key: name, value: size) in testSizes.entries) {
-      testWidgets('rate editor renders at $name', (tester) async {
+      testWidgets('price page renders at $name', (tester) async {
         await pumpHostPage(tester, page(), size: size);
         expect(find.textContaining(amount('2,400')), findsOneWidget);
-        expect(find.text('Your limit 4,000'), findsOneWidget);
+        expect(find.text('Price by level'), findsOneWidget);
         expect(find.textContaining('≈ ₹'), findsWidgets);
+        // Hosts cannot set a price any more.
+        expect(find.text('Save rate'), findsNothing);
       });
     }
 
     testWidgets('text scale 1.3 on a small phone', (tester) async {
-      await pumpHostPage(tester, page(), textScale: 1.3);
-      expect(find.text('Save rate'), findsOneWidget);
+      await pumpHostPage(tester, page(apply: true), textScale: 1.3);
+      expect(find.text('Continue'), findsOneWidget);
     });
 
-    testWidgets('server level-cap error is shown', (tester) async {
-      when(() => setRate(any())).thenAnswer(
-        (_) async =>
-            const Err(BusinessRuleFailure(code: 'rate_outside_level_limits')),
-      );
-      await pumpHostPage(tester, page());
-      await tester.tap(find.byTooltip('Raise rate'));
-      await tester.pump();
-      await tester.tap(find.text('Save rate'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Your level allows up to 4,000 Diamonds per minute.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('saving in the application opens the review screen', (
+    testWidgets('Continue in the application opens the review screen', (
       tester,
     ) async {
-      when(
-        () => setRate(any()),
-      ).thenAnswer((_) async => const Success(approvedOffline));
       await pumpHostPage(tester, page(apply: true));
-      // In the application: no "Save rate … next call" wording.
-      expect(find.text('Save rate'), findsNothing);
-      expect(find.textContaining('next call'), findsNothing);
-      expect(find.textContaining('when you go online'), findsOneWidget);
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text('stub:/host/verification'), findsOneWidget);

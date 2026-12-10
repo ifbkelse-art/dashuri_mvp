@@ -54,7 +54,7 @@ describe('Gifts', () => {
     await user.type(price, '2000');
     await user.click(screen.getByRole('button', { name: 'Save price' }));
     expect(auth.api.changeGiftPrice).not.toHaveBeenCalled();
-    expect(screen.getByText(/whole price between 1 and/)).toBeInTheDocument();
+    expect(screen.getByText(/multiple of 5, between 5 and/)).toBeInTheDocument();
     await user.type(screen.getByLabelText('Reason (logged)'), 'Festival pricing');
     await user.click(screen.getByRole('button', { name: 'Save price' }));
     await waitFor(() => expect(auth.api.changeGiftPrice).toHaveBeenCalledWith('rose', 2000, 'Festival pricing'));

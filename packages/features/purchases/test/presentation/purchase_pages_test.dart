@@ -183,11 +183,11 @@ void main() {
             size: size,
           );
           expect(find.text('Google Play'), findsOneWidget);
-          expect(find.textContaining('+5,400 bonus'), findsNothing);
+          expect(find.textContaining('+5,400 extra'), findsNothing);
           await tester.tap(find.text('Razorpay'));
           await tester.pumpAndSettle();
           expect(find.textContaining('59,400'), findsOneWidget);
-          expect(find.textContaining('+5,400 bonus'), findsOneWidget);
+          expect(find.textContaining('+5,400 extra'), findsOneWidget);
           await tester.tap(find.text('Continue · ₹1,199'));
           await tester.pumpAndSettle();
           expect(
@@ -196,6 +196,44 @@ void main() {
           );
         },
       );
+
+      testWidgets('Economy V2 server: each pack carries its Razorpay amount', (
+        tester,
+      ) async {
+        const v2Popular = DiamondPackage(
+          productId: 'dia_1199',
+          diamonds: 54000,
+          directDiamonds: 63530,
+          pricePaise: 119900,
+          label: 'Popular',
+        );
+        final b = _Bloc();
+        when(() => b.state).thenReturn(
+          const PurchaseState(
+            status: PurchaseStatus.ready,
+            packages: [starter, v2Popular],
+            rails: bothRails,
+            serverRails: bothRails,
+            currentBalance: 12480,
+            selectedProductId: 'dia_1199',
+            directBonusBps: 0,
+          ),
+        );
+        await pumpPage(
+          tester,
+          withBloc(b, const BuyDiamondsPage()),
+          size: size,
+        );
+        expect(find.textContaining('63,530'), findsNothing);
+        await tester.tap(find.text('Razorpay'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('63,530'), findsOneWidget);
+        expect(find.textContaining('+9,530 extra'), findsOneWidget);
+        expect(
+          find.textContaining('more Diamonds than with Google Play'),
+          findsOneWidget,
+        );
+      });
 
       testWidgets('no Razorpay tab while the server switch is off', (
         tester,
@@ -218,7 +256,7 @@ void main() {
           withBloc(b, const CheckoutPage(productId: 'dia_1199', direct: true)),
           size: size,
         );
-        expect(find.textContaining('incl. 10% bonus'), findsOneWidget);
+        expect(find.textContaining('incl. 5,400 extra'), findsOneWidget);
         await tester.tap(find.text('Pay ₹1,199'));
         await tester.pump();
         verify(() => b.add(const PurchaseDirectSelected('dia_1199'))).called(1);

@@ -52,8 +52,9 @@ export function Gifts() {
   const savePrice = () => {
     if (!pricing) return;
     const price = Number(pricing.price);
-    if (!Number.isInteger(price) || price < 1 || price > 1_000_000 || pricing.reason.trim().length < 3) {
-      setError('Enter a whole price between 1 and 10,00,000 Diamonds and a reason.');
+    // Gift prices are multiples of 5 so hosts always earn whole Beans (Economy V2).
+    if (!Number.isInteger(price) || price < 5 || price > 1_000_000 || price % 5 !== 0 || pricing.reason.trim().length < 3) {
+      setError('Enter a price that is a multiple of 5, between 5 and 10,00,000 Diamonds, and a reason.');
       return;
     }
     void run(pricing.id, () => api.changeGiftPrice(pricing.id, price, pricing.reason.trim()), 'Price changed. It applies to gifts sent from now on.').then(() => setPricing(null));
