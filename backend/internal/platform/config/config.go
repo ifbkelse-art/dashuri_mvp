@@ -73,6 +73,10 @@ type Config struct {
 	// RazorpayWebCheckout allows Razorpay orders WITHOUT a Play token (web
 	// checkout outside the Android app). Off by default.
 	RazorpayWebCheckout bool
+	// PlayCreditTestPurchases credits Google Play licence-tester purchases.
+	// Default: true outside production, false in production (audit P1-1).
+	// PLAY_CREDIT_TEST_PURCHASES overrides it, e.g. for a supervised test.
+	PlayCreditTestPurchases bool
 	// Razorpay Payments: Diamond purchases (30 Nov 2026). Secrets come from
 	// Secret Manager; test keys (rzp_test_) outside production, live keys
 	// (rzp_live_) only in production.
@@ -312,8 +316,13 @@ func Load() (Config, error) {
 
 		DiscoveryVerifiedBoostXP: getNonNegativeInt64("DISCOVERY_VERIFIED_BOOST_XP", DefaultDiscoveryVerifiedBoostXP),
 	}
+	c.PlayCreditTestPurchases = getBool("PLAY_CREDIT_TEST_PURCHASES", CreditTestPurchasesByDefault(c.Env))
 	return c, c.Validate()
 }
+
+// CreditTestPurchasesByDefault: Google Play licence-tester purchases credit
+// Diamonds everywhere except production (audit P1-1).
+func CreditTestPurchasesByDefault(env string) bool { return env != "production" }
 
 // Validate checks environment-specific requirements.
 func (c Config) Validate() error {

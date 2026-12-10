@@ -122,3 +122,20 @@ func TestModerationProvider(t *testing.T) {
 		t.Fatalf("a misspelled provider must be refused, got %v", err)
 	}
 }
+
+func TestPlayTestPurchasesCreditedOnlyOutsideProduction(t *testing.T) {
+	for env, want := range map[string]bool{"development": true, "staging": true, "production": false} {
+		if got := CreditTestPurchasesByDefault(env); got != want {
+			t.Errorf("%s: got %v, want %v", env, got, want)
+		}
+	}
+	t.Setenv("DASHURI_ENV", "development")
+	t.Setenv("PLAY_CREDIT_TEST_PURCHASES", "false")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.PlayCreditTestPurchases {
+		t.Fatal("PLAY_CREDIT_TEST_PURCHASES=false not honoured")
+	}
+}

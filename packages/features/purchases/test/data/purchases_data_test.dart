@@ -297,7 +297,30 @@ void main() {
       expect(c.currentBalance, 12480);
     });
 
-    test('loadPackages keeps the direct Razorpay switch and bonus', () async {
+    test('loadPackages keeps the direct Razorpay switch only when the build '
+        'allows direct checkout (development)', () async {
+      when(() => remote.catalogue()).thenAnswer(
+        (_) async => const Success(
+          PackageCatalogue(packages: [popular], directBonusBps: 1000),
+        ),
+      );
+      when(
+        () => remote.availableDiamonds(),
+      ).thenAnswer((_) async => const Success(1));
+      when(() => store.isAvailable()).thenAnswer((_) async => false);
+      final dev = PurchasesRepositoryImpl(
+        remote,
+        store,
+        _Checkout(),
+        userChoiceBilling: false,
+        directCheckout: true,
+      );
+      final c = (await dev.loadPackages() as Success<PackageCatalogue>).value;
+      expect(c.directBonusBps, 1000);
+    });
+
+    test('loadPackages hides direct Razorpay in store builds, even when the '
+        'server offers it (Play payments policy)', () async {
       when(() => remote.catalogue()).thenAnswer(
         (_) async => const Success(
           PackageCatalogue(packages: [popular], directBonusBps: 1000),
@@ -308,7 +331,7 @@ void main() {
       ).thenAnswer((_) async => const Success(1));
       when(() => store.isAvailable()).thenAnswer((_) async => false);
       final c = (await repo.loadPackages() as Success<PackageCatalogue>).value;
-      expect(c.directBonusBps, 1000);
+      expect(c.directBonusBps, isNull);
     });
 
     test(

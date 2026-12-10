@@ -196,6 +196,9 @@ type CashfreeOrderRecord struct {
 type Repository interface {
 	Packages(ctx context.Context) ([]Package, error)
 	Package(ctx context.Context, productID string) (Package, bool, error)
+	// PackageIncludingInactive also finds packs that no longer sell. Used
+	// only to credit a purchase Google already charged (audit P1-3).
+	PackageIncludingInactive(ctx context.Context, productID string) (Package, bool, error)
 
 	PurchaseByTokenHash(ctx context.Context, tokenHash string) (PurchaseRecord, bool, error)
 	// PurchaseByOrderID finds a purchase by its store order id (Google Play

@@ -17,8 +17,20 @@ step "Go build";               (cd backend && go build ./cmd/api ./cmd/worker)
 
 if command -v initdb >/dev/null; then
   step "Database migrations";  ./scripts/validate-migrations.sh
+  # The money suite: real Postgres, least-privilege api_service role
+  # (refunds during calls, double refunds, UTR guard, Play/Razorpay credits).
+  step "Go integration tests";  ./scripts/test-backend-integration.sh
 else
-  echo "(skipping migration validation: initdb/pg_ctl not on PATH)"
+  echo "(skipping migration validation and Go integration tests: initdb/pg_ctl not on PATH)"
+fi
+
+if command -v npm >/dev/null; then
+  step "Admin console: types and tests"
+  (cd apps/admin && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npx tsc -b && npx vitest run)
+  step "Firebase SMS hook tests"
+  (cd infrastructure/firebase-functions && node --test hook.test.js)
+else
+  echo "(skipping admin console and SMS hook tests: npm not on PATH)"
 fi
 
 echo; echo "All checks passed."

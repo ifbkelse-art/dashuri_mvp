@@ -155,8 +155,21 @@ func ReconcileGatewayPayments(ctx context.Context, env wiring.Env) error {
 	if err != nil {
 		return skipUnavailable("reconcile-razorpay-payments", err)
 	}
-	slog.Info("payments reconciliation", "run_id", rep.RunID, "checked", rep.Checked, "discrepancies", rep.Discrepancies)
+	logRecon("payments reconciliation", rep.RunID, rep.Checked, rep.Discrepancies, rep.NewFindings)
 	return nil
+}
+
+// logRecon logs a reconciliation run. NEW findings (for example "captured,
+// not credited") are logged at ERROR so the production error alert emails
+// the founder; before, they waited silently in the console (audit P1-2).
+// A finding that is still open is not recorded again, so it emails once.
+func logRecon(msg, runID string, checked, discrepancies, newFindings int) {
+	if newFindings > 0 {
+		slog.Error(msg+": new findings need review in Dashuri Admin (Finance, Reconciliation)",
+			"run_id", runID, "checked", checked, "discrepancies", discrepancies, "new_findings", newFindings)
+		return
+	}
+	slog.Info(msg, "run_id", runID, "checked", checked, "discrepancies", discrepancies)
 }
 
 // SyncPayouts repairs lost payout webhooks and lost create responses.
@@ -176,7 +189,7 @@ func ReconcilePayouts(ctx context.Context, env wiring.Env) error {
 	if err != nil {
 		return skipUnavailable("reconcile-payouts", err)
 	}
-	slog.Info("payouts reconciliation", "run_id", rep.RunID, "checked", rep.Checked, "discrepancies", rep.Discrepancies)
+	logRecon("payouts reconciliation", rep.RunID, rep.Checked, rep.Discrepancies, rep.NewFindings)
 	return nil
 }
 

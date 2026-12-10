@@ -37,6 +37,9 @@ abstract final class PurchaseCopy {
     'purchase_already_used_by_other_account' =>
       'This purchase belongs to another Dashuri account.',
     'purchase_token_invalid' => "Google Play couldn't confirm this purchase.",
+    'test_purchase_not_credited' =>
+      'This was a Google Play test purchase, so no Diamonds were added. '
+          'You were not charged.',
     'too_many_orders' =>
       'Too many checkout attempts. Please wait a while and try again.',
     'gateway_unavailable' || 'gateway_not_configured' =>

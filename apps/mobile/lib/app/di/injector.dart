@@ -127,6 +127,10 @@ Future<void> configureDependencies(AppConfig config, AppLogger logger) async {
     razorpayDirectDemo:
         const bool.fromEnvironment('DASHURI_RAZORPAY_DIRECT_DEMO') &&
         config.environment == AppEnvironment.development,
+    // Direct Razorpay outside Google Play's choice screen: development
+    // builds only (Play payments policy; audit P0-1). Staging and production
+    // builds sell through Google Play, and later through user choice billing.
+    directCheckout: config.environment == AppEnvironment.development,
   );
   registerHostFeature(sl);
   registerSafetyFeature(sl);

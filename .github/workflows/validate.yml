@@ -2,8 +2,10 @@
 # Dart format, analysis, dependency rules, Dart/Flutter tests, Go format,
 # vet, race tests, build, and the database migrations on Postgres 17.
 #
-# Not run here: Go integration tests (they need the local Supabase stack;
-# scripts/test-backend-integration.sh) and device/emulator tests.
+# Also runs the Go integration tests on a throwaway Postgres 17
+# (scripts/test-backend-integration.sh), the admin console type check and
+# tests, and the Firebase SMS hook tests (audit P1-6). Not run here:
+# device/emulator tests.
 #
 # Cost: none. The repository is public, so GitHub-hosted runners are free.
 name: validate
@@ -42,7 +44,13 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Postgres 17 (migration check)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/admin/package-lock.json
+
+      - name: Postgres 17 (migrations and integration tests)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common

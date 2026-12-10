@@ -9,10 +9,14 @@
 #   - policy "Dashuri API is down": the check fails in more than one region;
 #   - policy "Dashuri production errors": any ERROR log from the API (5xx
 #     responses, failed jobs, webhook errors, panics), the backup job or Cloud
-#     Scheduler; at most one email per 30 minutes.
+#     Scheduler; at most one email per 30 minutes;
+#   - log-based metric "dashuri_jobs_tick" (the API logs "jobs tick" on every
+#     Cloud Scheduler tick) and policy "Dashuri jobs tick stopped": no tick for
+#     15 minutes (scheduler paused or deleted, invoker permission lost). Without
+#     it, Bean releases, reconciliations and purges stop silently (audit P1-5).
 #
-# Cost (from May 2026): $0.10 a month per alert condition, so about $0.20 a
-# month for both. Uptime checks and log-based metrics stay in the free tier.
+# Cost (from May 2026): $0.10 a month per alert condition, so about $0.30 a
+# month for all three. Uptime checks and log-based metrics stay in the free tier.
 set -euo pipefail
 
 PROJECT="${PROJECT:-dashuri-prod}"
@@ -121,5 +125,40 @@ print(json.dumps({
   "alertStrategy": {"notificationRateLimit": {"period": "1800s"}, "autoClose": "1800s"},
   "notificationChannels": [channel]}))' "$CHANNEL")" >/dev/null
   echo "policy created: Dashuri production errors"
+fi
+# Heartbeat: count "jobs tick" log lines (one a minute while the scheduler works).
+LOGAPI="https://logging.googleapis.com/v2/projects/${PROJECT}/metrics"
+code="$(curl -sS -o /dev/null -w '%{http_code}' "$LOGAPI/dashuri_jobs_tick" -H "Authorization: Bearer $TOKEN")"
+if [ "$code" = "404" ]; then
+  curl -sS -f -o /dev/null -X POST "$LOGAPI" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    --data '{"name": "dashuri_jobs_tick", "description": "Cloud Scheduler job ticks handled by the API",
+             "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"dashuri-api\" AND jsonPayload.message=\"jobs tick\"",
+             "metricDescriptor": {"metricKind": "DELTA", "valueType": "INT64"}}'
+  echo "log metric created: dashuri_jobs_tick (wait a few minutes before the absence policy can see data)"
+elif [ "${code:0:1}" != "2" ]; then
+  echo "Logging API GET metric failed with HTTP $code" >&2
+  exit 1
+fi
+
+if [ -z "$(find_name alertPolicies "Dashuri jobs tick stopped" alertPolicies)" ]; then
+  call POST alertPolicies "$(python3 -c '
+import json, sys
+channel = sys.argv[1]
+print(json.dumps({
+  "displayName": "Dashuri jobs tick stopped",
+  "combiner": "OR",
+  "documentation": {"mimeType": "text/markdown", "content":
+    "No scheduled-jobs tick reached the production API for 15 minutes. Bean releases, "
+    "reconciliations, Razorpay polling and purges are not running. Check Cloud Scheduler "
+    "job dashuri-jobs-tick in dashuri-prod (paused? failing? invoker permission?)."},
+  "conditions": [{"displayName": "no jobs tick for 15 minutes",
+    "conditionAbsent": {
+      "filter": "metric.type=\"logging.googleapis.com/user/dashuri_jobs_tick\" AND resource.type=\"cloud_run_revision\"",
+      "aggregations": [{"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_SUM",
+                        "crossSeriesReducer": "REDUCE_SUM"}],
+      "duration": "900s", "trigger": {"count": 1}}}],
+  "alertStrategy": {"autoClose": "1800s"},
+  "notificationChannels": [channel]}))' "$CHANNEL")" >/dev/null
+  echo "policy created: Dashuri jobs tick stopped"
 fi
 echo "Alerts ready in $PROJECT."

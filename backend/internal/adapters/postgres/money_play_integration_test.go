@@ -413,3 +413,84 @@ func TestVoidedPurchaseDuringLiveCallKeepsReservedDiamonds(t *testing.T) {
 		t.Fatalf("%d negative balances", n)
 	}
 }
+
+// Audit P1-1: a licence-tester purchase (purchaseType 0) is refused, recorded
+// as rejected and consumed, unless test credits are switched on.
+func TestPlayTestPurchaseNotCreditedUnlessAllowed(t *testing.T) {
+	api, admin := pgtest.Pools(t)
+	m := newMoneyEnv(t, api, admin)
+	user := pgtest.NewUser(t, admin, true)
+	ctx := context.Background()
+	token := "tok" + pgtest.UUID()[:8]
+	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user), "purchaseType": 0})
+
+	_, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token})
+	if ruleCode(err) != "test_purchase_not_credited" {
+		t.Fatalf("want test_purchase_not_credited, got %v", err)
+	}
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 0 {
+		t.Fatalf("test purchase credited %d Diamonds", b)
+	}
+	hash := purchases.SHA256Hex(token)
+	if n := count(t, admin, `select count(*) from commerce.purchases where purchase_token_hash = $1 and state = 'rejected'`, hash); n != 1 {
+		t.Fatalf("%d rejected rows", n)
+	}
+	m.play.mu.Lock()
+	consumed := m.play.acks[token]
+	m.play.mu.Unlock()
+	if consumed < 1 {
+		t.Fatal("test purchase was not consumed")
+	}
+	// A retry is refused the same way.
+	if _, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: token}); ruleCode(err) != "test_purchase_not_credited" {
+		t.Fatalf("retry: %v", err)
+	}
+
+	// With test credits on (development default, or PLAY_CREDIT_TEST_PURCHASES), it credits.
+	d := m.deps
+	d.CreditTestPurchases = true
+	tok2 := "tok" + pgtest.UUID()[:8]
+	m.play.set(tok2, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user), "purchaseType": 0})
+	res, err := purchases.NewService(d).VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: tok2})
+	if err != nil || res.Status != "credited" || res.DiamondsCredited != 5570 {
+		t.Fatalf("allowed test purchase: %+v %v", res, err)
+	}
+}
+
+// Audit P1-3: a purchase of a pack that no longer sells (Google already
+// charged the customer) is still credited; new orders for it are refused.
+func TestPlayPurchaseOfRetiredPackStillCredited(t *testing.T) {
+	api, admin := pgtest.Pools(t)
+	m := newMoneyEnv(t, api, admin)
+	user := pgtest.NewUser(t, admin, true)
+	ctx := context.Background()
+	// diamonds_4000 was retired by the Economy V2 migration (active = false).
+	if n := count(t, admin, `select count(*) from economy.diamond_packages where product_id = 'diamonds_4000' and not active`); n != 1 {
+		t.Fatalf("fixture: diamonds_4000 should be inactive (%d)", n)
+	}
+	token := "tok" + pgtest.UUID()[:8]
+	m.play.set(token, 2, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
+	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
+	if err != nil || res.Status != "pending" {
+		t.Fatalf("pending retired pack: %+v %v", res, err)
+	}
+	// The slow payment completes after the pack was retired: RTDN credits it.
+	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
+	if err := m.rtdn(t, pgtest.UUID(), map[string]any{"oneTimeProductNotification": map[string]any{"notificationType": 1, "purchaseToken": token, "sku": "diamonds_4000"}}); err != nil {
+		t.Fatal(err)
+	}
+	want := int64(count(t, admin, `select diamonds from economy.diamond_packages where product_id = 'diamonds_4000'`))
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != want || want == 0 {
+		t.Fatalf("balance %d, want %d", b, want)
+	}
+	// The pack is not listed and cannot be bought anew.
+	list, err := m.svc.ListDiamondPackages(ctx, principal(user))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range list.Items {
+		if p.ProductId == "diamonds_4000" {
+			t.Fatal("retired pack listed")
+		}
+	}
+}

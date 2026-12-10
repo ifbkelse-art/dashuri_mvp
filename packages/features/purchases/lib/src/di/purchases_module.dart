@@ -31,10 +31,15 @@ import '../domain/usecases/watch_purchase_updates.dart';
 /// [razorpayDirectDemo] is a DEVELOPMENT-ONLY demo (the caller passes it only
 /// when `DASHURI_ENV=development`): Buy acts as if Razorpay was picked on
 /// Google's choice screen. See [DemoDirectRazorpayBilling].
+///
+/// [directCheckout] lets the Buy page offer direct Razorpay (server channel
+/// `web`) outside Google's choice screen. Development builds only: Google
+/// Play's payments policy does not allow it in a Play-distributed app.
 void registerPurchasesFeature(
   GetIt sl, {
   required bool userChoiceBilling,
   bool razorpayDirectDemo = false,
+  bool directCheckout = false,
 }) {
   if (razorpayDirectDemo) userChoiceBilling = true;
   sl
@@ -57,6 +62,7 @@ void registerPurchasesFeature(
         sl<PaymentCheckout>(),
         userChoiceBilling: userChoiceBilling,
         razorpayDirectDemo: razorpayDirectDemo,
+        directCheckout: directCheckout,
       ),
     )
     ..registerFactory<LoadDiamondPackages>(

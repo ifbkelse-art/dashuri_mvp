@@ -24,10 +24,13 @@ type GatewayLedgerChecker interface {
 
 // ReconReport summarises one run.
 type ReconReport struct {
-	RunID         string         `json:"run_id"`
-	Checked       int            `json:"checked"`
-	Discrepancies int            `json:"discrepancies"`
-	Summary       map[string]any `json:"summary"`
+	RunID         string `json:"run_id"`
+	Checked       int    `json:"checked"`
+	Discrepancies int    `json:"discrepancies"`
+	// NewFindings counts findings recorded for the first time in this run
+	// (an open finding is not recorded again).
+	NewFindings int            `json:"new_findings"`
+	Summary     map[string]any `json:"summary"`
 }
 
 // Reconciliation finding kinds (payments).
@@ -71,8 +74,10 @@ func (s *Service) ReconcilePayments(ctx context.Context, from, to time.Time) (Re
 	rep := ReconReport{RunID: runID, Summary: map[string]any{}}
 	add := func(kind, ref string, details map[string]any) {
 		rep.Discrepancies++
-		if _, err := rr.AddReconItem(ctx, runID, kind, prov, ref, details); err != nil {
+		if created, err := rr.AddReconItem(ctx, runID, kind, prov, ref, details); err != nil {
 			slog.ErrorContext(ctx, "recon item write failed", "kind", kind, "ref", ref, "err", err)
+		} else if created {
+			rep.NewFindings++
 		}
 	}
 	finish := func(runErr error) (ReconReport, error) {

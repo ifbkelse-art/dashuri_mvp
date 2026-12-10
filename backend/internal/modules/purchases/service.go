@@ -142,6 +142,20 @@ func (s *Service) pkg(ctx context.Context, productID string) (Package, error) {
 	return p, nil
 }
 
+// playPkg finds the pack for a Google Play purchase, including packs that
+// no longer sell: Google has already charged the customer (a pending or late
+// purchase of a pack retired since), so it must still be credited (audit P1-3).
+func (s *Service) playPkg(ctx context.Context, productID string) (Package, error) {
+	p, ok, err := s.deps.Repo.PackageIncludingInactive(ctx, productID)
+	if err != nil {
+		return Package{}, apperr.Internal(err)
+	}
+	if !ok {
+		return Package{}, apperr.BusinessRule("product_unknown", "unknown product")
+	}
+	return p, nil
+}
+
 func (s *Service) walletUpdated(ctx context.Context, userID string) {
 	if s.deps.Events == nil {
 		return
@@ -195,7 +209,7 @@ func (s *Service) VerifyGooglePlayPurchase(ctx context.Context, p auth.Principal
 	if err := s.playReady(); err != nil {
 		return PurchaseVerification{}, err
 	}
-	pkg, err := s.pkg(ctx, in.ProductId)
+	pkg, err := s.playPkg(ctx, in.ProductId)
 	if err != nil {
 		return PurchaseVerification{}, err
 	}
@@ -243,6 +257,9 @@ func (s *Service) verifyPlay(ctx context.Context, userID string, pkg Package, to
 		return PurchaseVerification{}, apperr.BusinessRule("purchase_already_used_by_other_account", "this purchase was made for another account")
 	}
 	rec := PurchaseRecord{UserID: userID, ProductID: pkg.ProductID, TokenHash: hash, OrderID: gp.OrderID, Diamonds: pkg.Diamonds, Rail: railPlay}
+	if gp.PurchaseState == PlayStatePurchased && IsTestPurchase(gp) && !s.deps.CreditTestPurchases {
+		return s.refuseTestPurchase(ctx, rec, token)
+	}
 	switch gp.PurchaseState {
 	case PlayStatePurchased:
 		diamonds := pkg.Diamonds * int64(max(gp.Quantity, 1))
@@ -288,6 +305,33 @@ func (s *Service) verifyPlay(ctx context.Context, userID string, pkg Package, to
 		return PurchaseVerification{PurchaseId: saved.ID, Status: "credited", DiamondsCredited: saved.Diamonds}, nil
 	}
 	return PurchaseVerification{PurchaseId: saved.ID, Status: saved.State, DiamondsCredited: 0}, nil
+}
+
+// IsTestPurchase reports a Google Play licence-tester purchase (purchaseType
+// 0): Google charges nothing for it.
+func IsTestPurchase(gp PlayPurchase) bool {
+	return gp.PurchaseType != nil && *gp.PurchaseType == 0
+}
+
+// refuseTestPurchase records a licence-tester purchase as rejected, consumes
+// it (so the tester can buy again) and refuses the credit: a free test pack
+// must never become Diamonds, Beans and a real payout (audit P1-1).
+func (s *Service) refuseTestPurchase(ctx context.Context, rec PurchaseRecord, token string) (PurchaseVerification, error) {
+	rec.State = "rejected"
+	saved, err := s.deps.Repo.SavePlayPurchaseState(ctx, rec)
+	if errors.Is(err, ErrOtherAccount) {
+		return PurchaseVerification{}, apperr.BusinessRule("purchase_already_used_by_other_account", "this purchase belongs to another account")
+	}
+	if err != nil {
+		return PurchaseVerification{}, apperr.Internal(err)
+	}
+	if err := s.deps.Play.Consume(ctx, s.deps.PackageName, rec.ProductID, token); err != nil {
+		slog.WarnContext(ctx, "play consume of test purchase failed", "purchase_id", saved.ID, "err", err)
+	}
+	slog.WarnContext(ctx, "play test purchase not credited", "purchase_id", saved.ID, "product_id", rec.ProductID)
+	s.audit(ctx, "user:"+rec.UserID, "purchase.test_not_credited", saved.ID, map[string]any{"product_id": rec.ProductID})
+	return PurchaseVerification{}, apperr.BusinessRule("test_purchase_not_credited",
+		"this was a Google Play test purchase; test purchases do not add Diamonds")
 }
 
 // consumeIfOwned consumes an already-credited token that Google still
@@ -419,7 +463,7 @@ func (s *Service) lateOneTime(ctx context.Context, typ int, token string) error 
 		if err := s.playReady(); err != nil {
 			return err
 		}
-		pkg, err := s.pkg(ctx, rec.ProductID)
+		pkg, err := s.playPkg(ctx, rec.ProductID)
 		if err != nil {
 			return nil
 		}

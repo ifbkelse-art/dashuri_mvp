@@ -65,9 +65,10 @@ func Handler(r Runner, auth PushAuth) http.Handler {
 				ran++
 			}
 		}
-		if ran > 0 {
-			slog.InfoContext(req.Context(), "jobs tick", "ran", ran, "status", status)
-		}
+		// Logged on every tick, even when nothing was due: the production
+		// alert "Dashuri jobs tick stopped" fires when this line is absent
+		// (scripts/prod-alerts-setup.sh; audit P1-5).
+		slog.InfoContext(req.Context(), "jobs tick", "ran", ran, "status", status)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(map[string]any{"jobs": results})

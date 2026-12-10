@@ -19,7 +19,15 @@ final class PurchasesRepositoryImpl implements PurchasesRepository {
     this._checkout, {
     required this.userChoiceBilling,
     this.razorpayDirectDemo = false,
+    this.directCheckout = false,
   });
+
+  /// Whether this build may offer direct Razorpay checkout (the server's
+  /// `direct_checkout`, channel `web`) inside the app. OFF in staging and
+  /// production builds: a Play-distributed app may sell Diamonds with
+  /// Razorpay only through Google Play's user choice screen
+  /// ([userChoiceBilling]). Audit P0-1, docs/audit/ARCHITECTURE_AUDIT_2026-12.md.
+  final bool directCheckout;
 
   /// DEVELOPMENT DEMO ONLY: the demo billing stands in for Google Play, so
   /// the Play rail is treated as present even though the local server does
@@ -61,7 +69,7 @@ final class PurchasesRepositoryImpl implements PurchasesRepository {
             ? {...c.rails, PaymentRail.googlePlay}
             : c.rails,
         approxPaisePerDiamondMilli: c.approxPaisePerDiamondMilli,
-        directBonusBps: c.directBonusBps,
+        directBonusBps: directCheckout ? c.directBonusBps : null,
         currentBalance: balance.fold(
           onSuccess: (b) => b,
           onFailure: (_) => null,

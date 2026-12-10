@@ -18,7 +18,12 @@ type Deps struct {
 	// Google Play Billing. Play nil → 503 play_not_configured.
 	PackageName string
 	Play        PlayDeveloperAPI
-	Push        PushAuthenticator // nil → RTDN refused (503)
+	// CreditTestPurchases credits Google Play licence-tester purchases
+	// (purchaseType 0, no money changes hands). Off in production, where a
+	// free test pack would become real Beans and real payouts (audit P1-1);
+	// PLAY_CREDIT_TEST_PURCHASES=true turns it on for a supervised test.
+	CreditTestPurchases bool
+	Push                PushAuthenticator // nil → RTDN refused (503)
 
 	// Payment gateway (Razorpay). GatewayEnabled false → 503 rail_disabled;
 	// Gateway nil (no credentials) → 503 gateway_not_configured.

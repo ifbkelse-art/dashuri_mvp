@@ -333,6 +333,10 @@ func (s *Service) creditGateway(ctx context.Context, rec GatewayOrderRecord, pay
 		},
 	})
 	if errors.Is(err, ErrNotCreditable) {
+		// The customer paid for an order we had already closed: no Diamonds.
+		// Finance must credit or refund it (audit P1-2: ERROR → email alert).
+		slog.ErrorContext(ctx, "gateway payment after order closed: credit or refund by hand",
+			"order_id", rec.OrderID, "provider", rec.Provider, "payment_id", pay.ID, "state", rec.State)
 		s.audit(ctx, "provider:"+rec.Provider, "gateway.paid_after_final", rec.OrderID, map[string]any{"state": rec.State, "payment_id": pay.ID})
 		return nil
 	}

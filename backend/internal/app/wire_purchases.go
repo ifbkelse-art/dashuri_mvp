@@ -21,8 +21,9 @@ func NewPurchasesService(env wiring.Env) *purchases.Service {
 	cfg := env.Config
 	d := purchases.Deps{
 		Rules: env.Rules, Clock: env.Clock, PackageName: cfg.PlayPackageName,
-		GatewayEnabled:    cfg.RazorpayEnabled,
-		AltBillingEnabled: cfg.PlayAltBillingEnabled, AltTaxBPS: cfg.PlayAltBillingTaxBPS,
+		CreditTestPurchases: cfg.PlayCreditTestPurchases,
+		GatewayEnabled:      cfg.RazorpayEnabled,
+		AltBillingEnabled:   cfg.PlayAltBillingEnabled, AltTaxBPS: cfg.PlayAltBillingTaxBPS,
 		WebCheckout:     cfg.RazorpayWebCheckout,
 		CashfreeEnabled: cfg.CashfreeEnabled, CashfreeReturnURL: cfg.CashfreeReturnURL,
 	}

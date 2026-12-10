@@ -234,10 +234,13 @@ const (
 )
 
 type ReconReport struct {
-	RunID         string         `json:"run_id"`
-	Checked       int            `json:"checked"`
-	Discrepancies int            `json:"discrepancies"`
-	Summary       map[string]any `json:"summary"`
+	RunID         string `json:"run_id"`
+	Checked       int    `json:"checked"`
+	Discrepancies int    `json:"discrepancies"`
+	// NewFindings counts findings recorded for the first time in this run
+	// (an open finding is not recorded again).
+	NewFindings int            `json:"new_findings"`
+	Summary     map[string]any `json:"summary"`
 }
 
 // ReconcilePayouts compares attempts touched in [from, to) with the provider
@@ -255,8 +258,10 @@ func (s *Service) ReconcilePayouts(ctx context.Context, from, to time.Time) (Rec
 	rep := ReconReport{RunID: runID, Summary: map[string]any{}}
 	add := func(kind, ref string, d map[string]any) {
 		rep.Discrepancies++
-		if _, err := s.deps.Repo.AddReconItem(ctx, runID, kind, prov, ref, d); err != nil {
+		if created, err := s.deps.Repo.AddReconItem(ctx, runID, kind, prov, ref, d); err != nil {
 			slog.ErrorContext(ctx, "recon item write failed", "kind", kind, "err", err)
+		} else if created {
+			rep.NewFindings++
 		}
 	}
 	finish := func(runErr error) (ReconReport, error) {

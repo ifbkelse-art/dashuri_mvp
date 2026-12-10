@@ -1704,7 +1704,7 @@ paths:
         "401":
           $ref: "#/components/responses/Problem"
         "409":
-          description: "Business rule or conflict. `code`/`rule` one of: purchase_token_invalid, purchase_already_used_by_other_account, product_unknown"
+          description: "Business rule or conflict. `code`/`rule` one of: purchase_token_invalid, purchase_already_used_by_other_account, product_unknown, test_purchase_not_credited (Google Play licence-tester purchase; production credits none)"
           content:
             application/problem+json:
               schema:
