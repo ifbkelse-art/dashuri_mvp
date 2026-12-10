@@ -312,6 +312,22 @@ These tests touch only the dedicated test checks. The production scheduler, jobs
   - Signer: the upload key (CN=Balakumaaran Bharathiyar, O=BK ENTERPRISES), SHA-256 `85:C6:17:F9:…:36:1E`. It is identical to +31 and +28, which Play accepted, and it is not the debug key.
   - Production config compiled in: the production Supabase and API hosts are present; no dev or localhost hosts.
 
+**Build +33 (supersedes +32, which was never uploaded), 10 Dec 2026 ~19:56 IST. Founder: "Build 33 then, which is going to production".**
+- **Changes:**
+  - In-app legal summaries: policy 1.4, effective 10 December 2026; governing site `dashuri.in`; purchases and refunds through Google Play only.
+  - Host Agreement summary and the host settings label: version 1.4, `dashuri.in/host-agreement`.
+  - Help & support: Diamonds are bought through Google Play.
+  - `pubspec.yaml`: `0.1.0+33`.
+- **Tests:** settings 48 and host 284 pass; analyze is clean.
+- **Artifact:** `apps/mobile/build/app/outputs/bundle/release/dashuri-production-0.1.0+33.aab`, 94,819,033 bytes.
+  - SHA-256: `c116ae1792a04d25fa88209985884fae6f3c37819780cfcd25c8977adaf42c66`.
+- **Checks:**
+  - `jarsigner -verify`: jar verified.
+  - Signed with the upload key `85:C6:17:F9:…:36:1E`, the same as +31.
+  - `com.bkenterprises.dashuri`, versionCode 33, versionName 0.1.0, targetSdk 36.
+  - The compiled app holds the production hosts and no dev or localhost hosts. It contains no `dashuri.netlify.app` and no "Version 1.1".
+- **Upload +33, not +32.**
+
 ## Stage K: upload to Play (FOUNDER, PROD)
 
 | # | Console operation | Expected | Rollback |

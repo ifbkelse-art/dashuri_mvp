@@ -1,5 +1,5 @@
-/// Legal documents shown in S08: short summaries of policy version 1.1
-/// (effective 1 December 2026). The website is the full, governing version
+/// Legal documents shown in S08: short summaries of policy version 1.4
+/// (effective 10 December 2026). The website is the full, governing version
 /// (apps/website/src/legal.mjs). Change both together and bump the version.
 final class LegalDocument {
   const LegalDocument({
@@ -15,10 +15,10 @@ final class LegalDocument {
   final List<(String, String)> sections;
 }
 
-const legalVersionNotice = 'Version 1.1 · effective 1 December 2026';
+const legalVersionNotice = 'Version 1.4 · effective 10 December 2026';
 
 /// Where the full, governing policies are published.
-const legalWebsite = 'dashuri.netlify.app';
+const legalWebsite = 'dashuri.in';
 
 const legalDocuments = <LegalDocument>[
   LegalDocument(
@@ -130,8 +130,8 @@ const legalDocuments = <LegalDocument>[
     sections: [
       (
         'Purchases',
-        'Diamonds are added only after the payment is confirmed by Google '
-            'Play or our payment provider.',
+        'Diamonds are bought through Google Play and added only after '
+            'Google Play confirms the payment.',
       ),
       (
         'Failed calls',
@@ -140,9 +140,9 @@ const legalDocuments = <LegalDocument>[
       ),
       (
         'Refunds',
-        'Refund requests for purchases follow the store or payment '
-            "provider's process. Contact support with your transaction "
-            'details.',
+        'Refund requests for Google Play purchases follow Google Play\'s '
+            'process. For Diamonds bought earlier on our website, contact '
+            'support with your transaction details.',
       ),
     ],
   ),

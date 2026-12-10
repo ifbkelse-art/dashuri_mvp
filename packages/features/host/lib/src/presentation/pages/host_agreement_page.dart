@@ -80,8 +80,8 @@ class _HostAgreementPageState extends State<HostAgreementPage> {
             icon: Icons.description_outlined,
             tone: StatusTone.info,
             message:
-                'Summary of the Host Agreement, version 1.1. The full, '
-                'governing text is at dashuri.netlify.app/host-agreement.',
+                'Summary of the Host Agreement, version 1.4. The full, '
+                'governing text is at dashuri.in/host-agreement.',
           ),
           const SizedBox(height: DashuriTokens.space4),
           for (final (icon, title, body) in _points)

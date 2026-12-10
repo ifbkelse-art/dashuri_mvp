@@ -229,7 +229,7 @@ void main() {
       scale,
     ) async {
       await pumpPage(tester, const LegalPage(), size: size, textScale: scale);
-      expect(find.textContaining('Version 1.1'), findsOneWidget);
+      expect(find.textContaining('Version 1.4'), findsOneWidget);
       expect(find.text('Terms of Service'), findsOneWidget);
       expect(find.text('Grievance Officer'), findsOneWidget);
     });
@@ -242,7 +242,7 @@ void main() {
         textScale: scale,
       );
       expect(find.text('Privacy Policy'), findsOneWidget);
-      expect(find.textContaining('Version 1.1'), findsOneWidget);
+      expect(find.textContaining('Version 1.4'), findsOneWidget);
       expect(find.text('Location'), findsOneWidget);
     });
   });

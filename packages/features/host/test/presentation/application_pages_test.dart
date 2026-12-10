@@ -104,7 +104,7 @@ void main() {
     for (final MapEntry(key: name, value: size) in testSizes.entries) {
       testWidgets('version notice and gated accept at $name', (tester) async {
         await pumpHostPage(tester, const HostAgreementPage(), size: size);
-        expect(find.textContaining('version 1.1'), findsOneWidget);
+        expect(find.textContaining('version 1.4'), findsOneWidget);
         final button = find.widgetWithText(FilledButton, 'Accept and continue');
         expect(tester.widget<FilledButton>(button).onPressed, isNull);
         await tester.tap(find.byType(Checkbox));

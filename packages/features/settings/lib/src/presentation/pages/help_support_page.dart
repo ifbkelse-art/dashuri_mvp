@@ -21,11 +21,11 @@ class HelpSupportPage extends StatelessWidget {
     (
       Icons.diamond_outlined,
       'Diamonds & payments',
-      'Diamonds are bought in the Wallet and used for video calls. Your '
-          'balance and every purchase are listed under Wallet › '
-          'Transactions. If a payment fails, no Diamonds are added and no '
-          'money is taken; any amount debited by your bank is reversed by '
-          'the payment provider.',
+      'Diamonds are bought in the Wallet through Google Play and used '
+          'for video calls. Your balance and every purchase are listed '
+          'under Wallet › Transactions. If a payment fails, no Diamonds '
+          'are added and no money is taken; any amount debited by your '
+          'bank is reversed by Google Play.',
     ),
     (
       Icons.videocam_outlined,
