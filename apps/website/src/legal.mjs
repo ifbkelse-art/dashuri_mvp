@@ -47,7 +47,7 @@ export const legalPages = [
 <ul>
 <li>Diamonds are a virtual item used to pay for video calls on Dashuri. They are a limited, personal, non-transferable licence to use a feature of the Service. They are not money, a deposit, a wallet balance, a prepaid payment instrument or property, and they have no cash value.</li>
 <li>Diamonds cannot be sold, exchanged, gifted to other users, withdrawn or redeemed for cash, except where the law requires a refund.</li>
-<li>Diamonds are currently bought through Google Play in the Dashuri app, at the price shown at checkout, which includes applicable taxes. Google Play’s terms also apply to the purchase. We plan to add purchases on our website through a licensed payment partner; when available, the prices on our <a href="/pricing/">Pricing page</a> and these Terms will apply.</li>
+<li>Diamonds can be bought in two ways, at the price shown before you pay, which includes applicable taxes: (a) paying directly on our website (and in the app where offered) through our payment partner Razorpay Software Private Limited, using UPI, cards, netbanking or wallets; or (b) through Google Play in the Android app, where Google Play’s terms also apply. The number of Diamonds each pack gives for each way of paying is shown on our <a href="/pricing/">Pricing page</a> and before you pay. Diamonds are added only after the payment is confirmed, and each purchase is credited once.</li>
 <li>Purchased Diamonds do not expire while your account is open. Promotional Diamonds that we give for free expire 30 days after we give them. When you spend Diamonds, promotional Diamonds are used first.</li>
 <li>The full rules on charging, failed calls and refunds are in the <a href="/refunds/">Diamonds, Billing &amp; Refunds Policy</a>.</li>
 </ul>`],
@@ -119,7 +119,7 @@ export const legalPages = [
 <tr><td>Messages</td><td>Delivering your chats and blocking shared phone numbers, social handles and payment details.</td></tr>
 <tr><td>Reels you upload: the video, its sound, caption and language</td><td>Reviewing it for safety and, once approved, showing it to other users.</td></tr>
 <tr><td>Reels activity: what you watch and for how long, likes, follows and shares</td><td>Choosing which reels to show you, counting views and keeping Reels safe.</td></tr>
-<tr><td>Purchases and wallet: Google Play order id, product, amount, Diamond and Bean balances and history</td><td>Crediting Diamonds exactly once, preventing fraud, refunds, accounting and tax.</td></tr>
+<tr><td>Purchases and wallet: Google Play or Razorpay order and payment IDs, product, amount, payment status, Diamond and Bean balances and history. We never receive or store your card number, CVV, UPI PIN or banking password; you enter them only with Razorpay or Google Play.</td><td>Crediting Diamonds exactly once, preventing fraud, refunds, accounting and tax.</td></tr>
 <tr><td>Reports, blocks, appeals and complaints</td><td>Safety, enforcement and handling your complaints.</td></tr>
 <tr><td>Device data: push token, a hashed device identifier, Google Play Integrity results, app version</td><td>Notifications, preventing abuse of offers and fake devices, security.</td></tr>
 <tr><td>Technical logs: IP address, request times, errors</td><td>Security, fraud prevention and fixing problems.</td></tr>
@@ -138,7 +138,8 @@ export const legalPages = [
 <li>Cloudflare (storage and delivery of Reels videos);</li>
 <li>Sightengine (automated image checks for nudity);</li>
 <li>Google Play (payments and Play Integrity) and Firebase Cloud Messaging (notifications);</li>
-<li>an SMS provider that delivers sign-in codes.</li>
+<li>Razorpay Software Private Limited (direct payments, refunds and payouts to hosts, India);</li>
+<li>Google Firebase (sign-in codes by SMS, and reCAPTCHA on the website to stop automated abuse).</li>
 </ul>
 <p>We share data with government agencies, courts and law enforcement only when Indian law requires or permits it, including reporting child sexual abuse. If Dashuri is sold or merged, your data passes to the new operator under this notice.</p>`],
       ['5. Data stored outside India', '<p>Our main database and servers are in India. Some providers (video delivery, Reels storage, image checks, notifications, payments) may process data in other countries. We transfer data only to countries the Government of India has not restricted under the DPDP Act, and only as needed for the purposes above.</p>'],
@@ -225,7 +226,7 @@ export const legalPages = [
     title: 'Diamonds, Billing & Refunds Policy',
     summary: 'How Diamond purchases, call charges, failed calls and refunds work.',
     sections: [
-      ['Buying Diamonds', '<p>Diamonds are sold in packs through Google Play. The price shown at checkout includes applicable taxes. Diamonds are added only after Google Play confirms the payment, and each purchase is credited once.</p>'],
+      ['Buying Diamonds', '<p>Diamonds are sold in packs, either by paying Razorpay directly or through Google Play (see the <a href="/pricing/">Pricing page</a>). The price shown before you pay includes applicable taxes. Diamonds are added only after Razorpay or Google Play confirms the payment, and each purchase is credited once. Your wallet shows every purchase.</p>'],
       ['How calls are charged', `
 <ul>
 <li>The host’s price in Diamonds per minute is shown before you call and is fixed for that call.</li>
@@ -235,12 +236,12 @@ export const legalPages = [
       ['Failed and interrupted calls', '<p>If a call never connects, you are not charged and reserved Diamonds come back automatically. If a call drops because of a technical fault on our side, you are charged only for the time it was connected. If you think a charge is wrong, contact us within 30 days with the call time; we check our server records and credit back Diamonds for any error.</p>'],
       ['Refunds for purchases', `
 <ul>
-<li>Within 48 hours of purchase you can ask Google Play for a refund from your Google Play order history; after that, ask us at <a href="mailto:{email}">{email}</a> with your Google Play order number.</li>
-<li>We refund a purchase if Diamonds were not credited, if you were charged more than once, or if the law requires it. We do not refund Diamonds that have already been spent on calls that took place.</li>
-<li>When a purchase is refunded or charged back, the Diamonds from that purchase that are still unspent are removed from your wallet. Repeated refund or chargeback abuse may lead to account restrictions.</li>
-<li>Approved refunds are paid to the original payment method through Google Play.</li>
+<li>Refunds are not automatic. Diamonds are digital goods credited immediately, so a purchase is final once they are in your wallet, except as set out below.</li>
+<li>We refund a purchase if Diamonds were not credited, if you were charged more than once, or if the law requires it. To ask, email <a href="mailto:{email}">{email}</a> within 7 days of the payment with your order ID and proof of payment (for example the UPI reference or a bank statement). We review every request and reply within 7 working days.</li>
+<li>Direct (Razorpay) payments: approved refunds go back to the original payment method through Razorpay, usually within 5–7 working days after approval.</li>
+<li>Google Play purchases: within 48 hours you can also ask Google Play for a refund from your Google Play order history. After that, email us with your Google Play order number. Approved refunds are paid through Google Play.</li>
+<li>We do not refund Diamonds already spent on calls that took place. When a purchase is refunded or charged back, the unspent Diamonds from it are removed from your wallet. Repeated refund or chargeback abuse may lead to account restrictions.</li>
 </ul>`],
-      ['Website purchases (once web checkout is available)', '<p>Website purchases are not available yet. When they are, the following will apply to Diamonds bought on our website: email <a href="mailto:{email}">{email}</a> with your order ID within 7 days of purchase. Approved refunds are returned to the original payment method within 5–7 working days. Diamonds already spent on completed calls are not refunded.</p>'],
       ['Account closure', '<p>Unused Diamonds are lost if you delete your account, so spend or ask about them first. If we close the Service, or close your account for a reason other than a breach of our Terms, we refund unused purchased Diamonds. Promotional Diamonds are never refunded.</p>'],
       ['Your consumer rights', '<p>Nothing in this policy limits your rights under the Consumer Protection Act, 2019. You can also raise a complaint through our <a href="/grievance/">grievance process</a> or the National Consumer Helpline (1915, consumerhelpline.gov.in).</p>'],
     ],

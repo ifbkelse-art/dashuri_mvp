@@ -40,13 +40,18 @@ export const site = {
   // Google Play listing. Empty until the app is publicly listed; the
   // download buttons then say "Coming soon" instead of linking.
   playStoreUrl: '',
-  // Absolute origin once a domain is chosen (used for canonical links).
-  origin: 'https://dashuri.netlify.app',
+  // Absolute origin of the live site (canonical links, sitemap). Founder,
+  // 10 Dec 2026: dashuri.in is the primary domain; www redirects to it.
+  origin: 'https://dashuri.in',
+  // Support host: every path redirects to the Contact page.
+  helpHost: 'help.dashuri.in',
 
   // Policy version shown on every policy page. Bump both on any change and
   // tell users in the app (Terms §17).
-  policyVersion: '1.2',
-  effectiveDate: '7 December 2026',
+  policyVersion: '1.3',
+  // 1.3: direct Razorpay payments, refund-on-request terms, Razorpay and
+  // Firebase as processors. Set to the day it goes live.
+  effectiveDate: '10 December 2026',
 };
 
 export const required = ['operatorName', 'registeredAddress', 'supportPhone', 'grievanceOfficer', 'jurisdictionCity'];

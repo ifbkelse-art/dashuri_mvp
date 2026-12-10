@@ -53,7 +53,7 @@ function home(site) {
   <div class="grid grid-3">
     <div class="card"><div class="num">1</div><h3 class="h3">Sign in with your number</h3><p>Verify your mobile number and confirm you are 18 or older. One account per number.</p></div>
     <div class="card"><div class="num">2</div><h3 class="h3">Find a host</h3><p>Browse hosts by language and city, see who is online and check each host’s rate per minute.</p></div>
-    <div class="card"><div class="num">3</div><h3 class="h3">Start a video call</h3><p>Calls use Diamonds, bought through Google Play. Billing is per minute, measured by our servers, and stops when the call ends.</p></div>
+    <div class="card"><div class="num">3</div><h3 class="h3">Start a video call</h3><p>Calls use Diamonds, bought on our website or through Google Play. Billing is per minute, measured by our servers, and stops when the call ends.</p></div>
   </div>
 </div></section>
 
@@ -84,7 +84,7 @@ function home(site) {
 <section class="section"><div class="wrap">
   <div class="section-head"><p class="eyebrow">Questions</p><h2 class="h2">Frequently asked</h2></div>
   <details class="faq"><summary>Who can use Dashuri?</summary><p>Adults aged 18 or older in India with a mobile number. Anyone under 18 is not allowed.</p></details>
-  <details class="faq"><summary>What are Diamonds?</summary><p>Diamonds are the in-app currency for video calls. You buy them through Google Play. They have no cash value and can’t be transferred.</p></details>
+  <details class="faq"><summary>What are Diamonds?</summary><p>Diamonds are the in-app currency for video calls. You buy them on our website (UPI, cards, netbanking) or through Google Play in the Android app. They have no cash value and can’t be transferred.</p></details>
   <details class="faq"><summary>How much does a call cost?</summary><p>Each host sets a rate in Diamonds per minute, and you see it before you call. You pay only for the time the call is connected.</p></details>
   <details class="faq"><summary>Are calls recorded?</summary><p>No. Dashuri does not record call audio or video. For safety, still frames from the first minutes of a call may be checked automatically. See the <a href="/privacy/">Privacy Policy</a>.</p></details>
   <details class="faq"><summary>How do I delete my account?</summary><p>In the app, go to Settings › Delete account. You can also ask by email. See <a href="/delete-account/">Delete your account</a>.</p></details>
@@ -222,20 +222,25 @@ function about(site) {
 </div></section>`;
 }
 
+// Economy V2 packs, as in supabase/migrations/20261210000300_economy_v2.sql
+// (economy.diamond_packages): [label, direct_diamonds, diamonds (Google Play), price in rupees].
+// Keep in step with that table; the API is the source of truth at checkout.
 const packs = [
-  ['Starter', 4000, 99],
-  ['Small', 12500, 299],
-  ['Medium', 26000, 599],
-  ['Popular', 54000, 1199],
-  ['Large', 140000, 2999],
-  ['Premium', 290000, 5999],
+  ['Mini', 1200, 1020, 19],
+  ['Starter', 3150, 2680, 49],
+  ['Small', 6550, 5570, 99],
+  ['Medium', 16940, 14400, 249],
+  ['Popular', 34580, 29395, 499],
+  ['Large', 70490, 59915, 999],
+  ['Premium', 179480, 152560, 2499],
+  ['Mega', 362180, 307855, 4999],
 ];
 const inr = (n) => '₹' + n.toLocaleString('en-IN');
 const num = (n) => n.toLocaleString('en-IN');
 
 function pricing(site) {
   const rows = packs
-    .map(([name, d, r]) => `<tr><th scope="row">${name}</th><td>${num(d)} Diamonds</td><td>${inr(r)}</td></tr>`)
+    .map(([name, direct, play, r]) => `<tr><th scope="row">${name}</th><td>${inr(r)}</td><td>${num(direct)} Diamonds</td><td>${num(play)} Diamonds</td></tr>`)
     .join('');
   return `
 <section class="doc"><div class="wrap">
@@ -243,7 +248,8 @@ function pricing(site) {
   <h1>Simple, clear pricing</h1>
   <p class="lead">Dashuri has no subscription and no joining fee. You buy Diamonds, then pay for video calls by the minute.</p>
   <h2>Diamond packs</h2>
-  <table><thead><tr><th scope="col">Pack</th><th scope="col">Diamonds</th><th scope="col">Price (INR, incl. taxes)</th></tr></thead><tbody>${rows}</tbody></table>
+  <table><thead><tr><th scope="col">Pack</th><th scope="col">Price (INR, incl. taxes)</th><th scope="col">Diamonds, paying directly (UPI, cards, netbanking)</th><th scope="col">Diamonds through Google Play</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="muted">Google Play purchases credit fewer Diamonds for the same price because Google charges a fee on in-app purchases.</p>
   <p class="muted">Prices are in Indian rupees and include applicable taxes. Payment is made securely at checkout and the exact amount is shown before you pay. Diamonds are digital: they are credited to your wallet instantly and have no cash value.</p>
   <div class="actions"><a class="btn btn-primary" href="${withApp ? '/app/buy' : '/buy/'}">Buy Diamonds</a></div>
   <h2>What a call costs</h2>

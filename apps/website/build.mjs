@@ -145,11 +145,18 @@ for (const p of legalPages) {
 
 writeFileSync(join(out, 'styles.css'), readFileSync(join(root, 'src/styles.css')));
 writeFileSync(join(out, 'favicon.svg'), logo.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
-writeFileSync(join(out, 'robots.txt'), 'User-agent: *\nAllow: /\n');
+writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /app/\n${site.origin ? `Sitemap: ${site.origin}/sitemap.xml\n` : ''}`);
 // Static page paths (everything except the 404 file). With APP_CONNECT_ORIGINS
 // set, /app/* is given the web app's own CSP (see src/headers.mjs).
 const staticPaths = [...pages(site).map((p) => p.path).filter((p) => p !== '/' && p !== '/404'), '/legal/', ...legalPages.map((p) => `/${p.slug}/`)];
 const connect = (process.env.APP_CONNECT_ORIGINS ?? '').split(/\s+/).filter(Boolean);
-writeFileSync(join(out, '_headers'), buildHeaders(staticPaths, { connect, withApp: process.env.WITH_APP === '1' }));
+writeFileSync(join(out, '_headers'), buildHeaders(staticPaths, { connect, withApp: process.env.WITH_APP === '1', firebaseAuthDomain: process.env.APP_FIREBASE_AUTH_DOMAIN ?? '' }));
+if (site.origin) {
+  const urls = ['/', ...staticPaths].map((p) => `  <url><loc>${site.origin}${p}</loc></url>`).join('\n');
+  writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+}
+// help.dashuri.in is the support address: send it to the Contact page (Netlify
+// matches the host in _redirects; build-with-app.mjs adds its rules after this).
+writeFileSync(join(out, '_redirects'), `${site.helpHost ? `https://${site.helpHost}/*  ${site.origin}/contact/  301!\n` : ''}`);
 
 console.log(`Built ${legalPages.length + pages(site).length + 1} pages into dist/`);

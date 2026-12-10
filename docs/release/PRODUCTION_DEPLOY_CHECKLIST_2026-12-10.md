@@ -18,7 +18,7 @@ Each step is labelled by what it touches:
 |---|---|
 | GCP project / region | `dashuri-prod` / `asia-south1` |
 | Service / public URL | `dashuri-api` / `https://dashuri-api-72063431127.asia-south1.run.app` |
-| Serving now | `dashuri-api-00034-wex` (100 %). **Rollback target for every backend stage.** |
+| Serving now | `dashuri-api-00036-laf` (100 %, since 10 Dec 11:33 IST). **Rollback target: `00034-wex`.** |
 | Never roll back to | `00032-faq` or older: those revisions do not match the Economy V2 database. |
 | Database migrations in this release | **None** (nothing under `supabase/` changed since `4ec1da5`). A rollback is code-only. |
 | Runtime service account | `dashuri-api-runtime@dashuri-prod.iam.gserviceaccount.com` |
@@ -43,7 +43,7 @@ IMG=asia-south1-docker.pkg.dev/dashuri-prod/dashuri/dashuri-api
 | D | Ping key into Secret Manager | **Yes** (new secret and IAM grant) | C |
 | E | Backend deploy: audit fixes, pings, ping key | **Yes** | A, D |
 | F | Health checks after deploy | Read | E |
-| G | Razorpay in-app checkout off | **Yes** | F |
+| G | Dual-billing compliance review (Razorpay stays on) | Read | F |
 | H | Google Cloud Monitoring scheduler alert | **Yes** | F |
 | I | Controlled alert tests (no scheduler pause) | External test checks only | C, F, H |
 | J | Android +32 build | No (local) | G |
@@ -68,7 +68,7 @@ The retired products are `diamonds_4000`, `diamonds_12500`, `diamonds_26000`, `d
 
 | # | Console operation | Expected | Rollback |
 |---|---|---|---|
-| B1 | Play Console → Dashuri → Monetize with Play → Products → One-time products → each of the six → Purchase options → `buy` | **Inactive** for all six. The 8 V2 products and `diamonds_40_test` are Active. | — |
+| B1 | Play Console → Dashuri → Monetize with Play → Products → One-time products → each of the six → Purchase options → `buy` | **Inactive** for all six. The 8 V2 products are Active. (`diamonds_40_test` is a server-only Razorpay pack, not a Play product.) Verified 10 Dec 2026, Stage B: all six Inactive, one purchase option `buy` each, India, last updated 10 Dec 2026. | — |
 | B2 | Only if one shows Active: `buy` → **Deactivate** → Confirm. **Never delete** a product: past purchases and refunds need it. | Inactive. | Same screen → **Activate** |
 
 The server also refuses new purchases of these products, whatever Play shows (`8271aa2`).
@@ -104,15 +104,15 @@ Pings use `?create=0`, so a mistyped slug never creates a new check.
 
 ### C2. UptimeRobot (backend and database availability)
 
-1. Sign up at uptimerobot.com (free plan), with the same second email address. Install the UptimeRobot phone app for push alerts.
-2. **Add New Monitor** twice:
-
 | Monitor | Type | URL | Interval | Meaning |
 |---|---|---|---|---|
-| Dashuri API + database | HTTP(s) | `https://dashuri-api-72063431127.asia-south1.run.app/readyz` | 5 min | Down = API down **or** database unreachable |
-| Dashuri API process | HTTP(s) | `https://dashuri-api-72063431127.asia-south1.run.app/healthz` | 5 min | Down = API itself down. If this is up while `/readyz` is down, the **database** is the problem. |
+| Dashuri API + database (/readyz) | HTTP(s) | `https://dashuri-api-72063431127.asia-south1.run.app/readyz` | 5 min | Down means the API is down **or** the database is unreachable. |
 
-3. Alert contacts: the second email address and the mobile app. No secret is needed.
+Alert contact: email to `info.protechted@gmail.com` (not the Google alert address). Phone push needs the UptimeRobot app, signed in.
+
+**`/healthz` cannot be monitored from outside.** Cloud Run's Google front end reserves `/healthz` and answers it with 404 before the request reaches the API. This was seen live on 10 Dec. It still works inside the container. To tell "API down" from "database down", read the API logs, or the `dashuri-scheduler-tick` check: ticks keep arriving while only the database is down, because ticks log before they touch the database.
+
+Set up 10 Dec 2026 (Stage C): six Healthchecks checks created with the slugs, periods and grace times above. They email `info.protechted@gmail.com`. The UptimeRobot monitor was changed from `/healthz` (404) to `/readyz`.
 
 **Is `/readyz` safe to monitor publicly?** Verified in code and by a test (`TestReadyzRevealsNothing`):
 - it needs no token;
@@ -120,7 +120,7 @@ Pings use `?create=0`, so a mistyped slug never creates a new check.
 - it returns no body, no error text, no version and no infrastructure headers;
 - its database ping has a 2-second timeout.
 
-`/healthz` is the same, without the database ping. Two outside checks every 5 minutes add about 600 requests a day, inside the free Cloud Run tier.
+One outside check every 5 minutes adds about 300 requests a day, inside the free Cloud Run tier.
 
 ## Stage D: ping key into Secret Manager (PROD)
 
@@ -132,6 +132,8 @@ The founder runs these commands, so the key never passes through chat or a file:
 |---|---|---|---|
 | D1 | `read -rs HC_KEY && printf '%s' "$HC_KEY" \| gcloud secrets create healthchecks-ping-key --project dashuri-prod --replication-policy=automatic --data-file=- && unset HC_KEY` (paste the key when it waits; nothing is shown) | `Created secret [healthchecks-ping-key].` | `gcloud secrets delete healthchecks-ping-key --project dashuri-prod` |
 | D2 | `gcloud secrets add-iam-policy-binding healthchecks-ping-key --project dashuri-prod --member serviceAccount:dashuri-api-runtime@dashuri-prod.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor` | Policy shows the runtime account. Grant it by hand: `scripts/prod-secret.sh` grants the wrong account. | `gcloud secrets remove-iam-policy-binding healthchecks-ping-key --project dashuri-prod --member serviceAccount:dashuri-api-runtime@dashuri-prod.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor` |
+
+**Done 10 Dec 2026:** secret `healthchecks-ping-key` version 1 (22 characters, no whitespace) created; `dashuri-api-runtime` has `secretAccessor`. Nothing deployed yet.
 
 ## Stage E: backend deploy (PROD)
 
@@ -145,29 +147,81 @@ This contains audit fixes 2–5 and the review fixes, `93af172`, and the Stage A
 | E4 | `gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.revision_name="<new revision>" AND severity>=ERROR' --project dashuri-prod --freshness=10m --limit 20` | No entries. | As E2. |
 | E5 | `gcloud run services update-traffic dashuri-api $P --to-revisions <new revision>=100` | 100 % on the new revision. Pings start with the next tick. | `gcloud run services update-traffic dashuri-api $P --to-revisions dashuri-api-00034-wex=100` |
 
+**Done 10 Dec 2026 (~06:03 UTC):**
+- Image `prod-e47ac6e` (Cloud Build `e0fbba5a`) deployed as `dashuri-api-00036-laf`, tag `audit`, then 100 % traffic.
+- Smoke test passed: `/readyz` 200 with an empty body; `/v1/me` 401.
+- Env names are identical to `00034-wex` apart from the added `HEALTHCHECKS_PING_KEY`.
+- First ticks: `jobs tick` every minute, status 200; no ERROR logs and no `health ping failed`.
+- Healthchecks: `dashuri-scheduler-tick` and `dashuri-jobs` are up ("all 24 jobs: latest run ok").
+- Rollback target: `00034-wex`.
+
 ## Stage F: health checks after deploy (READ)
 
 | # | Check | Expected |
 |---|---|---|
-| F1 | `curl -s -o /dev/null -w '%{http_code}\n' $U/readyz` and `$U/healthz` | `200`, `200` |
+| F1 | `curl -s -o /dev/null -w '%{http_code}\n' $U/readyz` | `200` (`/healthz` is reserved by Cloud Run's front end and returns 404 from outside) |
 | F2 | `gcloud logging read 'resource.labels.service_name="dashuri-api" AND jsonPayload.message="jobs tick"' --project dashuri-prod --freshness=10m --format='value(timestamp)'` | About one line per minute, including minutes when no job ran. |
 | F3 | `gcloud logging read 'resource.labels.service_name="dashuri-api" AND (severity>=ERROR OR jsonPayload.message="health ping failed")' --project dashuri-prod --freshness=30m --limit 20` | Empty. A `health ping failed` line names only the check, never the key. |
 | F4 | Healthchecks.io dashboard | `dashuri-scheduler-tick` and `dashuri-jobs` **up** (green), pinged within the last minute. The recon checks stay "new" until their nightly runs. |
-| F5 | UptimeRobot dashboard | Both monitors **up**. |
+| F5 | UptimeRobot dashboard | `/readyz` monitor **up**. |
 | F6 | Cloud Console → Cloud Scheduler → `dashuri-jobs-tick` | Last run *Success*. |
 | F7 | Dashuri Admin → Finance → Reconciliation | No new open findings since the deploy. |
 
 If F1–F4 fail, use Stage R.
 
-## Stage G: Razorpay in-app checkout off (PROD)
+**Stage F result, 10 Dec 2026 ~06:10 UTC (read-only; nothing changed):**
+- PASS: `/readyz` 200, empty body, 3 out of 3 tries. 100 % traffic on `00036-laf`; rollback revision `00034-wex` is Ready.
+- PASS: ticks every minute in the last 30 min, all status 200 (25 on `00034-wex`, then 5 on `00036-laf`). Cloud Scheduler `dashuri-jobs-tick` ENABLED, last attempt OK.
+- PASS: `platform.job_runs` has 24 jobs, 24 `last_ok`, 0 failing (queried in a read-only session).
+- PASS: Healthchecks `dashuri-scheduler-tick` and `dashuri-jobs` up, last ping under 1 min ago. UptimeRobot `/readyz` up.
+- PASS: no ERROR logs in 45 min and no `health ping failed`. The only warnings are the expected Cashfree `job skipped` (`rail_disabled`), plus 404s and a 401 from manual requests.
+- PASS: 0 open reconciliation findings and 0 new since the deploy. The last payments run (03:00 IST) was `ok` with 0 discrepancies.
+- PENDING: Healthchecks `dashuri-recon-ledger`, `-payments` and `-payouts` are still "new". Their jobs ran overnight on the old revision. The first pings come from the scheduled runs on 11 Dec at about 02:30 / 03:00 / 03:30 IST; nothing was triggered by hand.
 
-Users on +31 lose the Razorpay tab. Webhooks, refunds, reconciliation and payouts are unchanged (`RAZORPAY_ENABLED` stays on).
+**Stage F status: PARTIALLY COMPLETE (6/7). Founder decision, 10 Dec 2026 11:45 IST.**
+- Checks 1–6: PASS (evidence above).
+- Check 7: **DEFERRED / PENDING.** The three reconciliation monitors (`dashuri-recon-ledger`, `-payments`, `-payouts`) are waiting for their first successful scheduled pings from `00036-laf`.
+- Do not trigger the reconciliation jobs by hand.
+- Carried into Stage M as M0 below, or done earlier once the scheduled pings arrive (from 11 Dec ~02:30–03:30 IST).
 
-| # | Command | Expected | Rollback |
-|---|---|---|---|
-| G1 | READ: `gcloud run services describe dashuri-api $P --format='value(spec.template.spec.containers[0].env)' \| tr ';' '\n' \| grep -E 'RAZORPAY_(ENABLED\|WEB_CHECKOUT)'` | Today's two values. | — |
-| G2 | `gcloud run services update dashuri-api $P --update-env-vars RAZORPAY_WEB_CHECKOUT_ENABLED=false` | New revision at 100 %; `/readyz` 200. | `gcloud run services update dashuri-api $P --update-env-vars RAZORPAY_WEB_CHECKOUT_ENABLED=true`, or traffic back to the Stage E revision. |
-| G3 | Phone with +31 → Buy Diamonds | Google Play packs only; no Razorpay tab. | As G2. |
+## Stage G: dual-billing compliance review (READ ONLY; superseded plan)
+
+**Decision, 10 Dec 2026 (founder):**
+- Dual billing is the permanent business model. Customers choose Google Play Billing or Razorpay.
+- Razorpay is **not** disabled, and `RAZORPAY_WEB_CHECKOUT_ENABLED` stays `true`.
+- Android users are not forced onto Play Billing.
+- No payment-code or production-config change without separate approval.
+- The earlier plan for this stage, which turned off Razorpay checkout, is withdrawn.
+
+Stage G is now a read-only review of the dual-billing implementation against Google Play's India alternative-billing (user choice billing) requirements. The findings are reported in chat. Any change they lead to needs separate approval.
+
+**G review findings, 10 Dec 2026 ~12:00 IST (read only; nothing changed):**
+
+Repository: the user choice billing integration is built.
+- Play Billing Library 9.1.0 (`in_app_purchase_android` 0.5.5).
+- App flag `DASHURI_USER_CHOICE_BILLING` is `false` in `config/production.json`.
+- Server channel `play_user_choice` with `PLAY_ALT_BILLING_ENABLED`.
+- Reporting to `externalTransactions` (create, get and refund) within 24 h by job `report-play-alternative-billing`, with retries and an admin retry.
+- GST split uses `PLAY_ALT_BILLING_TAX_BPS`, which is unset and needs the CA's rate.
+
+Production config:
+- `RAZORPAY_ENABLED=true`, `RAZORPAY_WEB_CHECKOUT_ENABLED=true`, `PLAY_ALT_BILLING_ENABLED=false`, `CASHFREE_ENABLED=false`.
+
+Play Console:
+- Developer account BK Enterprises is a **Personal account**.
+- Manage account → Alternative billing: "**You're not eligible to enrol at this time**". No programme is enrolled.
+
+Production data (counts only):
+- 4 Razorpay orders, all on channel `web` (live): 3 credited (₹39) and 1 created.
+- 0 `play_user_choice` orders and 0 rows in `commerce.play_alt_billing_reports`.
+- Play purchases: 2 credited.
+
+Gaps:
+1. Not enrolled, and not eligible on a personal account.
+2. The +31 app (built at `c759c1a`, before the audit P0-1 fix) offers Razorpay inside the app on the `web` channel, outside Google's choice screen, so those sales are not reported to Google.
+3. The +32 code offers Razorpay in the app only through user choice billing, which stays off until enrolment.
+
+The decision on remediation is the founder's. Nothing is changed until it is approved.
 
 ## Stage H: Google Cloud Monitoring scheduler alert (PROD)
 
@@ -208,7 +262,7 @@ Use `docs/release/Dashuri_two_phone_checklist_+31.pdf`, plus:
 
 | # | Check | Expected |
 |---|---|---|
-| L1 | Buy Diamonds on +32 | Google Play packs only; no Razorpay tab. |
+| L1 | Buy Diamonds on +32 | Both choices offered: Google Play and Razorpay (dual billing). Exact expected screens are set after the Stage G review. |
 | L2 | ₹19 `diamonds_1020`, a **real** Google account | 1,020 Diamonds credited once. |
 | L3 | Same purchase from a **licence-tester** account | "This was a Google Play test purchase, so no Diamonds were added. You were not charged." No change to the balance. |
 | L4 | Call A → B and a 10-Diamond gift | A −10 Diamonds, B +6 Beans; call billing as before. |
@@ -216,6 +270,13 @@ Use `docs/release/Dashuri_two_phone_checklist_+31.pdf`, plus:
 ## Stage M: financial verification (READ, Supabase SQL editor on prod)
 
 Run these after Stage L, and again the next day.
+
+**M0, deferred from Stage F (must not be dropped):**
+- Healthchecks `dashuri-recon-ledger`, `dashuri-recon-payments` and `dashuri-recon-payouts` are up, each with a success ping after its scheduled run (~02:30 / 03:00 / 03:30 IST).
+- Each ping matches its `platform.job_runs` row (`last_ok`).
+- Ledger, payment and payout reconciliation results are correct.
+- Financial integrity: M1 shows 0 rows, there are no duplicate credits, and no findings are unresolved.
+- Stage F becomes COMPLETE only when M0 passes.
 
 ```sql
 -- M1 every journal entry balances (expect 0 rows)
@@ -247,7 +308,7 @@ If anything is wrong, **do not refund or adjust by hand**. Keep the evidence, in
 |---|---|---|---|
 | New backend misbehaves | `gcloud run services update-traffic dashuri-api $P --to-revisions dashuri-api-00034-wex=100` | < 1 min | None (no migrations). Purchases made meanwhile stay valid. |
 | Pings misbehave, the rest is fine | `gcloud run services update dashuri-api $P --remove-secrets HEALTHCHECKS_PING_KEY` (pings off; everything else unchanged) | ~1 min | None |
-| Razorpay switch must come back | `gcloud run services update dashuri-api $P --update-env-vars RAZORPAY_WEB_CHECKOUT_ENABLED=true` | ~1 min | None |
+| (Withdrawn: Razorpay checkout is no longer switched off) | `gcloud run services update dashuri-api $P --update-env-vars RAZORPAY_WEB_CHECKOUT_ENABLED=true` | ~1 min | None |
 | Google alert misfires | Monitoring → Alerting → policy → **Disable** | 1 min | None |
 | Healthchecks or UptimeRobot misfires | Pause the check or monitor in its dashboard | 1 min | None |
 | Retired product reactivated by mistake | Play Console → product → Deactivate | 1 min | None |
