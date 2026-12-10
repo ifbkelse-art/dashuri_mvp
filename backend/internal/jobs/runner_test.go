@@ -1,11 +1,14 @@
 package jobs
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -204,3 +207,33 @@ type stepClock struct {
 }
 
 func (c *stepClock) Now() time.Time { c.t = c.t.Add(c.step); return c.t }
+
+// Audit P1-5: every authenticated tick logs "jobs tick", even when no job was
+// due, because the production "jobs tick stopped" alert counts that line. A
+// rejected (unauthenticated) call does not, so it cannot hide an outage.
+func TestTickHeartbeatLogged(t *testing.T) {
+	prev := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	var buf bytes.Buffer
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	var calls []string
+	now := time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC)
+	claims := newMem()
+	r := Runner{Env: wiring.Env{Clock: clock.Fixed{T: now}}, Claims: claims, Jobs: testJobs(&calls)[:3], Budget: time.Minute}
+	heartbeats := func() int { return strings.Count(buf.String(), `"msg":"jobs tick"`) }
+
+	Handler(r, fakeAuth{}).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, TickPath, nil))
+	if n := heartbeats(); n != 0 {
+		t.Fatalf("rejected tick logged a heartbeat (%d)", n)
+	}
+	Handler(r, fakeAuth{ok: true}).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, TickPath, nil))
+	ranBefore := len(calls)
+	// Same minute, same claims: nothing is due now, but the tick still logs.
+	Handler(r, fakeAuth{ok: true}).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, TickPath, nil))
+	if len(calls) != ranBefore {
+		t.Fatalf("second tick re-ran jobs: %v", calls)
+	}
+	if n := heartbeats(); n != 2 {
+		t.Fatalf("heartbeats %d, want 2 (one per authenticated tick)", n)
+	}
+}

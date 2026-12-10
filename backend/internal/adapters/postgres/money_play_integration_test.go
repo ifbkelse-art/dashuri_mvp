@@ -446,7 +446,28 @@ func TestPlayTestPurchaseNotCreditedUnlessAllowed(t *testing.T) {
 		t.Fatalf("retry: %v", err)
 	}
 
-	// With test credits on (development default, or PLAY_CREDIT_TEST_PURCHASES), it credits.
+	// A test purchase that was pending and completes later through RTDN
+	// (twice: Google redelivers) is refused the same way: nothing credited.
+	late := "tok" + pgtest.UUID()[:8]
+	m.play.set(late, 2, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user), "purchaseType": 0})
+	if res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_5570", PurchaseToken: late}); err != nil || res.Status != "pending" {
+		t.Fatalf("pending test purchase: %+v %v", res, err)
+	}
+	m.play.set(late, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user), "purchaseType": 0})
+	for i := 0; i < 2; i++ {
+		if err := m.rtdn(t, pgtest.UUID(), map[string]any{"oneTimeProductNotification": map[string]any{"notificationType": 1, "purchaseToken": late, "sku": "diamonds_5570"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := count(t, admin, `select count(*) from commerce.purchases where purchase_token_hash = $1 and state = 'rejected'`, purchases.SHA256Hex(late)); n != 1 {
+		t.Fatalf("late test purchase: %d rejected rows", n)
+	}
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 0 {
+		t.Fatalf("late test purchase credited %d Diamonds", b)
+	}
+
+	// With test credits on (development default, or PLAY_CREDIT_TEST_PURCHASES
+	// outside production), it credits.
 	d := m.deps
 	d.CreditTestPurchases = true
 	tok2 := "tok" + pgtest.UUID()[:8]
@@ -464,32 +485,62 @@ func TestPlayPurchaseOfRetiredPackStillCredited(t *testing.T) {
 	m := newMoneyEnv(t, api, admin)
 	user := pgtest.NewUser(t, admin, true)
 	ctx := context.Background()
-	// diamonds_4000 was retired by the Economy V2 migration (active = false).
-	if n := count(t, admin, `select count(*) from economy.diamond_packages where product_id = 'diamonds_4000' and not active`); n != 1 {
-		t.Fatalf("fixture: diamonds_4000 should be inactive (%d)", n)
-	}
-	token := "tok" + pgtest.UUID()[:8]
-	m.play.set(token, 2, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
-	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: "diamonds_4000", PurchaseToken: token})
-	if err != nil || res.Status != "pending" {
-		t.Fatalf("pending retired pack: %+v %v", res, err)
-	}
-	// The slow payment completes after the pack was retired: RTDN credits it.
-	m.play.set(token, 0, map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)})
-	if err := m.rtdn(t, pgtest.UUID(), map[string]any{"oneTimeProductNotification": map[string]any{"notificationType": 1, "purchaseToken": token, "sku": "diamonds_4000"}}); err != nil {
+	// A pack of its own, so retiring it touches no other test.
+	pack := "diamonds_retire_" + pgtest.UUID()[:8]
+	if _, err := admin.Exec(ctx, `insert into economy.diamond_packages (product_id, diamonds, direct_diamonds, active, sort_order, price_paise, label)
+		values ($1, 4000, 4700, true, 99, 10000, 'Retire test')`, pack); err != nil {
 		t.Fatal(err)
 	}
-	want := int64(count(t, admin, `select diamonds from economy.diamond_packages where product_id = 'diamonds_4000'`))
-	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != want || want == 0 {
-		t.Fatalf("balance %d, want %d", b, want)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `update economy.diamond_packages set active = false where product_id = $1`, pack)
+	})
+	owner := map[string]any{"obfuscatedExternalAccountId": purchases.SHA256Hex(user)}
+
+	// Reported while the pack sells: Google says pending (slow UPI, cash).
+	token := "tok" + pgtest.UUID()[:8]
+	m.play.set(token, 2, owner)
+	res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: pack, PurchaseToken: token})
+	if err != nil || res.Status != "pending" {
+		t.Fatalf("pending: %+v %v", res, err)
 	}
-	// The pack is not listed and cannot be bought anew.
+	if _, err := admin.Exec(ctx, `update economy.diamond_packages set active = false where product_id = $1`, pack); err != nil {
+		t.Fatal(err)
+	}
+
+	// The payment completes after the pack was retired: RTDN credits it,
+	// and a duplicate RTDN and the app's own retry credit nothing more.
+	m.play.set(token, 0, owner)
+	rtdn := map[string]any{"oneTimeProductNotification": map[string]any{"notificationType": 1, "purchaseToken": token, "sku": pack}}
+	for i := 0; i < 2; i++ {
+		if err := m.rtdn(t, pgtest.UUID(), rtdn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if res, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: pack, PurchaseToken: token}); err != nil || res.Status != "credited" {
+		t.Fatalf("app retry: %+v %v", res, err)
+	}
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 4000 {
+		t.Fatalf("balance %d, want 4000 exactly once", b)
+	}
+
+	// A new purchase of the retired pack is refused and never credited.
+	fresh := "tok" + pgtest.UUID()[:8]
+	m.play.set(fresh, 0, owner)
+	if _, err := m.svc.VerifyGooglePlayPurchase(ctx, principal(user), purchases.VerifyGooglePlayRequest{ProductId: pack, PurchaseToken: fresh}); err == nil {
+		t.Fatal("new purchase of a retired pack accepted")
+	}
+	if n := count(t, admin, `select count(*) from commerce.purchases where purchase_token_hash = $1`, purchases.SHA256Hex(fresh)); n != 0 {
+		t.Fatalf("retired-pack purchase recorded (%d rows)", n)
+	}
+	if b := balance(t, api, user, ledger.UserDiamondPurchased); b != 4000 {
+		t.Fatalf("balance %d after refused purchase", b)
+	}
 	list, err := m.svc.ListDiamondPackages(ctx, principal(user))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range list.Items {
-		if p.ProductId == "diamonds_4000" {
+		if p.ProductId == pack {
 			t.Fatal("retired pack listed")
 		}
 	}

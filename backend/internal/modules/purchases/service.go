@@ -145,6 +145,7 @@ func (s *Service) pkg(ctx context.Context, productID string) (Package, error) {
 // playPkg finds the pack for a Google Play purchase, including packs that
 // no longer sell: Google has already charged the customer (a pending or late
 // purchase of a pack retired since), so it must still be credited (audit P1-3).
+// VerifyGooglePlayPurchase refuses a new token for a retired pack.
 func (s *Service) playPkg(ctx context.Context, productID string) (Package, error) {
 	p, ok, err := s.deps.Repo.PackageIncludingInactive(ctx, productID)
 	if err != nil {
@@ -212,6 +213,18 @@ func (s *Service) VerifyGooglePlayPurchase(ctx context.Context, p auth.Principal
 	pkg, err := s.playPkg(ctx, in.ProductId)
 	if err != nil {
 		return PurchaseVerification{}, err
+	}
+	if !pkg.Active {
+		// A retired pack is credited only for a purchase this server already
+		// knows (reported while the pack sold, still pending). A token never
+		// seen before is a new purchase of a pack that no longer sells:
+		// refused, left unacknowledged, so Google refunds it within 3 days.
+		if _, known, err := s.deps.Repo.PurchaseByTokenHash(ctx, SHA256Hex(in.PurchaseToken)); err != nil {
+			return PurchaseVerification{}, apperr.Internal(err)
+		} else if !known {
+			slog.WarnContext(ctx, "play purchase of retired pack refused", "product_id", pkg.ProductID)
+			return PurchaseVerification{}, apperr.BusinessRule("product_unknown", "this pack is no longer sold")
+		}
 	}
 	return s.verifyPlay(ctx, p.UserID, pkg, in.PurchaseToken)
 }

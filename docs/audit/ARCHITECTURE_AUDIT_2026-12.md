@@ -578,7 +578,7 @@ Steps 1–5 are all small, free and independent, so they could ship as one backe
 
 ## 6. Implementation status (10 Dec 2026, founder approved steps 1–5)
 
-Code changes are made locally, **uncommitted and not deployed**.
+Steps 1–5 were committed locally as `33b4953` (not pushed, not deployed). The final review below (§7) added fixes on top; they are uncommitted.
 
 | Step | Change | Evidence |
 |---|---|---|
@@ -590,3 +590,41 @@ Code changes are made locally, **uncommitted and not deployed**.
 | 4 (P1-5) | The tick logs "jobs tick" on every call; `scripts/prod-alerts-setup.sh` adds log metric `dashuri_jobs_tick` and policy "Dashuri jobs tick stopped" (no tick for 15 min, about $0.10/month). **The script has not been run** | `jobs/tick.go`, `scripts/prod-alerts-setup.sh` |
 | 5 (P1-6) | `validate.sh` (and so CI) now also runs the Go integration suite, admin type check + tests and the SMS hook tests; the workflow sets up Node 22 | `scripts/validate.sh`, `.github/workflows/validate.yml` |
 
+## 7. Final security and regression review (10 Dec 2026)
+
+Founder's ten checks, verified against the code and tests. Four gaps were found and fixed (marked **Fixed**). Nothing was committed, pushed or deployed; no production setting was changed; `scripts/prod-alerts-setup.sh` was not run.
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 1 | `PLAY_CREDIT_TEST_PURCHASES` false in production, cannot be switched on by an ordinary override | **Fixed.** The default was already false in production, but the env var could turn it on. `Config.Validate` now refuses `PLAY_CREDIT_TEST_PURCHASES=true` when `DASHURI_ENV=production`: the server will not start, so Cloud Run keeps serving the old revision. A missing `DASHURI_ENV` already means production. | `config.go` (`Validate`), `TestPlayTestPurchasesCreditedOnlyOutsideProduction` |
+| 2 | Test purchases cannot become withdrawable Beans | Pass. The refusal comes before any ledger write. It covers the app report, the app's retry, and a pending test purchase completed later by RTDN (twice). Beans come only from spending Diamonds, so no Diamonds means no Beans. Every Play credit goes through `verifyPlay`; the other two `CreditPurchase` callers are Razorpay and Cashfree. | `TestPlayTestPurchaseNotCreditedUnlessAllowed` (late RTDN case added) |
+| 3 | Retired packs: history verifiable, no new purchases | **Fixed.** A new purchase token for a retired pack was accepted. A crafted client could buy an old product still active in Play Console. Now a retired pack is credited only for a token the server already holds (reported while the pack sold). An unknown token is refused, recorded nowhere and left unacknowledged, so Google refunds it within 3 days. Already-credited purchases are unaffected. | `service.go` (`VerifyGooglePlayPurchase`, `Package.Active`), `TestPlayPurchaseOfRetiredPackStillCredited` |
+| 4 | Duplicate and late notifications are idempotent | Pass. A duplicate RTDN and an app retry after a late credit credit exactly once (4000, not 8000). A duplicate RTDN for a test purchase stays rejected. Existing tests are unchanged: token-hash uniqueness, `credited` short-circuit, and `TestPlayPendingPurchaseNotCreditedUntilRTDN`. | retired-pack and test-purchase tests |
+| 5 | Reconciliation alerts only for new problems | Pass, now tested. `finance.reconciliation_items` has a unique open-finding index (`on conflict ... where resolved_at is null do nothing`), so `NewFindings` counts only inserted rows. The first run logs ERROR; a rerun with the same open finding logs INFO. | partial-refund test (asserts first run ≥ 1 new, second run 0), `TestLogReconSeverity` |
+| 6 | Email delivery failures logged and observable | Partly. The backend sends no email. All alert emails are sent by Google Cloud Monitoring, which records each incident in Monitoring → Alerting even when an email is not delivered. Google gives no delivery-failure log for email channels. See remaining risks. | code search: no SMTP or email sender in `backend/` |
+| 7 | Heartbeat detects missing triggers after 15 min | Pass in code; not run against production. Every authenticated tick logs `jobs tick` (`message` key), including ticks where nothing was due. Rejected calls do not log it, so forged calls cannot mask an outage. The metric `dashuri_jobs_tick` counts those lines. The policy uses `conditionAbsent` for 900 s, summed across revisions so a deploy does not trigger it. Expect the email 15–20 min after the last tick. | `TestTickHeartbeatLogged`; `prod-alerts-setup.sh` |
+| 8 | Alert script safe to run twice | Pass. Channel, uptime check, log metric and every policy are looked up first and created only when missing. **Run order matters:** run it only after deploying a backend at or after `33b4953`. Older revisions log `jobs tick` only when a job ran, which would raise a false alarm. This is now noted in the script header. | `prod-alerts-setup.sh` |
+| 9 | CI runs the Postgres financial suite, Admin tests and SMS hook tests | **Fixed.** The suites were added, but a runner without `initdb` or `npm` would have skipped them silently. `validate.sh` now fails in CI (`CI=true`) instead of skipping. The workflow installs Postgres 17 and Node 22. **Not yet seen on GitHub:** this needs a push. | `scripts/validate.sh`, `.github/workflows/validate.yml` |
+| 10 | Razorpay tab unavailable in staging and production builds, even when the server offers it | **Fixed** (defence in depth). This was already off for the staging and production environments. However, a build made without `--dart-define-from-file` defaults to `development`. A release build now never offers it (`!kReleaseMode`). If the tab is off, the repository drops the server's `direct_checkout`, and the purchase screen refuses a direct purchase (`rail_disabled`). | `injector.dart`, `purchases_data_test.dart`, `purchase_bloc.dart` `_onDirectSelected` |
+
+**Diff checks.**
+- No keys, tokens, passwords or private keys in the unpushed commits or the working tree.
+- No env files, `config/*.json`, Cloud Run or Cloud Build files changed.
+- `Package.resolved` (two iOS files) and `apps/admin/firebase-debug.log` stay out of every commit.
+
+**Remaining risks.**
+1. The Play Console status of the retired V1 products: deactivate them in Play Console, so Google itself stops selling them. The server now refuses them either way.
+2. Alert email delivery is not monitored. Adding a second free notification channel (Cloud Monitoring mobile app push) would cover a lost email.
+3. CI runs after a push to `main`; it does not gate direct pushes. Running `scripts/validate.sh` locally before each push stays the gate.
+4. The absence alert, the ERROR-level recon emails and the test-purchase refusal are proven only in local tests. They need the backend deploy plus one real tick-pause check to be proven on production.
+5. Server half of P0-1: `RAZORPAY_WEB_CHECKOUT_ENABLED` is still on in production. Store builds of the new app hide the tab, but the old app (+31) in users' hands still shows it until they update.
+
+
+**Verification run (10 Dec 2026, after the review fixes).** `scripts/validate.sh` passed end to end, exit 0:
+- Dart format, analysis and dependency rules.
+- 1,622 Dart/Flutter tests.
+- Go format and vet; race tests in 42 packages; build.
+- Database migrations on Postgres 17.
+- Go integration suite (43 packages, real Postgres, `api_service` role).
+- Admin console type check and 63 tests.
+- SMS hook tests (3).

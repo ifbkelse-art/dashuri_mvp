@@ -14,6 +14,13 @@
 #     Cloud Scheduler tick) and policy "Dashuri jobs tick stopped": no tick for
 #     15 minutes (scheduler paused or deleted, invoker permission lost). Without
 #     it, Bean releases, reconciliations and purges stop silently (audit P1-5).
+#     Run this only AFTER deploying a backend that logs "jobs tick" on every
+#     tick (commit 33b4953 or later): older revisions log it only when a job
+#     ran, which would raise a false "stopped" alarm.
+#
+# Safe to run again: the channel, uptime check, log metric and each policy
+# are looked up first and only created when missing (nothing is updated or
+# duplicated).
 #
 # Cost (from May 2026): $0.10 a month per alert condition, so about $0.30 a
 # month for all three. Uptime checks and log-based metrics stay in the free tier.

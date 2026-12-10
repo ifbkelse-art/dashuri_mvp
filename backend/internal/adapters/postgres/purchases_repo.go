@@ -63,9 +63,9 @@ func (r PurchasesRepo) PackageIncludingInactive(ctx context.Context, productID s
 func (r PurchasesRepo) packageWhere(ctx context.Context, productID string, activeOnly bool) (purchases.Package, bool, error) {
 	var p purchases.Package
 	err := r.Pool.QueryRow(ctx, `
-		select product_id, diamonds, direct_diamonds, coalesce(price_paise, 0), coalesce(label, ''), badge, provisional
+		select product_id, diamonds, direct_diamonds, coalesce(price_paise, 0), coalesce(label, ''), badge, provisional, active
 		  from economy.diamond_packages where (active or not $2) and product_id = $1`, productID, activeOnly).
-		Scan(&p.ProductID, &p.Diamonds, &p.DirectDiamonds, &p.PricePaise, &p.Label, &p.Badge, &p.Provisional)
+		Scan(&p.ProductID, &p.Diamonds, &p.DirectDiamonds, &p.PricePaise, &p.Label, &p.Badge, &p.Provisional, &p.Active)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, false, nil
 	}

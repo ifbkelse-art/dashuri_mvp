@@ -108,6 +108,9 @@ type Package struct {
 	Label          string
 	Badge          *string
 	Provisional    bool
+	// Active packs are listed and sold. A retired pack is still credited
+	// for a Play purchase the server saw while it sold (pending, late).
+	Active bool
 }
 
 // PurchaseRecord is one commerce.purchases row.

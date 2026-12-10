@@ -75,7 +75,9 @@ type Config struct {
 	RazorpayWebCheckout bool
 	// PlayCreditTestPurchases credits Google Play licence-tester purchases.
 	// Default: true outside production, false in production (audit P1-1).
-	// PLAY_CREDIT_TEST_PURCHASES overrides it, e.g. for a supervised test.
+	// PLAY_CREDIT_TEST_PURCHASES can turn it off outside production; turning
+	// it on in production is refused by Validate (the server does not start),
+	// because a free test pack must never become withdrawable Beans.
 	PlayCreditTestPurchases bool
 	// Razorpay Payments: Diamond purchases (30 Nov 2026). Secrets come from
 	// Secret Manager; test keys (rzp_test_) outside production, live keys
@@ -402,6 +404,9 @@ func (c Config) Validate() error {
 	// Arrival photos are shown to customers. In production nothing may be
 	// published without moderation (classifier or staff), so publishing
 	// unscanned photos is a development/staging convenience only.
+	if c.Env == "production" && c.PlayCreditTestPurchases {
+		return fmt.Errorf("config: PLAY_CREDIT_TEST_PURCHASES is not allowed in production (test purchases must not add Diamonds)")
+	}
 	if c.Env == "production" && c.ArrivalPhotoAutoApproveUnscanned {
 		return fmt.Errorf("config: ARRIVAL_PHOTO_AUTO_APPROVE_UNSCANNED is not allowed in production (photos must be moderated)")
 	}

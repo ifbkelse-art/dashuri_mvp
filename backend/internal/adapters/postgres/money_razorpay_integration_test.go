@@ -307,9 +307,17 @@ func TestPartialDashboardRefundIsFlaggedNotReversed(t *testing.T) {
 		t.Fatalf("partial refund not flagged: %d", n)
 	}
 	// Reconciliation records it as an open finding (once, even if run twice).
+	// Only the first run reports it as new, so the ERROR alert emails once.
 	for i := 0; i < 2; i++ {
-		if _, err := m.svc.ReconcilePayments(ctx, time.Now().Add(-time.Hour), time.Now().Add(time.Minute)); err != nil {
+		rep, err := m.svc.ReconcilePayments(ctx, time.Now().Add(-time.Hour), time.Now().Add(time.Minute))
+		if err != nil {
 			t.Fatal(err)
+		}
+		if i == 0 && rep.NewFindings < 1 {
+			t.Fatalf("first run: new findings %d", rep.NewFindings)
+		}
+		if i == 1 && rep.NewFindings != 0 {
+			t.Fatalf("second run re-reported %d open findings as new", rep.NewFindings)
 		}
 	}
 	if n := count(t, adm, `select count(*) from finance.reconciliation_items where kind = 'partial_refund_review' and reference = $1 and resolved_at is null`, o.OrderId); n != 1 {

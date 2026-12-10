@@ -138,4 +138,11 @@ func TestPlayTestPurchasesCreditedOnlyOutsideProduction(t *testing.T) {
 	if c.PlayCreditTestPurchases {
 		t.Fatal("PLAY_CREDIT_TEST_PURCHASES=false not honoured")
 	}
+	// In production the switch cannot be turned on: the config is refused.
+	prod := c
+	prod.Env = "production"
+	prod.PlayCreditTestPurchases = true
+	if err := prod.Validate(); err == nil || !strings.Contains(err.Error(), "PLAY_CREDIT_TEST_PURCHASES") {
+		t.Fatalf("production with test credits: %v", err)
+	}
 }

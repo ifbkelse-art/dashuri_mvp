@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 step() { echo; echo "== $* =="; }
+# Locally a missing tool skips its checks; in CI (GitHub sets CI=true) it
+# fails, so the money suite can never be skipped there unnoticed.
+skip() { if [ -n "${CI:-}" ]; then echo "CI: $* (refusing to skip)" >&2; exit 1; fi; echo "(skipping: $*)"; }
 
 step "Dart format";            melos run format:check
 step "Static analysis";        dart analyze --fatal-infos apps packages tool
@@ -21,7 +24,7 @@ if command -v initdb >/dev/null; then
   # (refunds during calls, double refunds, UTR guard, Play/Razorpay credits).
   step "Go integration tests";  ./scripts/test-backend-integration.sh
 else
-  echo "(skipping migration validation and Go integration tests: initdb/pg_ctl not on PATH)"
+  skip "migration validation and Go integration tests need initdb/pg_ctl on PATH"
 fi
 
 if command -v npm >/dev/null; then
@@ -30,7 +33,7 @@ if command -v npm >/dev/null; then
   step "Firebase SMS hook tests"
   (cd infrastructure/firebase-functions && node --test hook.test.js)
 else
-  echo "(skipping admin console and SMS hook tests: npm not on PATH)"
+  skip "admin console and SMS hook tests need npm on PATH"
 fi
 
 echo; echo "All checks passed."
