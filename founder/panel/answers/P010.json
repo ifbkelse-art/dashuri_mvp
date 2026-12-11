@@ -1,0 +1,13 @@
+{
+  "id": "P010",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "I make maybe ₹5,500 a month, and ₹10 a minute just to chat, with nothing explicit, is way too much for me. Even at 1 am when I click buy on random stuff, a 10-minute call costing ₹100+ isn't worth it when free chat apps and reels already fill my nights.",
+  "objection": "Without anything explicit, why would I pay ₹10 a minute just to talk? Talking is free everywhere else, and the minutes disappear fast.",
+  "would_change_my_mind": "A free or ₹1 first call of a few minutes so I can see if the conversation is actually worth paying for, plus a rate closer to ₹3-4 a minute.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

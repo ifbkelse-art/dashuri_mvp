@@ -1,0 +1,13 @@
+{
+  "id": "P009",
+  "buys": true,
+  "purchases_first_month": 2,
+  "reason_code": "need",
+  "reason": "Most nights in the PG I've got nobody to talk to, so I'd spend ₹19 once just to see if a real woman picks up. If she's real and friendly I might top up one more small pack, but at ₹10 a minute I can't make it a nightly thing on my salary.",
+  "objection": "I think the hosts might be bots, recorded videos or fake profiles that just keep me talking to burn my diamonds. ₹10 a minute also adds up fast, and ₹300 for half an hour is a day's spending money for me.",
+  "would_change_my_mind": "A free or ₹1 first minute, so I can see for myself that the host is a real live person before I spend more.",
+  "price_too_cheap": 2,
+  "price_cheap": 4,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

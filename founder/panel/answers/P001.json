@@ -1,0 +1,13 @@
+{
+  "id": "P001",
+  "buys": true,
+  "purchases_first_month": 2,
+  "reason_code": "need",
+  "reason": "Most nights I'm alone scrolling reels anyway, so ₹19 to see if the calls feel real is a small bet. If the first host actually talks to me like a person I'd buy one bigger pack, but at ₹10 a minute I can't do this every night.",
+  "objection": "If someone checks my phone or bank statement, will it say what this is? And will the girl just be watching the meter, so it feels fake and I pay ₹150 for fifteen awkward minutes?",
+  "would_change_my_mind": "A clear line saying the payment only shows as Google Play with nothing about the app, plus a free first minute so I know it isn't fake before I pay.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 12,
+  "price_too_expensive": 20
+}

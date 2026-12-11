@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Marcus",
+  "age": 24,
+  "segment": "Metro young professional",
+  "income": 984000,
+  "behaviour": "Lonely evenings regular",
+  "behaviour_how": "Lives away from family, scrolls late at night, would talk to someone most nights if it felt real.",
+  "objection": "What if someone finds out I use this, will my payments show it?",
+  "habit": "you watch reels for an hour before sleeping"
+ },
+ {
+  "id": "P002",
+  "name": "Jordan",
+  "age": 33,
+  "segment": "Tier-2/3 town worker",
+  "income": 477000,
+  "behaviour": "Late-night impulse spender",
+  "behaviour_how": "Buys on impulse after midnight, regrets it some mornings.",
+  "objection": "Will she just stall to burn my minutes?",
+  "habit": "you pay for most things by UPI and Google Play balance"
+ },
+ {
+  "id": "P003",
+  "name": "Isla",
+  "age": 23,
+  "segment": "Metro young professional",
+  "income": 644000,
+  "behaviour": "Deal hunter",
+  "behaviour_how": "Buys recharges and apps only on offers, counts every rupee per minute.",
+  "objection": "The last app like this felt like a scam",
+  "habit": "you pay for most things by UPI and Google Play balance"
+ },
+ {
+  "id": "P004",
+  "name": "Elle",
+  "age": 27,
+  "segment": "Student or first job",
+  "income": 277000,
+  "behaviour": "Deal hunter",
+  "behaviour_how": "Buys recharges and apps only on offers, counts every rupee per minute.",
+  "objection": "Without anything explicit, why would I pay?",
+  "habit": "you pay for most things by UPI and Google Play balance"
+ },
+ {
+  "id": "P005",
+  "name": "Nico",
+  "age": 31,
+  "segment": "Metro young professional",
+  "income": 653000,
+  "behaviour": "Curious first-timer",
+  "behaviour_how": "Has seen ads for apps like this, never paid, would try once with the smallest pack.",
+  "objection": "₹10 a minute adds up fast, a 20-minute call is ₹200",
+  "habit": "you have a monthly budget of a few hundred rupees for apps and games"
+ },
+ {
+  "id": "P006",
+  "name": "Jade",
+  "age": 25,
+  "segment": "Higher earner",
+  "income": 2083000,
+  "behaviour": "Cautious about scams",
+  "behaviour_how": "Has been burned by fake profiles before, reads Play reviews and checks if hosts are real.",
+  "objection": "I can chat free on Instagram or dating apps",
+  "habit": "you work long shifts and get home after 9 pm"
+ },
+ {
+  "id": "P007",
+  "name": "Julian",
+  "age": 25,
+  "segment": "Tier-2/3 town worker",
+  "income": 199000,
+  "behaviour": "Already on a rival app",
+  "behaviour_how": "Has spent on another live video chat app before and compares the per-minute rate.",
+  "objection": "I can chat free on Instagram or dating apps",
+  "habit": "you have a monthly budget of a few hundred rupees for apps and games"
+ },
+ {
+  "id": "P008",
+  "name": "Marco",
+  "age": 31,
+  "segment": "Tier-2/3 town worker",
+  "income": 406000,
+  "behaviour": "Deal hunter",
+  "behaviour_how": "Buys recharges and apps only on offers, counts every rupee per minute.",
+  "objection": "Without anything explicit, why would I pay?",
+  "habit": "you pay for most things by UPI and Google Play balance"
+ },
+ {
+  "id": "P009",
+  "name": "Rafael",
+  "age": 35,
+  "segment": "Tier-2/3 town worker",
+  "income": 386000,
+  "behaviour": "Lonely evenings regular",
+  "behaviour_how": "Lives away from family, scrolls late at night, would talk to someone most nights if it felt real.",
+  "objection": "Are the hosts real people or bots and fake profiles?",
+  "habit": "you live in a shared room or PG away from your family"
+ },
+ {
+  "id": "P010",
+  "name": "Mira",
+  "age": 23,
+  "segment": "Student or first job",
+  "income": 68000,
+  "behaviour": "Late-night impulse spender",
+  "behaviour_how": "Buys on impulse after midnight, regrets it some mornings.",
+  "objection": "Without anything explicit, why would I pay?",
+  "habit": "you work long shifts and get home after 9 pm"
+ },
+ {
+  "id": "P011",
+  "name": "Ravi",
+  "age": 24,
+  "segment": "Tier-2/3 town worker",
+  "income": 273000,
+  "behaviour": "Curious first-timer",
+  "behaviour_how": "Has seen ads for apps like this, never paid, would try once with the smallest pack.",
+  "objection": "₹10 a minute adds up fast, a 20-minute call is ₹200",
+  "habit": "you work long shifts and get home after 9 pm"
+ },
+ {
+  "id": "P012",
+  "name": "Celine",
+  "age": 28,
+  "segment": "Student or first job",
+  "income": 296000,
+  "behaviour": "Cautious about scams",
+  "behaviour_how": "Has been burned by fake profiles before, reads Play reviews and checks if hosts are real.",
+  "objection": "What if someone finds out I use this, will my payments show it?",
+  "habit": "you have a monthly budget of a few hundred rupees for apps and games"
+ },
+ {
+  "id": "P013",
+  "name": "Kenji",
+  "age": 22,
+  "segment": "Higher earner",
+  "income": 2004000,
+  "behaviour": "Curious first-timer",
+  "behaviour_how": "Has seen ads for apps like this, never paid, would try once with the smallest pack.",
+  "objection": "Without anything explicit, why would I pay?",
+  "habit": "you pay for most things by UPI and Google Play balance"
+ },
+ {
+  "id": "P014",
+  "name": "Ethan",
+  "age": 24,
+  "segment": "Metro young professional",
+  "income": 723000,
+  "behaviour": "Cautious about scams",
+  "behaviour_how": "Has been burned by fake profiles before, reads Play reviews and checks if hosts are real.",
+  "objection": "Without anything explicit, why would I pay?",
+  "habit": "you watch reels for an hour before sleeping"
+ },
+ {
+  "id": "P015",
+  "name": "Ines",
+  "age": 34,
+  "segment": "Student or first job",
+  "income": 214000,
+  "behaviour": "Curious first-timer",
+  "behaviour_how": "Has seen ads for apps like this, never paid, would try once with the smallest pack.",
+  "objection": "Without anything explicit, why would I pay?",
+  "habit": "you pay for most things by UPI and Google Play balance"
+ },
+ {
+  "id": "P016",
+  "name": "Darius",
+  "age": 22,
+  "segment": "Metro young professional",
+  "income": 480000,
+  "behaviour": "Already on a rival app",
+  "behaviour_how": "Has spent on another live video chat app before and compares the per-minute rate.",
+  "objection": "What if someone finds out I use this, will my payments show it?",
+  "habit": "you pay for most things by UPI and Google Play balance"
+ },
+ {
+  "id": "P017",
+  "name": "Alma",
+  "age": 36,
+  "segment": "Higher earner",
+  "income": 2513000,
+  "behaviour": "Already on a rival app",
+  "behaviour_how": "Has spent on another live video chat app before and compares the per-minute rate.",
+  "objection": "The last app like this felt like a scam",
+  "habit": "you live in a shared room or PG away from your family"
+ },
+ {
+  "id": "P018",
+  "name": "Sara",
+  "age": 22,
+  "segment": "Tier-2/3 town worker",
+  "income": 391000,
+  "behaviour": "Lonely evenings regular",
+  "behaviour_how": "Lives away from family, scrolls late at night, would talk to someone most nights if it felt real.",
+  "objection": "I can chat free on Instagram or dating apps",
+  "habit": "you pay for most things by UPI and Google Play balance"
+ },
+ {
+  "id": "P019",
+  "name": "Zara",
+  "age": 35,
+  "segment": "Tier-2/3 town worker",
+  "income": 220000,
+  "behaviour": "Lonely evenings regular",
+  "behaviour_how": "Lives away from family, scrolls late at night, would talk to someone most nights if it felt real.",
+  "objection": "Will she just stall to burn my minutes?",
+  "habit": "you watch reels for an hour before sleeping"
+ },
+ {
+  "id": "P020",
+  "name": "Andre",
+  "age": 23,
+  "segment": "Metro young professional",
+  "income": 410000,
+  "behaviour": "Late-night impulse spender",
+  "behaviour_how": "Buys on impulse after midnight, regrets it some mornings.",
+  "objection": "I can chat free on Instagram or dating apps",
+  "habit": "you have a monthly budget of a few hundred rupees for apps and games"
+ }
+]

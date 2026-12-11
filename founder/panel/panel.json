@@ -1,0 +1,97 @@
+{
+ "n": 20,
+ "seed": 486918,
+ "customer": {
+  "business": "Dashuri, an Android app in India for paid one-to-one video calls with hosts",
+  "target": "Adult men in India, 21 to 40, mid-income, in metro cities and tier-2/3 towns, who spend evenings on their phone and want someone to talk to (all money here is in Indian rupees)",
+  "currency": "₹",
+  "where": "India, Android phones, installed from Google Play",
+  "age": [
+   21,
+   40
+  ],
+  "segments": [
+   {
+    "name": "Tier-2/3 town worker",
+    "share": 0.35,
+    "income": [
+     180000,
+     500000
+    ]
+   },
+   {
+    "name": "Metro young professional",
+    "share": 0.3,
+    "income": [
+     400000,
+     1200000
+    ]
+   },
+   {
+    "name": "Student or first job",
+    "share": 0.2,
+    "income": [
+     60000,
+     300000
+    ]
+   },
+   {
+    "name": "Higher earner",
+    "share": 0.15,
+    "income": [
+     1200000,
+     3000000
+    ]
+   }
+  ],
+  "behaviours": [
+   {
+    "name": "Lonely evenings regular",
+    "share": 0.2,
+    "how": "Lives away from family, scrolls late at night, would talk to someone most nights if it felt real."
+   },
+   {
+    "name": "Curious first-timer",
+    "share": 0.2,
+    "how": "Has seen ads for apps like this, never paid, would try once with the smallest pack."
+   },
+   {
+    "name": "Already on a rival app",
+    "share": 0.15,
+    "how": "Has spent on another live video chat app before and compares the per-minute rate."
+   },
+   {
+    "name": "Deal hunter",
+    "share": 0.15,
+    "how": "Buys recharges and apps only on offers, counts every rupee per minute."
+   },
+   {
+    "name": "Cautious about scams",
+    "share": 0.15,
+    "how": "Has been burned by fake profiles before, reads Play reviews and checks if hosts are real."
+   },
+   {
+    "name": "Late-night impulse spender",
+    "share": 0.15,
+    "how": "Buys on impulse after midnight, regrets it some mornings."
+   }
+  ],
+  "objections": [
+   "₹10 a minute adds up fast, a 20-minute call is ₹200",
+   "Are the hosts real people or bots and fake profiles?",
+   "Will she just stall to burn my minutes?",
+   "I can chat free on Instagram or dating apps",
+   "What if someone finds out I use this, will my payments show it?",
+   "The last app like this felt like a scam",
+   "Without anything explicit, why would I pay?"
+  ],
+  "habits": [
+   "you live in a shared room or PG away from your family",
+   "you pay for most things by UPI and Google Play balance",
+   "you watch reels for an hour before sleeping",
+   "you work long shifts and get home after 9 pm",
+   "you have a monthly budget of a few hundred rupees for apps and games"
+  ]
+ },
+ "pitch": "Dashuri, a new Android app on Google Play (India, 18+ only).\nOne-to-one video calls with women hosts who are online now. Friendly, flirty conversation between adults; no nudity or explicit content, and calls are moderated.\nYou pay with Diamonds bought through Google Play, from ₹19 (1,020 Diamonds) up to ₹4,999 (3,07,855 Diamonds).\nA call with a new (Level 1) host costs 600 Diamonds a minute, about ₹10 to ₹11 a minute depending on the pack. More experienced hosts cost up to 2,400 Diamonds a minute (about ₹39 to ₹45).\nYou see the price before the call and are billed per second. No subscription, no opening offer.\n(When asked about prices, answer in rupees per minute of a call with a Level 1 host.)"
+}

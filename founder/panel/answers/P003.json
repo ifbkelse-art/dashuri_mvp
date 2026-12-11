@@ -1,0 +1,13 @@
+{
+  "id": "P003",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "The last app like this felt like a scam, and Rs 10-11 a minute to talk to a stranger is more than my whole monthly data recharge for a 10-minute call. With no opening offer there is nothing to make me try it, so I'd scroll past.",
+  "objection": "These apps usually have hosts who stall, drop the call or just push you to buy more Diamonds, and once the money is in Diamonds I can't get it back.",
+  "would_change_my_mind": "A free or Rs 1 first minute with a real host so I could see it's genuine before paying, plus a clear refund if the call drops.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

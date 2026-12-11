@@ -1,0 +1,13 @@
+{
+  "id": "P017",
+  "buys": true,
+  "purchases_first_month": 2,
+  "reason_code": "price",
+  "reason": "I already pay for this kind of app, and Rs 10-11 a minute is at or below what I pay now, so a Rs 19 pack to test it costs me nothing. If the first calls are real women who actually talk and the per-second billing is honest, I'll buy a bigger pack; if not, I've lost the price of a tea.",
+  "objection": "The last app like this felt like a scam: hosts dragging out the call, fake profiles, minutes vanishing faster than shown. A new app with no reviews could be the same thing with a different name.",
+  "would_change_my_mind": "If the first call is a bot, a pre-recorded video, or the Diamonds drain faster than the per-minute price shown, I delete it and don't buy again.",
+  "price_too_cheap": 3,
+  "price_cheap": 7,
+  "price_expensive": 18,
+  "price_too_expensive": 30
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P008",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "Ten or eleven rupees a minute just to talk, with nothing explicit, is more than my whole monthly data recharge for a ten-minute chat. I get free chatting on other apps and Instagram, so I won't pay that without some offer.",
+  "objection": "Rs 10 a minute for only talking, no first-call discount, and I don't know if the girl is even interested or just running the meter.",
+  "would_change_my_mind": "A free or Rs 1 first call of a few minutes so I can see if the conversation is actually worth it, then something like Rs 3 to 4 a minute.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 5,
+  "price_too_expensive": 8
+}

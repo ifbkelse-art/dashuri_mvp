@@ -1,0 +1,13 @@
+{
+  "id": "P006",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I can afford ₹10 a minute easily, but I've been burned by fake profiles before. A brand-new app with paid video calls to women hosts looks exactly like the kind of thing that turns out to be bots or scripted hosts, and I can chat free on Instagram anyway.",
+  "objection": "How do I know the hosts are real women and not fake profiles or agency staff just stretching the call to burn my Diamonds? A new app has no Play reviews I can trust yet.",
+  "would_change_my_mind": "Lots of genuine Play Store reviews from real users saying the hosts are real and the billing is fair, plus some visible proof that a host is verified before I pay.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 15,
+  "price_too_expensive": 30
+}

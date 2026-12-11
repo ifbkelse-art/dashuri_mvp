@@ -1,0 +1,13 @@
+{
+  "id": "P013",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "₹19 is nothing for me, so I'd grab the smallest pack once just to see what the call is actually like. But that's under two minutes of talk, and if it's only chatting with nothing explicit, I doubt I'd top up again.",
+  "objection": "Without anything explicit, why would I pay ₹10-11 a minute just to talk? I can chat with people for free on Instagram or with friends.",
+  "would_change_my_mind": "If the first call actually felt like a real, fun conversation with someone who seemed genuinely interested, not a scripted host watching the meter, I'd buy again.",
+  "price_too_cheap": 2,
+  "price_cheap": 5,
+  "price_expensive": 12,
+  "price_too_expensive": 20
+}

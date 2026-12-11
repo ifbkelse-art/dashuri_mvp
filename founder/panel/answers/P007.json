@@ -1,0 +1,13 @@
+{
+  "id": "P007",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already have diamonds and a couple of hosts I talk to on the app I use. At about ₹10 a minute with no free first call, a new app gives me nothing I don't already get, and my few hundred rupees a month won't stretch across two apps.",
+  "objection": "₹19 gets me less than two minutes, and my current app gave me free minutes to start. Why pay the same rate to try strangers on an app nobody I know uses?",
+  "would_change_my_mind": "A free or ₹1 first call, or a Level 1 rate clearly below what I pay now, around ₹6 a minute.",
+  "price_too_cheap": 2,
+  "price_cheap": 4,
+  "price_expensive": 8,
+  "price_too_expensive": 12
+}

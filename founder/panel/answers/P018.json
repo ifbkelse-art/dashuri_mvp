@@ -1,0 +1,13 @@
+{
+  "id": "P018",
+  "buys": true,
+  "purchases_first_month": 2,
+  "reason_code": "need",
+  "reason": "Most nights I'm alone in my room scrolling, and Instagram DMs mostly go nowhere, so I'd put ₹19 in once just to see if a real face actually talks back. If the first call feels real I'd buy one more small pack, but I'm not touching the big ones.",
+  "objection": "At ₹10-11 a minute a proper 15-minute talk is ₹150+, and doing that most nights would eat a big part of my salary. I'm also not sure the hosts are genuinely friendly or just watching the clock to keep me paying.",
+  "would_change_my_mind": "A cheaper rate around ₹5 a minute, or a free first minute so I know it feels real before I spend.",
+  "price_too_cheap": 2,
+  "price_cheap": 4,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

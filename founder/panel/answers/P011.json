@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "price",
+  "reason": "₹19 is small enough that I'd try it once after a long shift just to see what it's like. But that gets me less than two minutes, and at ₹10 a minute I'm not paying again, because a 20-minute call is ₹200.",
+  "objection": "₹10-11 a minute burns through money fast on what I earn, and I don't know if the host will actually be friendly or just keep me on the clock.",
+  "would_change_my_mind": "A first call of 5 to 10 minutes free or for ₹19, so I know it's worth it before I spend more.",
+  "price_too_cheap": 2,
+  "price_cheap": 4,
+  "price_expensive": 7,
+  "price_too_expensive": 15
+}

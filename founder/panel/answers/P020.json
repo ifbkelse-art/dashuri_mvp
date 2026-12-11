@@ -1,0 +1,13 @@
+{
+  "id": "P020",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "habit",
+  "reason": "At 1 AM, bored, with ₹19 on the screen, I'd probably tap it once just to see what a real video call with a girl is like. But ₹19 is under two minutes, and in the morning I'd feel like I'd been had.",
+  "objection": "₹10 a minute is a lot when I can chat free on Instagram or dating apps. A 10-minute call is ₹100+, which is a third of my whole monthly app budget, and I'm not sure the host isn't just stretching the time on me.",
+  "would_change_my_mind": "A free first minute or a cheap first-call offer, so I could see if the hosts are actually fun before paying ₹10 a minute.",
+  "price_too_cheap": 2,
+  "price_cheap": 4,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

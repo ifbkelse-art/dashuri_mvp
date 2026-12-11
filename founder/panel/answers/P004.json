@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "Ten to eleven rupees a minute just to talk, with nothing explicit, is more than my whole monthly data pack for a fifteen-minute chat. There is no first-call offer or free trial, so I would not risk my money on a stranger I have never seen talk.",
+  "objection": "If it is only friendly talk, I can chat on Instagram or free apps for nothing, so why pay per minute, and with no opening offer I can't even try it cheaply.",
+  "would_change_my_mind": "A free or ₹1 first call of a few minutes, or Level 1 calls at around ₹3 to ₹4 a minute.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

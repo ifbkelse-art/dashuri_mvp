@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I've been burned by fake profiles before, and a brand new app with no Play reviews that I can check just looks like the same thing again. At ₹10-11 a minute my few hundred rupees a month would go in one short call, and I'm not risking that on hosts I can't tell are real.",
+  "objection": "Are these hosts real women who are actually online, or bots and scripted fake profiles? And will my Google Play history or UPI statement show the app name to anyone who sees my phone or bank account?",
+  "would_change_my_mind": "A few months of genuine Play reviews saying the hosts are real, plus a clear note that the Play receipt only shows a neutral name, and maybe a cheap first minute so I can check for myself before spending more.",
+  "price_too_cheap": 2,
+  "price_cheap": 4,
+  "price_expensive": 8,
+  "price_too_expensive": 12
+}
