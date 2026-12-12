@@ -18,8 +18,8 @@ func Routes(mux *http.ServeMux, s *Service, mw routing.Stack) {
 	mux.Handle("GET /v1/me/profile", mw.User(s.handleGetMyProfile))
 	mux.Handle("PATCH /v1/me/profile", mw.User(s.handleUpdateMyProfile))
 	mux.Handle("GET /v1/profiles/{userId}", mw.User(s.handleGetProfile))
-	// Dashuri Admin reads the same public profile through its own path.
-	mux.Handle("GET /v1/admin/profiles/{userId}", mw.User(auth.Require(s.handleGetProfile, auth.RoleModerator, auth.RoleAdmin)))
+	// Dashuri Admin reads a staff view: any status, plus gender, DOB and age.
+	mux.Handle("GET /v1/admin/profiles/{userId}", mw.User(auth.Require(s.handleGetAdminProfile, auth.RoleModerator, auth.RoleAdmin)))
 	mux.Handle("POST /v1/me/photos/upload-tickets", mw.User(idempotency.Require(mw.Idempotency, s.handleRequestPhotoUpload)))
 	mux.Handle("DELETE /v1/me/photos/{photoId}", mw.User(s.handleDeleteMyPhoto))
 	mux.Handle("GET /v1/admin/photos/pending", mw.User(auth.Require(s.handleListPendingPhotos, auth.RoleModerator, auth.RoleAdmin)))
@@ -82,6 +82,11 @@ func (s *Service) handleUpdateMyProfile(w http.ResponseWriter, r *http.Request) 
 
 func (s *Service) handleGetProfile(w http.ResponseWriter, r *http.Request) {
 	out, err := s.GetProfile(r.Context(), principal(r), r.PathValue("userId"))
+	write(w, r, http.StatusOK, out, err)
+}
+
+func (s *Service) handleGetAdminProfile(w http.ResponseWriter, r *http.Request) {
+	out, err := s.GetAdminProfile(r.Context(), r.PathValue("userId"))
 	write(w, r, http.StatusOK, out, err)
 }
 

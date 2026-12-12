@@ -1,4 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Role } from '../lib/types';
@@ -12,6 +14,9 @@ const auth = {
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ ...auth, status: 'ready', signOut: vi.fn() }) }));
 
 import { Moderation } from './Moderation';
+
+// Moderation keeps its tab and open user in the URL.
+const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 
 const event = (over: Partial<ModerationEvent> = {}): ModerationEvent => ({
   id: 'ev-1', user_id: 'u-1', display_name: 'Ravi', source: 'chat', category: 'abuse', strike: true,
@@ -32,6 +37,8 @@ beforeEach(() => {
     reverseEvent: vi.fn().mockResolvedValue(event({ reversed_at: '2026-12-01T11:00:00Z' })),
     unsuspend: vi.fn().mockResolvedValue(summary({ account_status: 'active' })),
     blockedTerms: vi.fn().mockResolvedValue({ items: [] }),
+    moderationPolicy: vi.fn().mockResolvedValue({ suspend_threshold: 5, chat_strikes: true, photo_strikes: true, video_strikes: true }),
+    profile: vi.fn().mockResolvedValue({ user_id: 'u-1', display_name: 'Ravi', bio: null, languages: [], photo_urls: [], age: 36, gender: 'man', account_status: 'suspended' }),
   };
 });
 
@@ -39,7 +46,8 @@ describe('Moderation', () => {
   it('lists events with source, detector and strike, without message text', async () => {
     render(<Moderation />);
     expect(await screen.findByText('Video call')).toBeTruthy();
-    expect(screen.getByText(/stream · 94%/)).toBeTruthy();
+    expect(screen.getByText(/Stream · 94%/)).toBeTruthy();
+    expect(screen.getAllByText('Message rejected').length).toBe(1);
     expect(screen.getAllByText('Strike').length).toBe(3); // column header + 2 pills
   });
 
@@ -50,12 +58,15 @@ describe('Moderation', () => {
     await user.click(screen.getByRole('tab', { name: 'Suspended' }));
     await user.click(await screen.findByRole('button', { name: 'Ravi' }));
     expect(await screen.findByText(/automatic: 5 moderation strikes/)).toBeTruthy();
+    // Strike count against the policy limit, plus age and gender.
+    expect(await screen.findByText(/of 5 active strikes/)).toBeTruthy();
+    expect(await screen.findByText('36 · Man')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Unsuspend account' })).toBeNull();
     // No reason → refused locally, nothing sent.
-    await user.click(screen.getByRole('button', { name: 'Reverse' }));
+    await user.click(screen.getByRole('button', { name: 'Reverse strike' }));
     expect(auth.api.reverseEvent).not.toHaveBeenCalled();
     await user.type(screen.getByLabelText('Reason for your action'), 'song lyrics, not abuse');
-    await user.click(screen.getByRole('button', { name: 'Reverse' }));
+    await user.click(screen.getByRole('button', { name: 'Reverse strike' }));
     await waitFor(() => expect(auth.api.reverseEvent).toHaveBeenCalledWith('ev-1', 'song lyrics, not abuse'));
   });
 

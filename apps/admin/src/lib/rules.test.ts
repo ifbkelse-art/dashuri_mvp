@@ -1,13 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { setupLink } from '../pages/Admins';
 import { setupToken } from '../pages/Setup';
-import { ageOn } from '../pages/HostActivation';
-import { priceLimit, verificationActions } from './format';
+import { ageGender, ageOn, labelize, levelPrice, verificationActions } from './format';
 
-describe('price limits (500 min, level × 1,000 max, above 3,000 only when verified)', () => {
-  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])('level %i', (level) => {
-    expect(priceLimit(level, true)).toBe(level * 1000);
-    expect(priceLimit(level, false)).toBe(Math.min(level * 1000, 3000));
+describe('call price by level (Economy V2: 600/900/1,200/1,800/2,400; above L5 = L5)', () => {
+  it.each([
+    [0, 600],
+    [1, 600],
+    [2, 900],
+    [3, 1200],
+    [4, 1800],
+    [5, 2400],
+    [9, 2400],
+  ])('level %i costs %i Diamonds/min', (level, price) => {
+    expect(levelPrice(level)).toBe(price);
+  });
+});
+
+describe('age and gender labels', () => {
+  it('joins what is known and falls back to a dash', () => {
+    expect(ageGender(26, 'woman')).toBe('26 · Woman');
+    expect(ageGender(31, null)).toBe('31');
+    expect(ageGender(null, 'non_binary')).toBe('Non-binary');
+    expect(ageGender(undefined, undefined)).toBe('—');
+    expect(labelize('message_rejected')).toBe('Message rejected');
   });
 });
 

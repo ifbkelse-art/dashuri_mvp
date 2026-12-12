@@ -237,7 +237,7 @@ describe('Approach B: both providers', () => {
     };
     at('/finance/credits', '/finance/credits', <Credits />);
     expect(await screen.findByText('Google Play', { selector: '.pill' })).toBeInTheDocument();
-    expect(screen.getByText('Razorpay', { selector: '.pill' })).toBeInTheDocument();
+    expect(screen.getByText('Razorpay (dormant)', { selector: '.pill' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Google Play' }));
     await waitFor(() => expect(auth.api.credits).toHaveBeenLastCalledWith({ provider: 'google_play' }));
   });

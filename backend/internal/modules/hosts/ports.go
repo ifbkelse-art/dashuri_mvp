@@ -206,6 +206,8 @@ type QueueItem struct {
 	Status        string
 	SubmittedAt   time.Time
 	LifetimeXP    int64
+	DateOfBirth   *time.Time // self-declared (or KYC) date of birth
+	Gender        *string    // chosen at sign-up
 }
 
 // HistoryEvent is one audited verification or pricing action on a host.

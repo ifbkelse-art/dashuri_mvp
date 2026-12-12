@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
-import { formatDateTime, formatNumber, formatRupeesFromPaise } from '../../lib/format';
+import { EmptyState, ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
+import { PAYOUT_FEE_PERCENT, formatDateTime, formatNumber, formatRupeesFromPaise } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
 import { FinanceNav, StatusPill } from './common';
 
@@ -20,7 +20,10 @@ export function Withdrawals() {
   const list = useLoad(() => api.withdrawals({ status }), [api, status]);
   return (
     <>
-      <PageHead title="Withdrawals" lede="Host withdrawals. Beans are reserved when the host asks; nothing is paid until a finance reviewer approves." />
+      <PageHead
+        title="Withdrawals"
+        lede={`Only Verified Hosts can withdraw. Beans are reserved when the host asks; after approval, finance pays the net amount by UPI or bank transfer and records the UTR. A ${PAYOUT_FEE_PERCENT}% processing fee is kept; no TDS.`}
+      />
       <FinanceNav />
       <div className="chips" role="group" aria-label="Filter by status">
         {FILTERS.map(([v, label]) => (
@@ -33,7 +36,7 @@ export function Withdrawals() {
       {list.loading && !list.data ? (
         <Skeleton rows={4} />
       ) : list.data?.items.length === 0 ? (
-        <p className="muted">Nothing here.</p>
+        <EmptyState title={status ? 'No withdrawals with this status.' : 'No withdrawals yet.'} />
       ) : (
         <div className="table-wrap">
           <table>
@@ -41,8 +44,10 @@ export function Withdrawals() {
               <tr>
                 <th>Requested</th>
                 <th>Host</th>
-                <th>Beans</th>
-                <th>Payout</th>
+                <th className="num">Beans</th>
+                <th className="num">Gross</th>
+                <th className="num">Fee ({PAYOUT_FEE_PERCENT}%)</th>
+                <th className="num">Pay (net)</th>
                 <th>Destination</th>
                 <th>Checks</th>
                 <th>Status</th>
@@ -55,8 +60,12 @@ export function Withdrawals() {
                     <Link to={`/finance/withdrawals/${w.id}`}>{formatDateTime(w.requested_at)}</Link>
                   </td>
                   <td>{w.host_name ?? w.host_id}</td>
-                  <td>{formatNumber(w.beans)}</td>
-                  <td>{formatRupeesFromPaise(w.amount_paise - w.tds_paise - w.fee_paise)}</td>
+                  <td className="num">{formatNumber(w.beans)}</td>
+                  <td className="num">{formatRupeesFromPaise(w.amount_paise)}</td>
+                  <td className="num">{formatRupeesFromPaise(w.fee_paise)}</td>
+                  <td className="num">
+                    <strong>{formatRupeesFromPaise(w.amount_paise - w.tds_paise - w.fee_paise)}</strong>
+                  </td>
                   <td>{w.method === 'vpa' ? w.vpa : w.account_last4 ? `Bank ••${w.account_last4}` : '—'}</td>
                   <td>
                     <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>

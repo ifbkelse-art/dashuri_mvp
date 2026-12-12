@@ -59,6 +59,9 @@ export function Layout() {
 
   return (
     <CountsCtx.Provider value={{ counts, refresh, setPhotos }}>
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
       <div className="shell">
         <aside className={`side${menuOpen ? ' open' : ''}`}>
           <div className="side-top">
@@ -78,14 +81,34 @@ export function Layout() {
             <NavLink to="/" end>
               Overview
             </NavLink>
-            {reviewer && <NavLink to="/hosts">Host applications {badge(counts.hosts)}</NavLink>}
-            {reviewer && <NavLink to="/photos">Photo review {badge(counts.photos)}</NavLink>}
-            {reviewer && <NavLink to="/reports">Reports &amp; appeals {badge(counts.reports)}</NavLink>}
-            {reviewer && <NavLink to="/arrival-photos">Arrival photos</NavLink>}
-            {reviewer && <NavLink to="/moderation">Moderation &amp; strikes</NavLink>}
-            {reviewer && <NavLink to="/reels">Reels moderation</NavLink>}
-            {(finance || reviewer) && <NavLink to="/gifts">Gifts</NavLink>}
+            {reviewer && (
+              <>
+                <span className="nav-group" aria-hidden="true">
+                  Review
+                </span>
+                <NavLink to="/hosts">Verified Hosts {badge(counts.hosts)}</NavLink>
+                <NavLink to="/photos">Profile photos {badge(counts.photos)}</NavLink>
+                <NavLink to="/arrival-photos">Arrival photos</NavLink>
+                <NavLink to="/reels">Reels</NavLink>
+                <span className="nav-group" aria-hidden="true">
+                  Safety
+                </span>
+                <NavLink to="/reports">Reports &amp; appeals {badge(counts.reports)}</NavLink>
+                <NavLink to="/moderation">Strikes &amp; suspensions</NavLink>
+              </>
+            )}
+            {(finance || reviewer) && (
+              <span className="nav-group" aria-hidden="true">
+                Money
+              </span>
+            )}
             {finance && <NavLink to="/finance">Finance</NavLink>}
+            {(finance || reviewer) && <NavLink to="/gifts">Gifts</NavLink>}
+            {(isAdmin || isOwner) && (
+              <span className="nav-group" aria-hidden="true">
+                Staff
+              </span>
+            )}
             {isAdmin && <NavLink to="/audit">Audit log</NavLink>}
             {isOwner && <NavLink to="/admins">Admins</NavLink>}
           </nav>
@@ -95,13 +118,15 @@ export function Layout() {
               {isOwner ? 'Owner' : 'Admin'}
               {staff?.email ? ` · ${staff.email}` : ''}
             </span>
-            <button type="button" className="btn btn-ghost" style={{ marginTop: 8, alignSelf: 'flex-start' }} onClick={() => void signOut()}>
+            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 8, alignSelf: 'flex-start' }} onClick={() => void signOut()}>
               Sign out
             </button>
           </div>
         </aside>
-        <main className="main" id="main">
-          <Outlet />
+        <main className="main" id="main" tabIndex={-1}>
+          <div className="main-inner">
+            <Outlet />
+          </div>
         </main>
       </div>
     </CountsCtx.Provider>

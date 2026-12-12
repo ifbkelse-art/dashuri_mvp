@@ -32,10 +32,51 @@ export function humanizeAction(action: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Levels are 1..10; a host may charge 500..level×1,000, and above 3,000 only when Verified. */
-export function priceLimit(level: number, verified: boolean): number {
-  const max = Math.max(1, Math.min(10, level)) * 1000;
-  return verified ? max : Math.min(max, 3000);
+/**
+ * Call price per minute by level (Economy V2, 10 Dec 2026): L1–L5 =
+ * 600 / 900 / 1,200 / 1,800 / 2,400 Diamonds; above level 5 counts as L5.
+ * Hosts can't set their own price, and verification doesn't change it.
+ * Mirrors backend economy.Rules.LevelPrices (the server is authoritative).
+ */
+export const LEVEL_PRICES = [600, 900, 1200, 1800, 2400] as const;
+export function levelPrice(level: number): number {
+  return LEVEL_PRICES[Math.min(Math.max(level, 1), LEVEL_PRICES.length) - 1];
+}
+
+/** Unverified hosts may take this many connected calls in their lifetime, then are hidden until verified. */
+export const UNVERIFIED_CALL_LIMIT = 5;
+
+/** Payout processing fee on withdrawals (PAYOUT_FEE_BPS=500 in production). */
+export const PAYOUT_FEE_PERCENT = 5;
+
+/** Age on a date in whole years from YYYY-MM-DD (the server re-checks 18+ authoritatively). */
+export function ageOn(dob: string, today = new Date()): number {
+  const [y, m, d] = dob.split('-').map(Number);
+  if (!y || !m || !d) return NaN;
+  let age = today.getFullYear() - y;
+  if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age--;
+  return age;
+}
+
+/** Gender chosen at sign-up; locked afterwards (server answers 409 gender_locked). */
+export const genderLabels: Record<string, string> = {
+  man: 'Man',
+  woman: 'Woman',
+  non_binary: 'Non-binary',
+  prefer_not_to_say: 'Prefers not to say',
+};
+
+/** "26 · Woman", "26", "Woman" or "—" for tables and headers. */
+export function ageGender(age: number | null | undefined, gender: string | null | undefined): string {
+  const parts = [age != null ? String(age) : null, gender ? genderLabels[gender] ?? gender : null].filter(Boolean);
+  return parts.length ? parts.join(' · ') : '—';
+}
+
+/** "message_rejected" → "Message rejected" for raw enums shown to staff. */
+export function labelize(v: string | null | undefined): string {
+  if (!v) return '—';
+  const s = v.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export const verificationLabels: Record<string, string> = {

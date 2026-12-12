@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
+import { EmptyState, ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
 import { formatDateTime, formatNumber, formatRupeesFromPaise } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
 import { FinanceNav, StatusPill, providerLabel, shortId } from './common';
@@ -13,13 +13,13 @@ export function Credits() {
   const list = useLoad(() => api.credits({ provider }), [api, provider]);
   return (
     <>
-      <PageHead title="Diamond credits" lede="Every purchase that added Diamonds, with its provider, provider ids and ledger entry." />
+      <PageHead title="Diamond credits" lede="Every purchase that added Diamonds, with its provider ids and ledger entry. New purchases come from Google Play Billing; Razorpay rows are older orders." />
       <FinanceNav />
       <div className="chips" role="group" aria-label="Filter by provider">
         {[
           ['', 'All providers'],
           ['google_play', 'Google Play'],
-          ['razorpay', 'Razorpay'],
+          ['razorpay', 'Razorpay (older orders)'],
         ].map(([v, label]) => (
           <button key={v} type="button" className="chip" aria-pressed={provider === v} onClick={() => setProvider(v)}>
             {label}
@@ -30,7 +30,7 @@ export function Credits() {
       {list.loading && !list.data ? (
         <Skeleton rows={4} />
       ) : list.data?.items.length === 0 ? (
-        <p className="muted">No credits yet.</p>
+        <EmptyState title={provider ? 'No credits from this provider.' : 'No credits yet.'} hint="A credit appears here once Google Play confirms a purchase." />
       ) : (
         <div className="table-wrap">
           <table>

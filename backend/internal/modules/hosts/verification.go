@@ -347,9 +347,15 @@ func (s *Service) VerificationQueue(ctx context.Context, status string, limit in
 		return Page[VerificationQueueItem]{}, mapErr(err)
 	}
 	out := Page[VerificationQueueItem]{Items: []VerificationQueueItem{}}
+	today := s.deps.Clock.Now().In(IST)
 	for _, q := range rows {
-		out.Items = append(out.Items, VerificationQueueItem{ApplicationId: q.ApplicationID, HostId: q.HostID, DisplayName: q.DisplayName,
-			Status: q.Status, SubmittedAt: q.SubmittedAt, Level: s.deps.Rules.LevelForXP(q.LifetimeXP)})
+		item := VerificationQueueItem{ApplicationId: q.ApplicationID, HostId: q.HostID, DisplayName: q.DisplayName,
+			Status: q.Status, SubmittedAt: q.SubmittedAt, Level: s.deps.Rules.LevelForXP(q.LifetimeXP), Gender: q.Gender}
+		if q.DateOfBirth != nil {
+			age := AgeOn(*q.DateOfBirth, today)
+			item.Age = &age
+		}
+		out.Items = append(out.Items, item)
 	}
 	return out, nil
 }

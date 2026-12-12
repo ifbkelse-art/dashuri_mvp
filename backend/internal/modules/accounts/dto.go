@@ -44,6 +44,23 @@ type Profile struct {
 	Gender *string `json:"gender,omitempty"`
 }
 
+// AdminProfile is the staff view of a profile (GET /v1/admin/profiles/{userId}):
+// the profile plus account facts staff need to judge age and identity. Gender
+// and the self-declared date of birth are never public; only staff see them.
+type AdminProfile struct {
+	Profile
+	// AccountStatus: active | restricted | suspended | banned | deleted ...
+	AccountStatus string `json:"account_status"`
+	// DateOfBirth is the self-declared (or KYC) date of birth, YYYY-MM-DD.
+	DateOfBirth *string `json:"date_of_birth"`
+	// Age in whole years on today's IST date; null without a date of birth.
+	Age *int `json:"age"`
+	// AgeMethod: self_declared | kyc_verified (null when not given).
+	AgeMethod *string `json:"age_method"`
+	// StaffGender is the gender chosen at sign-up (locked since 0.1.0+34).
+	StaffGender *string `json:"gender"`
+}
+
 // NullableString distinguishes an absent field (Set=false) from null.
 type NullableString struct {
 	Set   bool

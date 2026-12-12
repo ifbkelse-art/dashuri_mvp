@@ -3,20 +3,23 @@ import { Pill } from '../../components/ui';
 
 /** Sub-navigation for the finance area. */
 export function FinanceNav() {
+  // Google Play Billing is the only way to buy in the app (0.1.0+32 on);
+  // Razorpay is dormant and Play user-choice reports stay empty, so both sit
+  // at the end of the bar.
   const links: [string, string][] = [
     ['/finance', 'Overview'],
     ['/finance/credits', 'Diamond credits'],
-    ['/finance/payments', 'Razorpay orders'],
-    ['/finance/play-reports', 'Google reports'],
     ['/finance/withdrawals', 'Withdrawals'],
     ['/finance/payout-methods', 'Payout methods'],
     ['/finance/reconciliation', 'Reconciliation'],
     ['/finance/activity', 'Webhooks & audit'],
+    ['/finance/payments', 'Razorpay (dormant)'],
+    ['/finance/play-reports', 'User-choice reports'],
   ];
   return (
     <nav className="tabs" aria-label="Finance sections">
       {links.map(([to, label]) => (
-        <NavLink key={to} to={to} end className="tab" style={({ isActive }) => (isActive ? { color: 'var(--text)', borderBottomColor: 'var(--brand)' } : undefined)}>
+        <NavLink key={to} to={to} end className="tab">
           {label}
         </NavLink>
       ))}
@@ -58,7 +61,7 @@ const toneOf: Record<string, Tone> = {
 
 export const providerLabel: Record<string, string> = {
   google_play: 'Google Play',
-  razorpay: 'Razorpay',
+  razorpay: 'Razorpay (dormant)',
   cashfree: 'Cashfree (legacy)',
 };
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { Banner, ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
+import { Banner, EmptyState, ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
 import { describeError } from '../../lib/api';
 import { formatDateTime, formatRupeesFromPaise } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
@@ -34,10 +34,14 @@ export function PlayReports() {
   return (
     <>
       <PageHead
-        title="Google reports"
-        lede="Razorpay transactions made through Google Play's user choice screen are reported to Google within 24 hours. A sale is fully compliant only once its report is done."
+        title="User-choice reports"
+        lede="Razorpay sales made through Google Play's user choice screen must be reported to Google within 24 hours. A sale is fully compliant only once its report is done."
       />
       <FinanceNav />
+      <Banner tone="info">
+        User choice billing is off (PLAY_ALT_BILLING_ENABLED=false): the app uses Google Play Billing only, so nothing new is reported here. It needs an
+        organisation Play account (D-U-N-S) before it can be switched on.
+      </Banner>
       {msg && <Banner tone={msg.ok ? 'ok' : 'error'}>{msg.text}</Banner>}
       <div className="chips" role="group" aria-label="Filter">
         {[
@@ -57,7 +61,7 @@ export function PlayReports() {
       {list.loading && !list.data ? (
         <Skeleton rows={3} />
       ) : list.data?.items.length === 0 ? (
-        <Banner tone="ok">Nothing here.</Banner>
+        <EmptyState title="Nothing to report." hint={status ? 'No reports with this status.' : undefined} />
       ) : (
         list.data?.items.map((r) => (
           <section key={r.id} className="card">

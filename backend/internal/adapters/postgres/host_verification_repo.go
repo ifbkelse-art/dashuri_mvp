@@ -204,9 +204,10 @@ func (r HostsRepo) Evidence(ctx context.Context, hostID, evidenceID string) (hos
 func (r HostsRepo) VerificationQueue(ctx context.Context, statuses []string, limit int) ([]hosts.QueueItem, error) {
 	rows, err := r.Pool.Query(ctx, `
 		select va.id, va.host_id, coalesce(p.display_name, ''), va.status, coalesce(va.resubmitted_at, va.submitted_at),
-		       `+idLifetimeXP("va.host_id")+`
+		       `+idLifetimeXP("va.host_id")+`, a.date_of_birth, p.gender
 		  from hosting.verification_applications va
 		  left join identity.profiles p on p.user_id = va.host_id
+		  left join identity.accounts a on a.id = va.host_id
 		 where va.status = any($1::text[])
 		 order by coalesce(va.resubmitted_at, va.submitted_at), va.id
 		 limit $2`, statuses, limit)
@@ -217,7 +218,7 @@ func (r HostsRepo) VerificationQueue(ctx context.Context, statuses []string, lim
 	var out []hosts.QueueItem
 	for rows.Next() {
 		var q hosts.QueueItem
-		if err := rows.Scan(&q.ApplicationID, &q.HostID, &q.DisplayName, &q.Status, &q.SubmittedAt, &q.LifetimeXP); err != nil {
+		if err := rows.Scan(&q.ApplicationID, &q.HostID, &q.DisplayName, &q.Status, &q.SubmittedAt, &q.LifetimeXP, &q.DateOfBirth, &q.Gender); err != nil {
 			return nil, err
 		}
 		out = append(out, q)

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { MediaThumb } from '../components/MediaViewer';
 import { useAuth } from '../auth/AuthContext';
 import { useCounts } from '../components/Layout';
-import { Banner, ErrorBanner, PageHead, Skeleton } from '../components/ui';
+import { Banner, EmptyState, ErrorBanner, PageHead, Skeleton } from '../components/ui';
 import { describeError } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useLoad } from '../lib/useLoad';
@@ -55,15 +55,15 @@ export function Photos() {
       {photos.loading && !photos.data ? (
         <Skeleton rows={4} />
       ) : photos.data && left.length === 0 ? (
-        <section className="card" style={{ alignItems: 'center', textAlign: 'center', padding: '48px 24px' }}>
-          <span className="serif" style={{ fontSize: 30 }}>
-            All caught up
-          </span>
-          <span className="muted">No photos waiting. New ones appear here automatically.</span>
-          <button type="button" className="btn btn-ghost" onClick={() => void photos.reload()}>
-            Check again
-          </button>
-        </section>
+        <EmptyState
+          title="All caught up"
+          hint="No photos waiting. The queue isn't refreshed in the background (each view is audited), so press Check again to look for new ones."
+          action={
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void photos.reload()}>
+              Check again
+            </button>
+          }
+        />
       ) : (
         <div className="photo-grid">
           {left.map((p) => (

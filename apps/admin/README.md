@@ -2,11 +2,12 @@
 
 A small React + Vite web app for staff. It replaces running SQL by hand to:
 
-- approve **new hosts** (basic activation: age and ID check);
-- review **Verified Host** applications (photos, private face video and ID evidence, approve, reject, request info, suspend, reinstate, revoke);
+- review **Verified Host** badge requests (face video + live photo; approve, reject, request info, suspend, reinstate, revoke). Hosting itself is open: anyone 18+ can host without approval, unverified hosts get 5 connected calls, and only Verified Hosts can withdraw. The call price is set by level (600/900/1,200/1,800/2,400 Diamonds/min);
+- see each person's **age** (self-declared date of birth) and **gender** (locked after sign-up) on host, report and strike pages;
+- review **reels**, **arrival photos** and strikes (5 active strikes suspend an account);
 - review **profile photos**;
 - decide **reports**, **automated nudity flags** and **appeals**;
-- see the **books** and run **two-person ledger adjustments**.
+- see the **books** (Google Play Billing only; Razorpay is dormant and kept for refunds and reconciliation of older orders), approve **withdrawals** (manual UPI/bank payout, 5% fee) and run **two-person ledger adjustments**.
 
 It has no business logic of its own. Every action calls an existing backend endpoint, and the backend checks the staff role, writes the audit log and enforces every rule again. Hiding a button in the console never grants or removes a permission.
 
@@ -105,7 +106,8 @@ All read-only and staff-only (OpenAPI: `api/openapi/dashuri.v1.yaml`):
 |---|---|---|
 | `GET /v1/admin/me` | moderator, admin, finance | Your name and roles |
 | `GET /v1/admin/users?ids=` | moderator, admin, finance | Display names for up to 50 ids |
-| `GET /v1/admin/host-applications` | moderator, admin | Hosts waiting for activation |
+| `GET /v1/admin/host-applications` | moderator, admin | Legacy host activations (the tab shows only if any exist) |
+| `GET /v1/admin/profiles/{userId}` | moderator, admin | Staff view of a profile: any account status, plus `account_status`, `date_of_birth`, `age`, `age_method`, `gender` |
 | `GET /v1/admin/appeals` | moderator, admin | Appeals with the original action |
 | `GET /v1/admin/ledger/adjustments` | finance, admin | Adjustment proposals (`proposed_by_me`) |
 | `GET /v1/admin/audit` | admin | Recent audit events (only the reason is exposed) |
@@ -114,7 +116,6 @@ The moderation queue also gained `details` (the reporter's own text). CORS for l
 
 ## Known limits
 
-- A new host can be decided only after they start the ID check in the app, because the decision closes that ID-check session. Until then the console shows "Waiting for ID check".
-- No ID vendor is connected: the reviewer checks the ID outside the console and enters the date of birth from it. The server refuses anyone under 18.
+- Age is self-declared at sign-up; no ID vendor is connected. The console warns when a declared age is under 18.
+- Queues are not polled: press Reload or revisit the page to see new items.
 - Lists show up to 100 items (no paging yet), which is enough for now.
-- Payout cycles are not shown because payouts are switched off.
