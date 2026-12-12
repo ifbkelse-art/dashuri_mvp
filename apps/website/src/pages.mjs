@@ -13,14 +13,18 @@ const i = {
   id: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2.5"/><path d="M14 10h4M14 14h4"/>',
   coin: '<circle cx="12" cy="12" r="8"/><path d="M9 12h6M12 9v6"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>',
+  play: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 9.5v5l4-2.5z"/>',
+  camera: '<path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  badge: '<path d="M12 3l2.5 2 3.2-.3.6 3.1 2.7 1.7-1.3 2.9 1.3 2.9-2.7 1.7-.6 3.1-3.2-.3L12 21l-2.5-2-3.2.3-.6-3.1L3 14.5l1.3-2.9L3 8.7l2.7-1.7.6-3.1 3.2.3z"/><path d="M9 12l2 2 4-4"/>',
   phone: '<path d="M4 15c4 4 12 4 16 0l-2-3-3 1c-2-1-4-1-6 0l-3-1z"/>',
 };
 const icon = (name) => `<div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">${i[name]}</svg></div>`;
 const card = (ic, title, text) => `<div class="card">${icon(ic)}<h3 class="h3">${title}</h3><p>${text}</p></div>`;
 
-function download(site, label = 'Get Dashuri on Google Play') {
+function download(site, label = 'Get it on Google Play') {
   return site.playStoreUrl
-    ? `<a class="btn btn-primary" href="${site.playStoreUrl}" rel="noopener">${label}</a>`
+    ? `<a class="btn btn-primary" href="${site.playStoreUrl}" rel="noopener" aria-label="${label} (opens the Google Play Store)">${label}</a>`
     : `<span class="btn" aria-disabled="true">Coming soon to Google Play</span>`;
 }
 
@@ -28,7 +32,7 @@ function home(site) {
   return `
 <section class="hero"><div class="wrap">
   <div>
-    <p class="eyebrow">Video calls · 18+ · India</p>
+    <p class="eyebrow">Now on Google Play · 18+ · India</p>
     <h1 class="display">Real conversations, face to face.</h1>
     <p class="lead">Dashuri connects you with hosts for one-to-one video calls. You see the price per minute before you call, and you only pay for the time you talk.</p>
     <div class="actions">${download(site)}<a class="btn btn-ghost" href="/hosts/">Become a host</a></div>
@@ -57,6 +61,18 @@ function home(site) {
   </div>
 </div></section>
 
+<section class="section" id="features"><div class="wrap">
+  <div class="section-head"><p class="eyebrow">Inside the app</p><h2 class="h2">Everything you need to connect</h2><p class="muted">Somewhere, someone is waiting to meet you.</p></div>
+  <div class="grid grid-3">
+    ${card('user', 'Discover', 'See who is online right now, with each host’s name, age, city, languages and rate per minute.')}
+    ${card('camera', 'Fresh photos', 'Hosts take a new photo each time they go online, so you see them as they are today.')}
+    ${card('video', 'Live video calls', 'One-to-one calls with the price shown up front. Chat or send a gift during the call.')}
+    ${card('chat', 'Chat', 'Keep the conversation going in messages before and after a call.')}
+    ${card('play', 'Reels', 'Get to know hosts through their short videos before you call.')}
+    ${card('heart', 'Saved hosts', 'Save the hosts you like and get a notification when they come online.')}
+  </div>
+</div></section>
+
 <section class="section"><div class="wrap split">
   <div>
     <p class="eyebrow">Clear pricing</p>
@@ -74,7 +90,7 @@ function home(site) {
 <section class="section"><div class="wrap">
   <div class="section-head"><p class="eyebrow">Safety</p><h2 class="h2">Built for adults, designed to be safe</h2><p class="muted">Safety tools are part of every call, not an afterthought.</p></div>
   <div class="grid grid-3">
-    ${card('shield', 'Adults only', 'Everyone confirms they are 18 or older, and hosts are checked with ID before they can take calls.')}
+    ${card('shield', 'Adults only', 'Everyone confirms they are 18 or older. Hosts with the Verified badge have had their face and age checked by our team.')}
     ${card('flag', 'Report and block', 'Report or block anyone during or after a call. Reports are reviewed by our team.')}
     ${card('lock', 'Your privacy', 'Calls are not recorded, and you choose who can message you.')}
   </div>
@@ -93,7 +109,7 @@ function home(site) {
 <section class="section"><div class="wrap">
   <div class="band">
     <h2 class="h2">Start a real conversation.</h2>
-    <p>Dashuri is coming to Google Play for adults in India.</p>
+    <p>Dashuri is now on Google Play for adults in India.</p>
     <div class="actions actions-tight">${download(site)}</div>
   </div>
 </div></section>`;
@@ -106,7 +122,7 @@ function hosts(site) {
     <p class="eyebrow">For hosts</p>
     <h1 class="display">Host calls on your own schedule.</h1>
     <p class="lead">Go online when it suits you, set your own rate within your level’s limits, and earn Beans for every minute you talk.</p>
-    <div class="actions">${download(site, 'Get the app to apply')}<a class="btn btn-ghost" href="/community-guidelines/">Read the guidelines</a></div>
+    <div class="actions">${download(site, 'Get the app and start hosting')}<a class="btn btn-ghost" href="/community-guidelines/">Read the guidelines</a></div>
   </div>
   <div class="card">
     <p class="eyebrow">What you need</p>
@@ -122,17 +138,20 @@ function hosts(site) {
 <section class="section"><div class="wrap">
   <div class="section-head"><p class="eyebrow">How hosting works</p><h2 class="h2">From application to your first call</h2></div>
   <div class="grid grid-2">
-    ${card('id', 'Start in the app', 'Accept the host agreement, add your photos and rate, and you can go online. A Verified badge is optional.')}
+    ${card('id', 'Start in the app', 'Switch to Host Mode, accept the host agreement, add your photos and rate, and go online. Your first 5 calls need no badge.')}
+    ${card('badge', 'Get the Verified badge', 'Record a short face video and take a live photo. Our team checks them against your profile. Verified hosts can keep taking calls and withdraw.')}
     ${card('clock', 'Go online when you want', 'Switch to available whenever you are free. Callers see that you are online and can call you.')}
     ${card('coin', 'Set your rate', 'Choose your price per minute. The highest rate you can set grows as your level grows.')}
     ${card('video', 'Earn Beans', 'You earn Beans for the minutes you talk. Your earnings screen shows every call.')}
+    ${card('chat', 'Your own Chats tab', 'Host Mode has its own Chats tab for messages and your call history.')}
   </div>
 </div></section>
 
 <section class="section"><div class="wrap split">
-  <div><p class="eyebrow">Withdrawals</p><h2 class="h2">Payouts open after launch</h2></div>
+  <div><p class="eyebrow">Withdrawals</p><h2 class="h2">Withdraw your earnings</h2></div>
   <div>
-    <p class="lead">Withdrawals to a bank account or UPI ID in your own name will open after Dashuri’s launch, once payouts are set up. We will announce the date in the app.</p>
+    <p class="lead">Verified hosts can withdraw Beans to a bank account or UPI ID in their own name, from ₹500. A 5% payout fee applies, and the app shows the exact amount you receive before you confirm.</p>
+    <p class="muted">Beans from a call become available to withdraw after a short holding period. See the <a href="/host-agreement/">Host Agreement</a>.</p>
     <p class="muted">Questions about hosting? Email <a href="mailto:${site.supportEmail}">${site.supportEmail}</a>.</p>
   </div>
 </div></section>`;
@@ -150,7 +169,7 @@ function safety(site) {
 
 <section class="section"><div class="wrap">
   <div class="grid grid-3">
-    ${card('shield', 'Adults only', 'Everyone confirms their date of birth. Under-18 declarations are refused, and hosts are checked with ID.')}
+    ${card('shield', 'Adults only', 'Everyone confirms their date of birth, and under-18 declarations are refused. Verified hosts have their face and age checked by our team.')}
     ${card('video', 'Automatic safety checks', 'During the first minutes of a call, still frames may be checked automatically for nudity. A flagged call can be ended.')}
     ${card('flag', 'Report and block', 'Report someone during or after a call, or block them so they can’t find or contact you again.')}
     ${card('chat', 'Protected messages', 'You can limit messages to people you have called, and sharing phone numbers or social handles is not allowed.')}
@@ -208,7 +227,7 @@ function about(site) {
   <div class="section-head"><p class="eyebrow">What we stand for</p><h2 class="h2">Our principles</h2></div>
   <div class="grid grid-3">
     ${card('coin', 'Clear pricing', 'You see each host’s rate per minute before you call, and you pay only for the time you talk.')}
-    ${card('shield', 'Safety first', 'Adults only, ID-checked hosts, reporting and blocking, and automatic safety checks during calls.')}
+    ${card('shield', 'Safety first', 'Adults only, verified hosts, reporting and blocking, and automatic safety checks on photos, reels and calls.')}
     ${card('lock', 'Respect for privacy', 'Calls are not recorded, and you choose who can message you.')}
   </div>
 </div></section>
@@ -292,7 +311,7 @@ export function pages(site) {
     { path: '/pricing/', title: 'Pricing', description: 'Dashuri Diamond packs and call pricing in Indian rupees. No subscriptions; pay only for the minutes you talk.', body: pricing(site) },
     { path: '/buy/', title: 'Buy Diamonds', description: 'Buy Diamonds for Dashuri video calls through Google Play in the Android app.', body: buy(site) },
     { path: '/hosts/', title: 'Become a host', description: 'Host video calls on Dashuri on your own schedule and earn Beans for every minute.', body: hosts(site) },
-    { path: '/safety/', title: 'Safety', description: 'How Dashuri keeps calls safe: adults only, ID-checked hosts, reporting, blocking and automatic safety checks.', body: safety(site) },
+    { path: '/safety/', title: 'Safety', description: 'How Dashuri keeps calls safe: adults only, verified hosts, reporting, blocking and automatic safety checks.', body: safety(site) },
     { path: '/contact/', title: 'Contact', description: 'Contact Dashuri support, raise a complaint or report a safety concern.', body: contact(site) },
     { path: '/404', title: 'Page not found', description: 'Page not found.', body: notFound() },
   ];

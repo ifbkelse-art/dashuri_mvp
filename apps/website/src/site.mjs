@@ -37,9 +37,10 @@ export const site = {
   // Not given by the founder: Ayakudi is in Palani taluk, Dindigul district.
   jurisdictionCity: 'Palani, Tamil Nadu',
 
-  // Google Play listing. Empty until the app is publicly listed; the
-  // download buttons then say "Coming soon" instead of linking.
-  playStoreUrl: '',
+  // Google Play listing. Dashuri was approved for Google Play production
+  // and went live on 12 Dec 2026 (package com.bkenterprises.dashuri).
+  // Emptying this turns every download button back into "Coming soon".
+  playStoreUrl: 'https://play.google.com/store/apps/details?id=com.bkenterprises.dashuri',
   // Absolute origin of the live site (canonical links, sitemap). Founder,
   // 10 Dec 2026: dashuri.in is the primary domain; www redirects to it.
   origin: 'https://dashuri.in',

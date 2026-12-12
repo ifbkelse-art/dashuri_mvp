@@ -1,6 +1,6 @@
 # Dashuri public website
 
-Static marketing and policy site (built 25 Nov 2026). There are no dependencies and no JavaScript in the pages. It is built for Netlify and **not deployed yet**.
+Static marketing and policy site (built 25 Nov 2026). There are no dependencies and no JavaScript in the pages. It is live on Netlify at https://dashuri.in (manual upload of `dist/`).
 
 ## Pages
 
@@ -25,7 +25,7 @@ npm run dev        # build + local preview on http://localhost:5174
 ## Editing
 
 - **Contact details, operator name, Grievance Officer, Play link and domain:** `src/site.mjs` only.
-  - The download buttons show "Coming soon to Google Play" until `playStoreUrl` is set.
+  - The download buttons link to the Google Play listing (`playStoreUrl`, live since 12 Dec 2026); emptying it brings back "Coming soon to Google Play".
   - Missing company details show as highlighted `[…]` markers in a preview, and block the production build.
 - **Policy text:** `src/legal.mjs` is the full, governing version. The in-app texts in `packages/features/settings/lib/src/presentation/widgets/legal_texts.dart` are older short drafts and still need replacing with summaries that link here.
 - **Marketing pages:** `src/pages.mjs`. **Styles:** `src/styles.css`, using DashuriTokens colours and Instrument Serif + Manrope.
@@ -34,9 +34,10 @@ npm run dev        # build + local preview on http://localhost:5174
 
 Only claim what the live app does. Two examples:
 - Messaging privacy defaults to "everyone", so the site says users *can* limit who messages them.
-- Payouts are off, so the hosts page says withdrawals open after launch.
+- Withdrawals are for Verified hosts only (₹500 minimum, 5% fee), so the hosts page says so.
+- Hosts are not ID-checked: the Verified badge is a face video and a live photo reviewed by staff.
 
-Do not mention unreleased features, such as Verified Host, Reels or specific prices, until they are live.
+Live in production as of 12 Dec 2026 (app 0.1.0+35): Discover with age and gender, arrival photos, video calls with in-call chat and gifts, chat, Reels, saved hosts with online alerts, Verified badge, Host Mode Chats tab, payouts. Do not mention a feature before it is live.
 
 ## Deploying to Netlify (needs the founder's go-ahead)
 
