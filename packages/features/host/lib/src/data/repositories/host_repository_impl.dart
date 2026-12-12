@@ -96,6 +96,10 @@ final class HostRepositoryImpl implements HostRepository {
   }
 
   @override
+  Future<Result<void>> deletePhoto(String photoId) =>
+      _profile.deletePhoto(photoId);
+
+  @override
   Future<Result<Page<HostCall>>> listCallHistory({required PageRequest page}) =>
       _profile.listCallHistory(page: page);
 }

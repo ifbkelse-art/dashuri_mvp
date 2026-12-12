@@ -34,6 +34,8 @@ class MockUpdateHostProfile extends Mock implements UpdateHostProfile {}
 
 class MockUploadHostPhoto extends Mock implements UploadHostPhoto {}
 
+class MockDeleteHostPhoto extends Mock implements DeleteHostPhoto {}
+
 class MockListHostCalls extends Mock implements ListHostCalls {}
 
 class MockHostRepository extends Mock implements HostRepository {}

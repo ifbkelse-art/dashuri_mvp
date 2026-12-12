@@ -305,6 +305,50 @@ void main() {
       expect(find.text('In review'), findsOneWidget);
     });
 
+    testWidgets('photos can be removed, but the last one stays', (
+      tester,
+    ) async {
+      const two = HostProfile(
+        userId: 'u',
+        displayName: 'Ananya',
+        bio: null,
+        languages: ['hi'],
+        photoUrls: ['https://p/a.jpg', 'https://p/b.jpg'],
+        photoIds: ['a', 'b'],
+        isHost: true,
+        level: 1,
+      );
+      final delete = MockDeleteHostPhoto();
+      when(() => delete('b')).thenAnswer((_) async => const Success(null));
+      when(() => getProfile(any())).thenAnswer((_) async => const Success(two));
+      await pumpHostPage(
+        tester,
+        BlocProvider(
+          create: (_) => HostProfileSetupCubit(
+            getProfile,
+            update,
+            upload,
+            deletePhoto: delete,
+          )..load(),
+          child: const HostProfileSetupPage(),
+        ),
+        size: tablet,
+      );
+      expect(find.byKey(const Key('remove-photo-0')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('remove-photo-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove this photo?'), findsOneWidget);
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      verify(() => delete('b')).called(1);
+      expect(find.bySemanticsLabel('Photo 2'), findsNothing);
+      expect(
+        find.byKey(const Key('remove-photo-0')),
+        findsNothing,
+        reason: 'one photo left: it cannot be removed',
+      );
+    });
+
     for (final size in [phone, tablet]) {
       testWidgets('error at $size', (tester) async {
         when(

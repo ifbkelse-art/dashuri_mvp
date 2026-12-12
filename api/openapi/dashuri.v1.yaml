@@ -3566,7 +3566,7 @@ paths:
       operationId: deleteMyPhoto
       tags:
         - accounts
-      summary: "Delete an own profile photo (frees a slot; removes the Storage object)."
+      summary: "Delete an own profile photo (frees a slot; removes the Storage object). 422 last_photo when it is the only approved photo: at least one stays."
       parameters:
         - name: photoId
           in: path
@@ -6667,6 +6667,17 @@ components:
           type: array
           items:
             type: string
+        photos:
+          type: array
+          description: "Own profile only: the approved photos with their ids, in the same order as photo_urls (for DELETE /v1/me/photos/{photoId})."
+          items:
+            type: object
+            required: [id, url]
+            properties:
+              id:
+                type: string
+              url:
+                type: string
         is_host:
           type: boolean
         level:

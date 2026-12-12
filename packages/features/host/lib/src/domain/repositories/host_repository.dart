@@ -49,5 +49,8 @@ abstract interface class HostRepository {
   });
 
   /// GET /v1/calls/history
+  /// DELETE /v1/me/photos/{photoId}. At least one approved photo stays.
+  Future<Result<void>> deletePhoto(String photoId);
+
   Future<Result<Page<HostCall>>> listCallHistory({required PageRequest page});
 }

@@ -41,6 +41,11 @@ final class HostProfileRemoteDataSource {
     idempotencyKey: idempotencyKey,
   );
 
+  /// DELETE /v1/me/photos/{photoId}. 422 `last_photo` for the only
+  /// approved photo.
+  Future<Result<void>> deletePhoto(String photoId) =>
+      _api.delete('/v1/me/photos/${Uri.encodeComponent(photoId)}');
+
   Future<Result<Page<HostCall>>> listCallHistory({required PageRequest page}) =>
       _api.get(
         '/v1/calls/history',

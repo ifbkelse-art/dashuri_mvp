@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 
 import '../domain/entities/host_photo.dart';
 import '../domain/entities/host_profile.dart';
+import '../domain/usecases/delete_host_photo.dart';
 import '../domain/usecases/get_my_host_profile.dart';
 import '../domain/usecases/update_host_profile.dart';
 import '../domain/usecases/upload_host_photo.dart';
@@ -27,6 +28,7 @@ final class HostProfileSetupState extends Equatable {
     this.uploadingPhoto = false,
     this.photoFailure,
     this.photosSubmitted = 0,
+    this.removingPhotoId,
   });
 
   final HostProfileSetupStatus status;
@@ -44,6 +46,9 @@ final class HostProfileSetupState extends Equatable {
   /// are not in `photo_urls` until approved.
   final int photosSubmitted;
 
+  /// The photo being removed (its tile shows progress).
+  final String? removingPhotoId;
+
   int get photoCount => (profile?.photoUrls.length ?? 0) + photosSubmitted;
 
   HostProfileSetupState copyWith({
@@ -54,6 +59,7 @@ final class HostProfileSetupState extends Equatable {
     bool? uploadingPhoto,
     Failure? photoFailure,
     int? photosSubmitted,
+    String? Function()? removingPhotoId,
   }) => HostProfileSetupState(
     status: status ?? this.status,
     profile: profile ?? this.profile,
@@ -62,6 +68,9 @@ final class HostProfileSetupState extends Equatable {
     uploadingPhoto: uploadingPhoto ?? this.uploadingPhoto,
     photoFailure: photoFailure,
     photosSubmitted: photosSubmitted ?? this.photosSubmitted,
+    removingPhotoId: removingPhotoId == null
+        ? this.removingPhotoId
+        : removingPhotoId(),
   );
 
   @override
@@ -73,18 +82,30 @@ final class HostProfileSetupState extends Equatable {
     uploadingPhoto,
     photoFailure,
     photosSubmitted,
+    removingPhotoId,
   ];
 }
 
 /// H09: display name, bio and languages (PATCH /v1/me/profile) and photos
 /// (upload ticket + signed upload).
 final class HostProfileSetupCubit extends Cubit<HostProfileSetupState> {
-  HostProfileSetupCubit(this._getProfile, this._updateProfile, this._upload)
-    : super(const HostProfileSetupState());
+  HostProfileSetupCubit(
+    this._getProfile,
+    this._updateProfile,
+    this._upload, {
+    DeleteHostPhoto? deletePhoto,
+  }) : _delete = deletePhoto,
+       super(const HostProfileSetupState());
 
   final GetMyHostProfile _getProfile;
   final UpdateHostProfile _updateProfile;
   final UploadHostPhoto _upload;
+  final DeleteHostPhoto? _delete;
+
+  /// Removing photos is offered only with the use case and photo ids, and
+  /// while more than one approved photo remains.
+  bool get canRemovePhotos =>
+      _delete != null && (state.profile?.canRemovePhotos ?? false);
 
   Future<void> load() async {
     emit(const HostProfileSetupState());
@@ -183,6 +204,42 @@ final class HostProfileSetupCubit extends Cubit<HostProfileSetupState> {
       ),
       Err(:final failure) => state.copyWith(
         uploadingPhoto: false,
+        photoFailure: failure,
+      ),
+    });
+  }
+
+  /// Removes one approved photo. The last one always stays (`last_photo`,
+  /// checked here and enforced by the server).
+  Future<void> removePhoto(String photoId) async {
+    final delete = _delete;
+    final profile = state.profile;
+    if (delete == null || profile == null || state.removingPhotoId != null) {
+      return;
+    }
+    if (!profile.canRemovePhotos) {
+      emit(
+        state.copyWith(
+          photoFailure: const BusinessRuleFailure(code: 'last_photo'),
+        ),
+      );
+      return;
+    }
+    emit(state.copyWith(removingPhotoId: () => photoId));
+    final result = await delete(photoId);
+    if (isClosed) return;
+    emit(switch (result) {
+      Success() => state.copyWith(
+        profile: (state.profile ?? profile).withoutPhoto(photoId),
+        removingPhotoId: () => null,
+      ),
+      // Already gone (removed on another device): drop it here too.
+      Err(failure: NotFoundFailure()) => state.copyWith(
+        profile: (state.profile ?? profile).withoutPhoto(photoId),
+        removingPhotoId: () => null,
+      ),
+      Err(:final failure) => state.copyWith(
+        removingPhotoId: () => null,
         photoFailure: failure,
       ),
     });

@@ -166,4 +166,90 @@ void main() {
       ),
     ],
   );
+
+  group('remove photo', () {
+    late MockDeleteHostPhoto delete;
+    const two = HostProfile(
+      userId: 'u',
+      displayName: 'Ananya',
+      bio: null,
+      languages: ['hi'],
+      photoUrls: ['https://p/a.jpg', 'https://p/b.jpg'],
+      photoIds: ['a', 'b'],
+      isHost: true,
+      level: 1,
+    );
+    const twoReady = HostProfileSetupState(
+      status: HostProfileSetupStatus.ready,
+      profile: two,
+    );
+    HostProfileSetupCubit withDelete() =>
+        HostProfileSetupCubit(getProfile, update, upload, deletePhoto: delete);
+    setUp(() => delete = MockDeleteHostPhoto());
+
+    blocTest<HostProfileSetupCubit, HostProfileSetupState>(
+      'removes one of two photos',
+      setUp: () =>
+          when(() => delete('a')).thenAnswer((_) async => const Success(null)),
+      build: withDelete,
+      seed: () => twoReady,
+      act: (c) => c.removePhoto('a'),
+      expect: () => [
+        const HostProfileSetupState(
+          status: HostProfileSetupStatus.ready,
+          profile: two,
+          removingPhotoId: 'a',
+        ),
+        isA<HostProfileSetupState>()
+            .having((s) => s.profile?.photoIds, 'ids', ['b'])
+            .having((s) => s.profile?.photoUrls, 'urls', ['https://p/b.jpg'])
+            .having((s) => s.removingPhotoId, 'removing', isNull),
+      ],
+    );
+
+    blocTest<HostProfileSetupCubit, HostProfileSetupState>(
+      'the last photo stays: no request, last_photo failure',
+      build: withDelete,
+      seed: () => HostProfileSetupState(
+        status: HostProfileSetupStatus.ready,
+        profile: two.withoutPhoto('a'),
+      ),
+      act: (c) => c.removePhoto('b'),
+      expect: () => [
+        isA<HostProfileSetupState>().having(
+          (s) => s.photoFailure,
+          'failure',
+          const BusinessRuleFailure(code: 'last_photo'),
+        ),
+      ],
+      verify: (_) => verifyNever(() => delete(any())),
+    );
+
+    blocTest<HostProfileSetupCubit, HostProfileSetupState>(
+      'a server refusal keeps the photo and reports it',
+      setUp: () => when(() => delete('a')).thenAnswer(
+        (_) async => const Err(BusinessRuleFailure(code: 'last_photo')),
+      ),
+      build: withDelete,
+      seed: () => twoReady,
+      act: (c) => c.removePhoto('a'),
+      skip: 1,
+      expect: () => [
+        isA<HostProfileSetupState>()
+            .having((s) => s.profile, 'profile', two)
+            .having((s) => s.removingPhotoId, 'removing', isNull)
+            .having(
+              (s) => s.photoFailure,
+              'failure',
+              const BusinessRuleFailure(code: 'last_photo'),
+            ),
+      ],
+    );
+
+    test('without the use case, removing is not offered', () {
+      final c = build()..emit(twoReady);
+      expect(c.canRemovePhotos, isFalse);
+      expect(withDelete().canRemovePhotos, isFalse, reason: 'no profile yet');
+    });
+  });
 }

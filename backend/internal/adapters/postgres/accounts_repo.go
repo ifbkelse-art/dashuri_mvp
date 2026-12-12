@@ -188,13 +188,42 @@ func (r AccountsRepo) CreatePhoto(ctx context.Context, userID, photoID, path str
 	return url, err
 }
 
+// DeletePhoto deletes one of the owner's photos, keeping at least one
+// approved photo (accounts.ErrLastPhoto). The owner's approved rows are
+// locked first, so two deletes at once can't remove the last two together.
 func (r AccountsRepo) DeletePhoto(ctx context.Context, userID, photoID string) (string, error) {
-	var path string
-	err := r.Pool.QueryRow(ctx, `delete from identity.profile_photos where id = $1 and user_id = $2 returning storage_path`, photoID, userID).Scan(&path)
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	rows, err := tx.Query(ctx, `select id from identity.profile_photos where user_id = $1 and status = 'approved' for update`, userID)
+	if err != nil {
+		return "", err
+	}
+	approved := 0
+	for rows.Next() {
+		approved++
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	var status, path string
+	err = tx.QueryRow(ctx, `select status, storage_path from identity.profile_photos where id = $1 and user_id = $2 for update`, photoID, userID).Scan(&status, &path)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", accounts.ErrNotFound
 	}
-	return path, err
+	if err != nil {
+		return "", err
+	}
+	if status == "approved" && approved <= 1 {
+		return "", accounts.ErrLastPhoto
+	}
+	if _, err := tx.Exec(ctx, `delete from identity.profile_photos where id = $1 and user_id = $2`, photoID, userID); err != nil {
+		return "", err
+	}
+	return path, tx.Commit(ctx)
 }
 
 func (r AccountsRepo) ListPendingPhotos(ctx context.Context, after *keyset.Cursor, limit int) ([]accounts.PendingPhoto, error) {

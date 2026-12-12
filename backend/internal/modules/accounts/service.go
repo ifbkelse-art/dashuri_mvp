@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"dashuri/backend/internal/modules/textfilter"
@@ -123,10 +124,22 @@ func (s *Service) profileFrom(ctx context.Context, row ProfileRow, own bool) Pro
 		for _, path := range row.PhotoPaths {
 			if u, ok := signed[path]; ok {
 				out.PhotoUrls = append(out.PhotoUrls, u)
+				if own {
+					out.Photos = append(out.Photos, ProfilePhoto{Id: photoIDFromPath(path), Url: u})
+				}
 			}
 		}
 	}
 	return out
+}
+
+// photoIDFromPath: storage paths are "<user id>/<photo id>.<ext>".
+func photoIDFromPath(path string) string {
+	name := path[strings.LastIndex(path, "/")+1:]
+	if dot := strings.IndexByte(name, '.'); dot >= 0 {
+		name = name[:dot]
+	}
+	return name
 }
 
 // GetMyProfile: GET /v1/me/profile. 404 until the profile is created.

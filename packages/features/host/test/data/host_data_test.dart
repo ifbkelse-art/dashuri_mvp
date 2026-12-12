@@ -115,6 +115,15 @@ void main() {
     test('Profile and update body', () {
       final p = hostProfileFromJson(_profileJson);
       expect(p.coverPhotoUrl, 'https://cdn.example/p1.jpg');
+      expect(p.photoIds, isEmpty, reason: 'older server: no photos field');
+      final withIds = hostProfileFromJson({
+        ..._profileJson,
+        'photos': [
+          {'id': 'a', 'url': 'https://cdn.example/p1.jpg'},
+        ],
+      });
+      expect(withIds.photoIds, ['a']);
+      expect(withIds.canRemovePhotos, isFalse, reason: 'only one photo');
       expect(
         updateProfileToJson(displayName: ' A ', bio: ' ', languages: ['hi']),
         {

@@ -54,7 +54,8 @@ class HostProfileSetupPage extends StatelessWidget {
             a.profile != b.profile ||
             a.fieldErrors != b.fieldErrors ||
             a.uploadingPhoto != b.uploadingPhoto ||
-            a.photosSubmitted != b.photosSubmitted,
+            a.photosSubmitted != b.photosSubmitted ||
+            a.removingPhotoId != b.removingPhotoId,
         builder: (context, state) => switch (state.status) {
           HostProfileSetupStatus.loading => Scaffold(
             appBar: AppBar(),
@@ -135,6 +136,21 @@ class _ProfileFormState extends State<_ProfileForm> {
     }
   }
 
+  Future<void> _removePhoto(String photoId, int index) async {
+    final cubit = context.read<HostProfileSetupCubit>();
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Remove this photo?',
+      message: index == 0
+          ? 'This is your cover photo. Your next photo becomes the cover in '
+                'Discover. This cannot be undone.'
+          : 'It will be removed from your profile. This cannot be undone.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    );
+    if (ok && mounted) await cubit.removePhoto(photoId);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -159,6 +175,10 @@ class _ProfileFormState extends State<_ProfileForm> {
           const SizedBox(height: DashuriTokens.space2),
           _Photos(
             urls: widget.profile.photoUrls,
+            ids: widget.profile.photoIds,
+            canRemove: context.read<HostProfileSetupCubit>().canRemovePhotos,
+            removingId: state.removingPhotoId,
+            onRemove: _removePhoto,
             submitted: state.photosSubmitted,
             uploading: state.uploadingPhoto,
             canAdd:
@@ -172,7 +192,8 @@ class _ProfileFormState extends State<_ProfileForm> {
                 ? "Adding photos isn't available in this version of the app yet. "
                       'Photos you already have are shown above.'
                 : 'Up to 6 photos. The first is your cover in Discover. New '
-                      'photos stay private until our team approves them.',
+                      'photos stay private until our team approves them. '
+                      'Keep at least one photo.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: DashuriTokens.space5),
@@ -246,6 +267,10 @@ class _ProfileFormState extends State<_ProfileForm> {
 class _Photos extends StatelessWidget {
   const _Photos({
     required this.urls,
+    required this.ids,
+    required this.canRemove,
+    required this.removingId,
+    required this.onRemove,
     required this.submitted,
     required this.uploading,
     required this.canAdd,
@@ -253,6 +278,12 @@ class _Photos extends StatelessWidget {
   });
 
   final List<String> urls;
+  final List<String> ids;
+
+  /// More than one approved photo: each shows a remove button.
+  final bool canRemove;
+  final String? removingId;
+  final void Function(String id, int index) onRemove;
   final int submitted;
   final bool uploading;
   final bool canAdd;
@@ -275,14 +306,46 @@ class _Photos extends StatelessWidget {
       runSpacing: DashuriTokens.space2,
       children: [
         for (var i = 0; i < urls.length; i++)
-          tile(
-            NetworkPhoto(
-              urls[i],
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) =>
-                  const Icon(Icons.broken_image_outlined),
-            ),
-            label: i == 0 ? 'Cover photo' : 'Photo ${i + 1}',
+          Stack(
+            children: [
+              tile(
+                NetworkPhoto(
+                  urls[i],
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.broken_image_outlined),
+                ),
+                label: i == 0 ? 'Cover photo' : 'Photo ${i + 1}',
+              ),
+              if (i < ids.length && removingId == ids[i])
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: Colors.black45,
+                    child: Center(
+                      child: CircularProgressIndicator(color: scheme.onPrimary),
+                    ),
+                  ),
+                )
+              else if (canRemove && i < ids.length && removingId == null)
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: IconButton.filled(
+                    key: Key('remove-photo-$i'),
+                    tooltip: i == 0
+                        ? 'Remove cover photo'
+                        : 'Remove photo ${i + 1}',
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      foregroundColor: Colors.white,
+                    ),
+                    iconSize: 18,
+                    onPressed: () => onRemove(ids[i], i),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ),
+            ],
           ),
         for (var i = 0; i < submitted; i++)
           tile(

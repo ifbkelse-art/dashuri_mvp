@@ -46,6 +46,9 @@ func (s *Service) DeleteMyPhoto(ctx context.Context, p auth.Principal, photoID s
 	if errors.Is(err, ErrNotFound) {
 		return apperr.NotFound("photo")
 	}
+	if errors.Is(err, ErrLastPhoto) {
+		return apperr.BusinessRule("last_photo", "keep at least one photo: add another photo before removing this one")
+	}
 	if err != nil {
 		return internal(err)
 	}

@@ -10,6 +10,10 @@ HostProfile hostProfileFromJson(JsonMap json) => HostProfile(
   bio: json['bio'] as String?,
   languages: (json['languages']! as List<Object?>).cast<String>(),
   photoUrls: (json['photo_urls']! as List<Object?>).cast<String>(),
+  photoIds: [
+    for (final p in (json['photos'] as List<Object?>?) ?? const [])
+      (p! as JsonMap)['id']! as String,
+  ],
   isHost: json['is_host']! as bool,
   level: json['level']! as int,
 );

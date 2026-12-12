@@ -141,6 +141,26 @@ func TestPhotoSlotsDeleteAndModeration(t *testing.T) {
 		t.Fatalf("second delete: %v", err)
 	}
 
+	// At least one approved photo always stays (last_photo); pending and
+	// rejected photos can always go.
+	w := pgtest.NewUser(t, admin, true)
+	wp := identitytest.Principal(w)
+	first := add(w, "approved", time.Hour, true)
+	if err := s.DeleteMyPhoto(ctx, wp, first); rule(err) != "last_photo" {
+		t.Fatalf("last approved photo: %v", err)
+	}
+	second := add(w, "approved", time.Hour, true)
+	wRejected := add(w, "rejected", time.Hour, true)
+	if err := s.DeleteMyPhoto(ctx, wp, wRejected); err != nil {
+		t.Fatalf("rejected photo: %v", err)
+	}
+	if err := s.DeleteMyPhoto(ctx, wp, first); err != nil {
+		t.Fatalf("one of two approved photos: %v", err)
+	}
+	if err := s.DeleteMyPhoto(ctx, wp, second); rule(err) != "last_photo" {
+		t.Fatalf("now the last approved photo: %v", err)
+	}
+
 	// Moderation queue and decisions.
 	mod := pgtest.NewUser(t, admin, true, "customer", "moderator")
 	pm := auth.Principal{UserID: mod, Roles: []auth.Role{auth.RoleModerator}, Status: "active", AgeEligible: true}

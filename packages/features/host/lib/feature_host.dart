@@ -42,6 +42,7 @@ export 'src/domain/repositories/host_session_repository.dart';
 export 'src/domain/repositories/host_verification_repository.dart';
 export 'src/domain/usecases/apply_as_host.dart';
 export 'src/domain/usecases/beans_usecases.dart';
+export 'src/domain/usecases/delete_host_photo.dart';
 export 'src/domain/usecases/get_earnings.dart';
 export 'src/domain/usecases/get_host_status.dart';
 export 'src/domain/usecases/get_my_host_profile.dart';

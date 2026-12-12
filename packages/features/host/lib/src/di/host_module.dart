@@ -37,6 +37,7 @@ import '../domain/repositories/host_verification_repository.dart';
 import '../domain/repositories/payout_method_repository.dart';
 import '../domain/usecases/apply_as_host.dart';
 import '../domain/usecases/beans_usecases.dart';
+import '../domain/usecases/delete_host_photo.dart';
 import '../domain/usecases/get_earnings.dart';
 import '../domain/usecases/get_host_status.dart';
 import '../domain/usecases/get_my_host_profile.dart';
@@ -131,7 +132,11 @@ void registerHostFeature(GetIt sl) {
         sl<GetMyHostProfile>(),
         sl<UpdateHostProfile>(),
         sl<UploadHostPhoto>(),
+        deletePhoto: sl<DeleteHostPhoto>(),
       ),
+    )
+    ..registerFactory<DeleteHostPhoto>(
+      () => DeleteHostPhoto(sl<HostRepository>()),
     )
     ..registerFactory<HostRateCubit>(() => HostRateCubit(sl<GetHostStatus>()))
     ..registerFactory<HostEarningsCubit>(

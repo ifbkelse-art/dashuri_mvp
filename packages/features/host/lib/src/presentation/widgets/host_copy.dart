@@ -29,6 +29,8 @@ String hostFailureMessage(Failure failure) => switch (failure.code) {
   'profile_text_rejected' =>
     "Your name or bio can't include phone numbers, links, handles or blocked words.",
   'photo_limit_reached' => "You've reached the maximum of 6 photos.",
+  'last_photo' =>
+    'Keep at least one photo. Add another photo before removing this one.',
   'photo_upload_failed' => "We couldn't upload that photo. Please try again.",
   'payouts_not_enabled' => "Withdrawals aren't available yet.",
   'below_minimum_withdrawal' =>

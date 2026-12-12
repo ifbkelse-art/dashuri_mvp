@@ -31,15 +31,24 @@ type City struct {
 	State string `json:"state"`
 }
 
+// ProfilePhoto is one approved photo on the caller's own profile.
+type ProfilePhoto struct {
+	Id  string `json:"id"`
+	Url string `json:"url"`
+}
+
 type Profile struct {
 	UserId      string   `json:"user_id"`
 	DisplayName string   `json:"display_name"`
 	Bio         *string  `json:"bio"`
 	Languages   []string `json:"languages"`
 	PhotoUrls   []string `json:"photo_urls"`
-	IsHost      bool     `json:"is_host"`
-	Level       int      `json:"level"`
-	City        *City    `json:"city"`
+	// Photos are the approved photos with their ids, in the same order as
+	// PhotoUrls. Only on the caller's own profile (to remove one).
+	Photos []ProfilePhoto `json:"photos,omitempty"`
+	IsHost bool           `json:"is_host"`
+	Level  int            `json:"level"`
+	City   *City          `json:"city"`
 	// Gender is set only on the caller's own profile; never public (D-03).
 	Gender *string `json:"gender,omitempty"`
 }

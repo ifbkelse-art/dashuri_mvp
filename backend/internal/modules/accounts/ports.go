@@ -20,6 +20,10 @@ var (
 	ErrDeclarationLocked = errors.New("accounts: date of birth already recorded")
 	ErrPendingBalance    = errors.New("accounts: beans held, available or pending payout, or a live call")
 	ErrPhotoNotPending   = errors.New("accounts: photo is not pending review")
+	// ErrLastPhoto: the photo is the owner's only approved photo; at least
+	// one must stay (founder, 12 Dec 2026). Pending or rejected photos can
+	// always be deleted.
+	ErrLastPhoto = errors.New("accounts: the last approved photo cannot be deleted")
 )
 
 // PendingPhoto is one photo in the moderation queue.
