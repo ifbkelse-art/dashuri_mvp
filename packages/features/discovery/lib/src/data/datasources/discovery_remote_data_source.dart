@@ -63,6 +63,8 @@ class DiscoveryRemoteDataSource {
 
   Future<Result<int?>> approxPaisePerDiamondMilli() => _api.get(
     '/v1/purchases/packages',
+    // Same list for everyone; changes rarely. A purchase drops it.
+    cacheFor: const Duration(minutes: 30),
     decode: objectDecoder(
       (j) => (j['approx_paise_per_diamond_milli'] as num?)?.toInt(),
     ),

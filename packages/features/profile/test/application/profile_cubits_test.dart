@@ -215,15 +215,10 @@ void main() {
       when(() => update(any())).thenAnswer((_) async => const Success(profile));
       final c = EditProfileCubit(getProfile, update, upload);
       await c.load();
-      c
-        ..bioChanged('New bio')
-        ..genderChanged(Gender.preferNotToSay);
+      c.bioChanged('New bio');
       await c.save();
-      verify(
-        () => update(
-          const ProfileUpdate(bio: 'New bio', gender: Gender.preferNotToSay),
-        ),
-      ).called(1);
+      // Gender is never sent from Edit Profile: it is locked after sign-up.
+      verify(() => update(const ProfileUpdate(bio: 'New bio'))).called(1);
       expect(c.state.saved, isTrue);
       await c.close();
     });

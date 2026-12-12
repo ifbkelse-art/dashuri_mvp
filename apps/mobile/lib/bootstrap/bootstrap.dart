@@ -15,6 +15,12 @@ Future<void> bootstrap() async {
   await runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      // Decoded-photo memory: photos are now decoded at their shown size
+      // (NetworkPhoto), so a smaller in-memory cache holds as many of them
+      // and leaves room on low-memory phones. Files stay cached on disk.
+      PaintingBinding.instance.imageCache
+        ..maximumSize = 300
+        ..maximumSizeBytes = 80 << 20; // 80 MB (Flutter default: 100 MB)
       FlutterError.onError = (details) => logger.error(
         'Flutter error',
         error: details.exception,

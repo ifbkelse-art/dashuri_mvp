@@ -11,6 +11,24 @@ import '../../domain/entities/profile.dart';
 class CreateProfilePage extends StatelessWidget {
   const CreateProfilePage({super.key});
 
+  /// Gender cannot be changed after sign-up (founder, 12 Dec 2026), so the
+  /// choice is confirmed in a popup first.
+  static Future<void> _confirmAndSubmit(
+    BuildContext context,
+    CreateProfileCubit cubit,
+    Gender gender,
+  ) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Confirm your gender',
+      message:
+          'You chose "${gender.label}". Your gender cannot be changed '
+          'after this step.',
+      confirmLabel: 'Confirm',
+    );
+    if (ok) await cubit.submit();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -33,7 +51,9 @@ class CreateProfilePage extends StatelessWidget {
             bottom: PrimaryButton(
               label: 'Continue',
               busy: state.submitting,
-              onPressed: state.canSubmit ? cubit.submit : null,
+              onPressed: state.canSubmit
+                  ? () => _confirmAndSubmit(context, cubit, state.gender!)
+                  : null,
             ),
             children: [
               const SizedBox(height: DashuriTokens.space4),
@@ -82,8 +102,7 @@ class CreateProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: DashuriTokens.space2),
               Text(
-                'This stays private. It helps us keep Dashuri safe and '
-                'relevant for you.',
+                "Choose carefully: you can't change this later.",
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

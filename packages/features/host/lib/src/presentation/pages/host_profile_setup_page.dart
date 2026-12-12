@@ -276,7 +276,7 @@ class _Photos extends StatelessWidget {
       children: [
         for (var i = 0; i < urls.length; i++)
           tile(
-            Image.network(
+            NetworkPhoto(
               urls[i],
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) =>

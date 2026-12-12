@@ -31,6 +31,7 @@ import '../presentation/pages/host_calls_page.dart';
 import '../presentation/pages/host_dashboard_page.dart';
 import '../presentation/pages/host_earnings_page.dart';
 import '../presentation/pages/host_gifts_page.dart';
+import '../presentation/pages/host_inbox_page.dart';
 import '../presentation/pages/host_onboarding_page.dart';
 import '../presentation/pages/host_payout_history_page.dart';
 import '../presentation/pages/host_payout_method_page.dart';
@@ -54,6 +55,7 @@ import '../presentation/pages/verified_host_page.dart';
 /// - [HostModeSwitch]: enables "Switch to customer mode" on H23 (may also be
 ///   passed as route `extra` to [RoutePaths.hostProfileTab]).
 /// - [HostPhotoPicker]: enables "Add photo" on H09.
+/// - [HostChatsTab]: adds the chat inbox to the host Chats tab, beside Calls.
 final class HostRoutes implements TabFeatureRoutes {
   const HostRoutes();
 
@@ -111,10 +113,17 @@ final class HostRoutes implements TabFeatureRoutes {
     ),
     GoRoute(
       path: RoutePaths.hostCalls,
-      builder: (context, state) => BlocProvider(
-        create: (_) => _sl<HostCallsCubit>()..load(),
-        child: const HostCallsPage(),
-      ),
+      builder: (context, state) {
+        final calls = BlocProvider(
+          create: (_) => _sl<HostCallsCubit>()..load(),
+          child: const HostCallsPage(),
+        );
+        // The nav tab is "Chats": chat inbox and call history as two tabs.
+        final chats = _optional<HostChatsTab>();
+        return chats == null
+            ? calls
+            : HostInboxPage(chats: chats.build(context), calls: calls);
+      },
     ),
     GoRoute(
       path: RoutePaths.hostEarnings,

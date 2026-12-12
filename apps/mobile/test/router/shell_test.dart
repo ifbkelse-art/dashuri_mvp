@@ -7,6 +7,7 @@ import 'package:dashuri_mobile/app/router/role_shells.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:feature_auth/feature_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -133,17 +134,17 @@ void main() {
     });
   }
 
-  testWidgets('host shell has Home, Calls, Earnings, Profile', (tester) async {
+  testWidgets('host shell has Home, Chats, Earnings, Profile', (tester) async {
     final router = GoRouter(
       initialLocation: RoutePaths.hostDashboard,
       routes: composeRoutes(const [_ProfileTab(), _HostTabs()]).routes,
     );
     await pumpRouter(tester, router, const Size(390, 844));
     expect(find.text('HOST HOME'), findsOneWidget);
-    for (final label in ['Home', 'Calls', 'Earnings', 'Profile']) {
+    for (final label in ['Home', 'Chats', 'Earnings', 'Profile']) {
       expect(find.text(label), findsWidgets);
     }
-    await tester.tap(find.text('Calls'));
+    await tester.tap(find.text('Chats'));
     await tester.pumpAndSettle();
     expect(find.text('HOST CALLS'), findsOneWidget);
   });
@@ -154,12 +155,51 @@ void main() {
       routes: composeRoutes(const [_ProfileTab(), _HostTabs()]).routes,
     );
     await pumpRouter(tester, router, const Size(390, 844));
-    await tester.tap(find.text('Calls'));
+    await tester.tap(find.text('Chats'));
     await tester.pumpAndSettle();
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
     expect(find.text('HOST HOME'), findsOneWidget);
     expect(find.text('HOST CALLS'), findsNothing);
+  });
+
+  // Android 16 predictive back (targetSdk 36): the system closes the app
+  // unless the framework says it handles Back. Opening another tab builds that
+  // tab's navigator, which reports "cannot pop"; the shell must override it,
+  // because it always handles Back itself (go to the first tab, or ask).
+  testWidgets('shell tells Android it handles Back on every tab', (
+    tester,
+  ) async {
+    final reported = <bool>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          reported.add(call.arguments as bool);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final router = GoRouter(
+      initialLocation: RoutePaths.hostDashboard,
+      routes: composeRoutes(const [_ProfileTab(), _HostTabs()]).routes,
+    );
+    await pumpRouter(tester, router, const Size(390, 844));
+    expect(reported, isNotEmpty);
+    expect(reported.last, isTrue, reason: 'home tab');
+
+    for (final tab in ['Chats', 'Profile', 'Earnings', 'Home']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(reported.last, isTrue, reason: tab);
+    }
   });
 
   testWidgets('back on the first tab asks before leaving the app', (

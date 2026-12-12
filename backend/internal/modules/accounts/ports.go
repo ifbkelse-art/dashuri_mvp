@@ -13,10 +13,13 @@ var (
 	ErrNotFound            = errors.New("accounts: not found")
 	ErrDisplayNameRequired = errors.New("accounts: display name required to create a profile")
 	ErrUnknownCity         = errors.New("accounts: unknown city")
-	ErrPhotoLimit          = errors.New("accounts: photo limit reached")
-	ErrDeclarationLocked   = errors.New("accounts: date of birth already recorded")
-	ErrPendingBalance      = errors.New("accounts: beans held, available or pending payout, or a live call")
-	ErrPhotoNotPending     = errors.New("accounts: photo is not pending review")
+	// ErrGenderLocked: gender is chosen once at sign-up and cannot change
+	// (founder, 12 Dec 2026). Sending the same value again is allowed.
+	ErrGenderLocked      = errors.New("accounts: gender cannot be changed")
+	ErrPhotoLimit        = errors.New("accounts: photo limit reached")
+	ErrDeclarationLocked = errors.New("accounts: date of birth already recorded")
+	ErrPendingBalance    = errors.New("accounts: beans held, available or pending payout, or a live call")
+	ErrPhotoNotPending   = errors.New("accounts: photo is not pending review")
 )
 
 // PendingPhoto is one photo in the moderation queue.

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../domain/entities/reel.dart';
@@ -47,20 +49,57 @@ abstract interface class ReelVideoController implements Listenable {
 
 typedef ReelVideoControllerFactory = ReelVideoController Function(String url);
 
-/// [ReelVideoController] over `video_player` (ExoPlayer on Android).
-final class _PlatformReelVideoController implements ReelVideoController {
-  _PlatformReelVideoController(String url)
-    : _c = VideoPlayerController.networkUrl(
-        Uri.parse(url),
-        // Stops other apps' audio while a reel plays sound.
-        videoPlayerOptions: VideoPlayerOptions(),
-      );
+/// Reel videos kept on the device, so a reel seen again (or preloaded)
+/// plays from disk instead of the network.
+///
+/// Reel URLs are short-lived signed links; files are kept by the link's
+/// path (`reels/<id>/<file>`), which never changes for a published reel.
+abstract final class ReelVideoCache {
+  /// Up to [maxFiles] videos (about 5–10 MB each), each for [keepFor] since
+  /// last use. The oldest are removed first.
+  static const maxFiles = 20;
+  static const keepFor = Duration(days: 3);
 
-  final VideoPlayerController _c;
+  static final CacheManager manager = CacheManager(
+    Config(
+      'dashuri_reels',
+      stalePeriod: keepFor,
+      maxNrOfCacheObjects: maxFiles,
+    ),
+  );
+
+  /// Cache key: the URL without its signature.
+  static String keyFor(String url) {
+    final u = Uri.tryParse(url);
+    if (u == null || !u.hasScheme) return url;
+    return '${u.scheme}://${u.authority}${u.path}';
+  }
+}
+
+/// [ReelVideoController] over `video_player` (ExoPlayer on Android).
+///
+/// Plays from [ReelVideoCache] when the reel is already on the device.
+/// Otherwise an upcoming reel ([downloadFirst]) is downloaded to the cache
+/// and played from disk, while the reel on screen streams at once (never
+/// both, so a reel is not fetched twice).
+final class _PlatformReelVideoController implements ReelVideoController {
+  _PlatformReelVideoController(this._url, {this.downloadFirst = false});
+
+  /// Opens upcoming reels: download to the device, then play from disk.
+  static ReelVideoController warm(String url) =>
+      _PlatformReelVideoController(url, downloadFirst: true);
+
+  final String _url;
+  final bool downloadFirst;
+  VideoPlayerController? _c;
+  final _listeners = <VoidCallback>[];
+  bool _disposed = false;
 
   @override
   ReelVideoState get value {
-    final v = _c.value;
+    final c = _c;
+    if (c == null) return const ReelVideoState();
+    final v = c.value;
     return ReelVideoState(
       initialized: v.isInitialized,
       playing: v.isPlaying,
@@ -75,25 +114,73 @@ final class _PlatformReelVideoController implements ReelVideoController {
   }
 
   @override
-  void addListener(VoidCallback l) => _c.addListener(l);
+  void addListener(VoidCallback l) {
+    _listeners.add(l);
+    _c?.addListener(l);
+  }
+
   @override
-  void removeListener(VoidCallback l) => _c.removeListener(l);
+  void removeListener(VoidCallback l) {
+    _listeners.remove(l);
+    _c?.removeListener(l);
+  }
+
   @override
-  Future<void> initialize() => _c.initialize();
+  Future<void> initialize() async {
+    final key = ReelVideoCache.keyFor(_url);
+    File? file;
+    try {
+      file = (await ReelVideoCache.manager.getFileFromCache(key))?.file;
+      if (file == null && downloadFirst) {
+        file = await ReelVideoCache.manager.getSingleFile(_url, key: key);
+      }
+    } on Object {
+      file = null; // storage or download problem: stream instead
+    }
+    if (_disposed) throw StateError('disposed');
+    final c = file != null
+        ? VideoPlayerController.file(
+            file,
+            videoPlayerOptions: VideoPlayerOptions(),
+          )
+        : VideoPlayerController.networkUrl(
+            Uri.parse(_url),
+            // Stops other apps' audio while a reel plays sound.
+            videoPlayerOptions: VideoPlayerOptions(),
+          );
+    _c = c;
+    _listeners.forEach(c.addListener);
+    try {
+      await c.initialize();
+    } on Object {
+      // A damaged cached file: forget it so the next open streams again.
+      if (file != null) unawaited(ReelVideoCache.manager.removeFile(key));
+      rethrow;
+    }
+  }
+
   @override
-  Future<void> play() => _c.play();
+  Future<void> play() async => _c?.play();
   @override
-  Future<void> pause() => _c.pause();
+  Future<void> pause() async => _c?.pause();
   @override
-  Future<void> setVolume(double volume) => _c.setVolume(volume);
+  Future<void> setVolume(double volume) async => _c?.setVolume(volume);
   @override
-  Future<void> setLooping(bool looping) => _c.setLooping(looping);
+  Future<void> setLooping(bool looping) async => _c?.setLooping(looping);
   @override
-  Future<void> seekTo(Duration position) => _c.seekTo(position);
+  Future<void> seekTo(Duration position) async => _c?.seekTo(position);
   @override
-  Widget view() => VideoPlayer(_c);
+  Widget view() {
+    final c = _c;
+    return c == null ? const SizedBox.shrink() : VideoPlayer(c);
+  }
+
   @override
-  Future<void> dispose() => _c.dispose();
+  Future<void> dispose() async {
+    _disposed = true;
+    _listeners.clear();
+    await _c?.dispose();
+  }
 }
 
 /// Real playback for Reels (progressive MP4 from short-lived R2 URLs).
@@ -111,7 +198,12 @@ final class _PlatformReelVideoController implements ReelVideoController {
 /// [TickerMode] off for the feed).
 final class VideoPlayerReelFactory implements ReelPlayerFactory {
   VideoPlayerReelFactory({ReelVideoControllerFactory? create})
-    : pool = ReelVideoPool(create ?? _PlatformReelVideoController.new);
+    : pool = create != null
+          ? ReelVideoPool(create)
+          : ReelVideoPool(
+              _PlatformReelVideoController.new,
+              createWarm: _PlatformReelVideoController.warm,
+            );
 
   /// The open videos, shared by every reel page.
   final ReelVideoPool pool;
@@ -321,7 +413,7 @@ class _ReelVideoPlayerState extends State<ReelVideoPlayer>
         const ColoredBox(color: Colors.black),
         // The poster stays until the first frame can be shown.
         if (!ready && widget.playback.thumbnailUrl.isNotEmpty)
-          Image.network(
+          NetworkPhoto(
             widget.playback.thumbnailUrl,
             fit: BoxFit.contain,
             gaplessPlayback: true,

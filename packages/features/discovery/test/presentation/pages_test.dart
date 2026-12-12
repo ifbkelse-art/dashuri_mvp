@@ -284,10 +284,38 @@ void main() {
           handle.dispose();
         });
 
+        testWidgets('C07 shows name, age and a gender symbol', (t) async {
+          await pump(
+            t,
+            const HostProfileLoaded((
+              profile: HostProfile(
+                card: HostCard(
+                  userId: 'a',
+                  displayName: 'Host a',
+                  photoUrl: null,
+                  languages: ['hi'],
+                  level: 3,
+                  ratePerMinute: 2400,
+                  availability: 'available',
+                  age: 27,
+                  gender: 'woman',
+                ),
+              ),
+              balance: 12480,
+              approxPaisePerDiamondMilli: 2200,
+            )),
+          );
+          expect(find.text('Host a, 27'), findsOneWidget);
+          expect(find.byIcon(Icons.female_rounded), findsOneWidget);
+          expect(find.textContaining('Woman'), findsNothing);
+          expect(find.bySemanticsLabel('Woman'), findsOneWidget);
+        });
+
         testWidgets('C07 online: call goes to pre-call', (t) async {
           await pump(t, loaded('available'));
           expect(find.text('Online now'), findsOneWidget);
-          expect(find.textContaining('≈ ₹52.80/min'), findsOneWidget);
+          // No rupee estimate on the profile (founder, 12 Dec).
+          expect(find.textContaining('₹'), findsNothing);
           expect(
             find.textContaining('about 5 min of talk time'),
             findsOneWidget,

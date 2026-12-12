@@ -78,11 +78,13 @@ const hostTabs = [
     icon: Icons.home_outlined,
     selectedIcon: Icons.home,
   ),
+  // Chats and the call history (two tabs inside the page), so an online
+  // host can reply to messages while waiting for a call.
   ShellTab(
     path: RoutePaths.hostCalls,
-    label: 'Calls',
-    icon: Icons.videocam_outlined,
-    selectedIcon: Icons.videocam,
+    label: 'Chats',
+    icon: Icons.chat_bubble_outline,
+    selectedIcon: Icons.chat_bubble,
   ),
   ShellTab(
     path: RoutePaths.hostEarnings,
@@ -196,8 +198,12 @@ ComposedRoutes composeRoutes(
     branches: [for (final t in customer) branch(t)],
   );
   final hostShell = StatefulShellRoute.indexedStack(
-    builder: (context, state, shell) =>
-        RoleShell(tabs: host, shell: shell, location: state.uri.path),
+    builder: (context, state, shell) => RoleShell(
+      tabs: host,
+      shell: shell,
+      location: state.uri.path,
+      unreadChats: unreadChats,
+    ),
     branches: [for (final t in host) branch(t)],
   );
 
@@ -260,8 +266,7 @@ class _RoleShellState extends State<RoleShell> with WidgetsBindingObserver {
   UnreadChatsCubit? _unread;
   bool _exitDialogOpen = false;
 
-  bool get _hasChatsTab =>
-      widget.tabs.any((t) => t.path == RoutePaths.conversations);
+  bool get _hasChatsTab => widget.tabs.any((t) => _isChatsTab(t.path));
 
   @override
   void initState() {
@@ -294,7 +299,7 @@ class _RoleShellState extends State<RoleShell> with WidgetsBindingObserver {
             icon: t.icon,
             selectedIcon: t.selectedIcon,
             label: t.label,
-            badgeCount: t.path == RoutePaths.conversations ? chatsBadge : 0,
+            badgeCount: _isChatsTab(t.path) ? chatsBadge : 0,
           ),
       ],
       selectedIndex: widget.shell.currentIndex,
@@ -326,13 +331,28 @@ class _RoleShellState extends State<RoleShell> with WidgetsBindingObserver {
           unawaited(_confirmExit());
         }
       },
-      child: unread == null
-          ? shellFor(0)
-          : BlocBuilder<UnreadChatsCubit, int>(
-              bloc: unread,
-              builder: (context, count) => shellFor(count),
-            ),
+      child: NotificationListener<NavigationNotification>(
+        onNotification: _keepBackHandled,
+        child: unread == null
+            ? shellFor(0)
+            : BlocBuilder<UnreadChatsCubit, int>(
+                bloc: unread,
+                builder: (context, count) => shellFor(count),
+              ),
+      ),
     );
+  }
+
+  /// With predictive back (Android 16, targetSdk 36) the system closes the app
+  /// on Back unless the framework says it handles Back. Each tab has its own
+  /// navigator, and a tab at its root reports "cannot pop", which would reach
+  /// the platform and close the app from Reels, Chats, Wallet or Profile. The
+  /// shell always handles Back itself (first tab, or the exit dialog), so it
+  /// reports "handled" instead.
+  bool _keepBackHandled(NavigationNotification notification) {
+    if (notification.canHandlePop) return false;
+    const NavigationNotification(canHandlePop: true).dispatch(context);
+    return true;
   }
 }
 
@@ -354,6 +374,10 @@ extension on _RoleShellState {
 /// Closes the app (Android). Replaceable in tests.
 @visibleForTesting
 Future<void> Function() exitApp = SystemNavigator.pop;
+
+/// The customer Chats tab, or the host Chats tab (Chats + Calls).
+bool _isChatsTab(String path) =>
+    path == RoutePaths.conversations || path == RoutePaths.hostCalls;
 
 bool _isReelsFeed(String tabPath, String? location) =>
     (tabPath == RoutePaths.reels || tabPath == RoutePaths.hostReels) &&

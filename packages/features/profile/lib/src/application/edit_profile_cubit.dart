@@ -43,9 +43,6 @@ class EditProfileCubit extends Cubit<EditProfileState> {
 
   void bioChanged(String v) => emit(state.copyWith(bio: v, clearSave: true));
 
-  void genderChanged(Gender g) =>
-      emit(state.copyWith(gender: g, clearSave: true));
-
   void toggleLanguage(String code) {
     final next = [...state.languages];
     next.contains(code) ? next.remove(code) : next.add(code);
@@ -65,7 +62,6 @@ class EditProfileCubit extends Cubit<EditProfileState> {
         languages: _sameLanguages(state.languages, original.languages)
             ? null
             : state.languages,
-        gender: state.gender == original.gender ? null : state.gender,
       ),
     );
     if (isClosed) return;

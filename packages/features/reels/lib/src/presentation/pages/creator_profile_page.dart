@@ -355,7 +355,7 @@ class _Tile extends StatelessWidget {
           children: [
             const ColoredBox(color: DashuriTokens.neutral800),
             if (thumb != null)
-              Image.network(
+              NetworkPhoto(
                 thumb,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),

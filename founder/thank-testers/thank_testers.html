@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0}
+  body{width:1080px;height:1920px;overflow:hidden;
+    background:
+      radial-gradient(900px 700px at 50% 30%, rgba(233,201,140,.16), transparent 70%),
+      radial-gradient(1200px 900px at 50% 110%, rgba(0,0,0,.45), transparent 70%),
+      linear-gradient(170deg,#8A2447 0%,#761C3B 45%,#4E1026 100%);
+    color:#F7F3EE;font-family:"Avenir Next","Helvetica Neue",sans-serif;position:relative}
+  .serif{font-family:"Didot","Bodoni 72","Playfair Display",Georgia,serif}
+  .frame{position:absolute;inset:48px;border:2px solid rgba(233,201,140,.45);border-radius:36px}
+  .frame2{position:absolute;inset:62px;border:1px solid rgba(233,201,140,.2);border-radius:28px}
+  .wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:130px 120px 170px;box-sizing:border-box}
+  .logo{width:200px;height:200px;border-radius:52px;background:#761C3B;
+    box-shadow:0 0 0 2px rgba(233,201,140,.55),0 30px 60px rgba(0,0,0,.35);position:relative}
+  .logo .d{position:absolute;left:0;right:0;top:22px;font-size:150px;line-height:1;color:#FFF}
+  .logo svg{position:absolute;right:20px;top:20px}
+  .brand{margin-top:34px;letter-spacing:.42em;font-size:30px;font-weight:600;color:#E9C98C;padding-left:.42em}
+  .thank{margin-top:60px;font-size:170px;line-height:.92;font-weight:400}
+  .thank i{font-style:italic;color:#E9C98C}
+  .to{margin-top:36px;font-size:40px;font-weight:500;letter-spacing:.02em;color:#F6E7D6}
+  .badge{margin-top:44px;display:flex;align-items:center;gap:34px}
+  .badge .num{font-size:170px;line-height:.8;color:#E9C98C}
+  .badge .lbl{text-align:left;font-size:36px;line-height:1.25;font-weight:600;letter-spacing:.12em;color:#F7F3EE}
+  .rule{width:160px;height:2px;background:linear-gradient(90deg,transparent,#E9C98C,transparent);margin:44px auto 0}
+  .body{margin-top:40px;font-size:36px;line-height:1.55;color:#F3E6DA;max-width:800px}
+  .body b{color:#FFF;font-weight:600}
+  .prod{margin-top:44px;padding:28px 60px;border:2px solid #E9C98C;border-radius:32px;background:rgba(233,201,140,.12);font-size:34px;line-height:1.35;font-weight:500;color:#F7F3EE}
+  .prod span{display:block;margin-top:6px;font-size:52px;font-weight:400;color:#E9C98C;font-family:"Didot","Bodoni 72",Georgia,serif}
+  .sign{margin-top:auto;text-align:center}
+  .sign .with{font-size:34px;letter-spacing:.06em;color:#E3CDBB}
+  .sign .team{margin-top:10px;font-size:80px;font-style:italic;color:#E9C98C}
+  .site{position:absolute;bottom:110px;left:0;right:0;text-align:center;font-size:28px;letter-spacing:.3em;color:rgba(247,243,238,.7);padding-left:.3em}
+  .spark{position:absolute}
+</style></head>
+<body>
+  <div class="frame"></div><div class="frame2"></div>
+
+  <!-- scattered gold sparkles -->
+  <svg class="spark" style="left:150px;top:640px" width="46" height="46" viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z" fill="#E9C98C"/></svg>
+  <svg class="spark" style="right:150px;top:560px" width="30" height="30" viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z" fill="#E9C98C" opacity=".8"/></svg>
+  <svg class="spark" style="right:190px;top:1020px" width="40" height="40" viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z" fill="#E9C98C" opacity=".7"/></svg>
+
+  <div class="wrap">
+    <div class="logo">
+      <div class="d serif">D</div>
+      <svg width="38" height="38" viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z" fill="#E9C98C"/></svg>
+    </div>
+    <div class="brand">DASHURI</div>
+
+    <div class="thank serif">Thank<br><i>you</i></div>
+    <div class="to">to our Closed Testing family</div>
+
+    <div class="badge">
+      <div class="num serif">14</div>
+      <div class="lbl">DAYS OF<br>TESTING<br>TOGETHER</div>
+    </div>
+
+    <div class="rule"></div>
+
+    <div class="body">You installed it early, tried every screen and told us what broke. <b>Every note you sent made Dashuri better</b> for everyone who comes next.</div>
+
+    <div class="prod">Because of you, Dashuri is now<span>in Production</span></div>
+  <div class="sign">
+      <div class="with">With gratitude,</div>
+      <div class="team serif">The Dashuri Team</div>
+    </div>
+  </div>
+
+  <div class="site">DASHURI.IN</div>
+</body></html>

@@ -66,10 +66,6 @@ class _Loaded extends StatelessWidget {
         ),
         const SizedBox(height: DashuriTokens.space4),
         _DiamondBreakdown(summary: state.summary),
-        if (state.isHost) ...[
-          const SizedBox(height: DashuriTokens.space4),
-          _BeansCard(summary: state.summary),
-        ],
         if (onGiftsSent != null) ...[
           const SizedBox(height: DashuriTokens.space2),
           ListTile(
@@ -206,13 +202,11 @@ class _Cell extends StatelessWidget {
     required this.label,
     required this.amount,
     required this.note,
-    this.beans = false,
   });
 
   final String label;
   final int amount;
   final String? note;
-  final bool beans;
 
   @override
   Widget build(BuildContext context) {
@@ -233,9 +227,7 @@ class _Cell extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: beans
-              ? CurrencyAmount.beans(amount)
-              : CurrencyAmount.diamonds(amount),
+          child: CurrencyAmount.diamonds(amount),
         ),
         if (note != null) ...[
           const SizedBox(height: 4),
@@ -302,55 +294,3 @@ class _DiamondBreakdown extends StatelessWidget {
   }
 }
 
-class _BeansCard extends StatelessWidget {
-  const _BeansCard({required this.summary});
-
-  final WalletSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return _Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Host earnings', style: theme.textTheme.titleMedium),
-          const SizedBox(height: DashuriTokens.space3),
-          Wrap(
-            spacing: DashuriTokens.space6,
-            runSpacing: DashuriTokens.space3,
-            children: [
-              _Cell(
-                label: 'Available',
-                amount: summary.beansAvailable,
-                note: null,
-                beans: true,
-              ),
-              _Cell(
-                label: 'On hold',
-                amount: summary.beansOnHold,
-                note: '7-day hold',
-                beans: true,
-              ),
-              if (summary.beansPendingPayout > 0)
-                _Cell(
-                  label: 'Pending payout',
-                  amount: summary.beansPendingPayout,
-                  note: null,
-                  beans: true,
-                ),
-            ],
-          ),
-          const SizedBox(height: DashuriTokens.space2),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => context.push(RoutePaths.hostEarnings),
-              child: const Text('View earnings'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

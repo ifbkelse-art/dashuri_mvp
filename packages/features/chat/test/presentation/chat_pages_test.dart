@@ -4,6 +4,7 @@ import 'package:feature_chat/feature_chat.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/fixtures.dart';
@@ -273,6 +274,43 @@ void main() {
         expect(find.text('route:/hosts/peer/call'), findsOneWidget);
       });
 
+      testWidgets('Host Mode: no video-call buttons in a chat', (tester) async {
+        GetIt.instance.registerSingleton<ExperienceController>(
+          const _HostMode(),
+        );
+        addTearDown(() => GetIt.instance.unregister<ExperienceController>());
+        for (final status in [
+          ConversationStatus.ready,
+          ConversationStatus.restricted,
+        ]) {
+          final c = convCubit(
+            ConversationState(
+              status: status,
+              peerUserId: 'peer',
+              peerName: 'Naina',
+            ),
+          );
+          await pumpPage(
+            tester,
+            BlocProvider<ConversationCubit>.value(
+              value: c,
+              child: const ConversationPage(),
+            ),
+            size: size,
+          );
+          expect(find.byTooltip('Video call'), findsNothing, reason: '$status');
+          expect(find.text('Call instead'), findsNothing, reason: '$status');
+          expect(find.byTooltip('More'), findsOneWidget, reason: '$status');
+        }
+        expect(
+          find.text(
+            'Naina only accepts messages from people they have had a video '
+            'call with.',
+          ),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('CH02 error state retries; new route is replaced', (
         tester,
       ) async {
@@ -322,4 +360,33 @@ void main() {
       });
     });
   }
+}
+
+/// An experience controller fixed in Host Mode.
+final class _HostMode implements ExperienceController {
+  const _HostMode();
+
+  @override
+  ExperienceMode get effectiveMode => ExperienceMode.host;
+
+  @override
+  ExperienceMode? get mode => ExperienceMode.host;
+
+  @override
+  bool get hostModeAvailable => true;
+
+  @override
+  bool get isLoaded => true;
+
+  @override
+  bool get permissionsPrimerDone => true;
+
+  @override
+  Stream<void> get changes => const Stream.empty();
+
+  @override
+  Future<void> completePermissionsPrimer() async {}
+
+  @override
+  Future<void> setMode(ExperienceMode mode) async {}
 }

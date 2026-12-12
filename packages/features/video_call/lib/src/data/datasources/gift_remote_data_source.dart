@@ -12,6 +12,7 @@ class GiftRemoteDataSource {
 
   Future<Result<List<Gift>>> catalogue() => _api.get(
     '/v1/gifts/catalogue',
+    cacheFor: const Duration(minutes: 30),
     decode: objectDecoder(giftCatalogueFromJson),
   );
 

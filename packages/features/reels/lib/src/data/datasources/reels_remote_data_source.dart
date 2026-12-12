@@ -15,8 +15,11 @@ final class ReelsRemoteDataSource implements ReelsRepository {
   static String _e(String s) => Uri.encodeComponent(s);
 
   @override
-  Future<Result<ReelsConfig>> config() =>
-      _api.get('/v1/reels/config', decode: objectDecoder(reelsConfigFromJson));
+  Future<Result<ReelsConfig>> config() => _api.get(
+    '/v1/reels/config',
+    cacheFor: const Duration(minutes: 10),
+    decode: objectDecoder(reelsConfigFromJson),
+  );
 
   @override
   Future<Result<Page<Reel>>> feed(

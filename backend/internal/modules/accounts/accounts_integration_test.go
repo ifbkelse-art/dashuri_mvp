@@ -75,6 +75,13 @@ func TestProfileLifecycleAndMe(t *testing.T) {
 		strings.Join(prof.Languages, ",") != "hi,en" || prof.Level != 1 {
 		t.Fatalf("profile: %+v", prof)
 	}
+	// Gender is locked after sign-up; resending the same value is fine.
+	if _, err := s.UpdateMyProfile(ctx, p, decode[accounts.UpdateProfileRequest](t, `{"gender":"man"}`)); rule(err) != "gender_locked" {
+		t.Fatalf("want gender_locked, got %v", err)
+	}
+	if prof, err = s.UpdateMyProfile(ctx, p, decode[accounts.UpdateProfileRequest](t, `{"gender":"woman"}`)); err != nil || *prof.Gender != "woman" {
+		t.Fatalf("same gender: %+v %v", prof, err)
+	}
 	// Clear city with null, keep the rest.
 	prof, err = s.UpdateMyProfile(ctx, p, decode[accounts.UpdateProfileRequest](t, `{"city_id":null}`))
 	if err != nil || prof.City != nil || prof.Bio == nil || *prof.Bio != "Love music" {

@@ -86,6 +86,24 @@ void main() {
     );
   });
 
+  test('gender symbol', () {
+    HostCard h(String? gender) => HostCard(
+      userId: 'x',
+      displayName: 'X',
+      photoUrl: null,
+      languages: const [],
+      level: 1,
+      ratePerMinute: 600,
+      availability: 'available',
+      gender: gender,
+    );
+    expect(hostGenderSymbol(h('woman'))?.icon, Icons.female_rounded);
+    expect(hostGenderSymbol(h('man'))?.icon, Icons.male_rounded);
+    expect(hostGenderSymbol(h('non_binary')), isNull);
+    expect(hostGenderSymbol(h('prefer_not_to_say')), isNull);
+    expect(hostGenderSymbol(h(null)), isNull);
+  });
+
   testWidgets('grid card shows the photo age, never "live"', (t) async {
     await pumpPage(
       t,
@@ -103,6 +121,67 @@ void main() {
       findsNothing,
     );
     expect(find.bySemanticsLabel(RegExp('has a recent photo')), findsOneWidget);
+  });
+
+  testWidgets('card photo is not a separate tap target', (t) async {
+    var cardTaps = 0;
+    await pumpPage(
+      t,
+      Scaffold(
+        body: SizedBox(
+          width: 180,
+          height: 260,
+          child: HostGridCard(host: _withPhoto(), onTap: () => cardTaps++),
+        ),
+      ),
+    );
+    await t.tap(find.byType(ArrivalPhotoInset));
+    await t.pumpAndSettle();
+    expect(cardTaps, 1);
+    expect(find.byType(ArrivalPhotoViewer), findsNothing);
+  });
+
+  testWidgets('profile: tapping the recent photo opens it full size', (
+    t,
+  ) async {
+    final c = _Profile();
+    when(() => c.state).thenReturn(
+      HostProfileLoaded((
+        profile: HostProfile(card: _withPhoto(), bio: null),
+        balance: 1000,
+        approxPaisePerDiamondMilli: null,
+      )),
+    );
+    when(() => c.load(any())).thenAnswer((_) async {});
+    await pumpPage(
+      t,
+      BlocProvider<HostProfileCubit>.value(
+        value: c,
+        child: const HostProfilePage(userId: 'a'),
+      ),
+    );
+    await t.scrollUntilVisible(
+      find.byKey(const Key('arrival-photo-open')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await t.tap(find.byKey(const Key('arrival-photo-open')));
+    await t.pumpAndSettle();
+    expect(find.byType(ArrivalPhotoViewer), findsOneWidget);
+    expect(find.byKey(const Key('arrival-photo-full')), findsOneWidget);
+    expect(
+      find.textContaining('Taken in the app when they came online'),
+      findsWidgets,
+    );
+    expect(
+      find.textContaining(RegExp(r'\blive\b', caseSensitive: false)),
+      findsNothing,
+    );
+
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(find.byType(ArrivalPhotoViewer), findsNothing);
+    expect(find.text('Recent photo'), findsOneWidget);
   });
 
   testWidgets('profile: recent photo with timestamp and a report link', (

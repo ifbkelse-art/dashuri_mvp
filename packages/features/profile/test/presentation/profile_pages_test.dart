@@ -110,7 +110,7 @@ void main() {
           : const BusinessRuleFailure(code: 'profile_text_rejected'),
     );
 
-    testResponsive('form shows fields, languages, private gender and city', (
+    testResponsive('form shows fields, languages, locked gender and city', (
       tester,
       size,
       scale,
@@ -133,7 +133,10 @@ void main() {
       await tester.pump();
       expect(find.text('Display name'), findsOneWidget);
       expect(find.text('Hindi'), findsOneWidget);
-      expect(find.text('Gender · private'), findsOneWidget);
+      expect(find.text('Gender'), findsOneWidget);
+      expect(find.text('Man'), findsOneWidget);
+      expect(find.byType(DropdownButtonFormField<Gender>), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
       expect(find.text('Pune'), findsOneWidget);
       expect(
         find.textContaining('Photo upload is not available'),
@@ -209,6 +212,41 @@ void main() {
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
+    });
+
+    testWidgets('Continue asks to confirm the gender first', (tester) async {
+      final cubit = MockCreateProfileCubit();
+      when(cubit.submit).thenAnswer((_) async {});
+      whenListen(
+        cubit,
+        const Stream<CreateProfileState>.empty(),
+        initialState: const CreateProfileState(
+          name: 'Arjun',
+          gender: Gender.man,
+        ),
+      );
+      await pumpPage(
+        tester,
+        BlocProvider<CreateProfileCubit>.value(
+          value: cubit,
+          child: const CreateProfilePage(),
+        ),
+      );
+      expect(find.textContaining("can't change this later"), findsOneWidget);
+      await tapVisible(tester, find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm your gender'), findsOneWidget);
+      expect(find.textContaining('"Man"'), findsOneWidget);
+      // Cancel: nothing is saved.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      verifyNever(cubit.submit);
+      // Confirm: the profile is saved.
+      await tapVisible(tester, find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      verify(cubit.submit).called(1);
     });
 
     testWidgets('rejected name is shown inline', (tester) async {

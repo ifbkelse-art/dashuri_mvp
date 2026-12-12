@@ -5,6 +5,7 @@ library;
 export 'src/components/core_widgets.dart';
 export 'src/components/currency_icons.dart';
 export 'src/components/formatting.dart';
+export 'src/components/network_photo.dart';
 export 'src/components/state_views.dart';
 export 'src/components/widgets.dart';
 export 'src/responsive/adaptive_shell.dart';

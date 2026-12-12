@@ -172,6 +172,8 @@ func (s *Service) UpdateMyProfile(ctx context.Context, p auth.Principal, in Upda
 		return Profile{}, validationError(map[string]string{"display_name": "required"})
 	case errors.Is(err, ErrUnknownCity):
 		return Profile{}, validationError(map[string]string{"city_id": "unknown_city"})
+	case errors.Is(err, ErrGenderLocked):
+		return Profile{}, apperr.BusinessRule("gender_locked", "gender is set at sign-up and cannot be changed")
 	case err != nil:
 		return Profile{}, internal(err)
 	}

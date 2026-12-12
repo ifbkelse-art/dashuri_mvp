@@ -1,7 +1,9 @@
+import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 
 import '../../application/conversation_cubit.dart';
 import '../widgets/chat_format.dart';
@@ -25,6 +27,14 @@ class ConversationPage extends StatefulWidget {
 
   @override
   State<ConversationPage> createState() => _ConversationPageState();
+}
+
+/// False in Host Mode: hosts receive calls, they don't place them, so the
+/// chat shows no video-call buttons there.
+bool chatCanStartCalls() {
+  final sl = GetIt.instance;
+  if (!sl.isRegistered<ExperienceController>()) return true;
+  return sl<ExperienceController>().effectiveMode != ExperienceMode.host;
 }
 
 class _ConversationPageState extends State<ConversationPage> {
@@ -71,6 +81,7 @@ class _ConversationPageState extends State<ConversationPage> {
         final cubit = context.read<ConversationCubit>();
         final name = state.peerName ?? 'Conversation';
         final peer = state.peerUserId;
+        final canCall = peer != null && chatCanStartCalls();
         return Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: !widget.embedded,
@@ -95,13 +106,16 @@ class _ConversationPageState extends State<ConversationPage> {
             ),
             actions: [
               if (peer != null) ...[
-                IconButton(
-                  tooltip: 'Video call',
-                  icon: const Icon(Icons.videocam_outlined),
-                  onPressed: () => context.push(
-                    RoutePaths.withParams(RoutePaths.preCall, {'userId': peer}),
+                if (canCall)
+                  IconButton(
+                    tooltip: 'Video call',
+                    icon: const Icon(Icons.videocam_outlined),
+                    onPressed: () => context.push(
+                      RoutePaths.withParams(RoutePaths.preCall, {
+                        'userId': peer,
+                      }),
+                    ),
                   ),
-                ),
                 PopupMenuButton<String>(
                   tooltip: 'More',
                   onSelected: (v) => context.push(
@@ -135,7 +149,7 @@ class _ConversationPageState extends State<ConversationPage> {
                 ConversationStatus.restricted => _Restricted(
                   name: name,
                   photoUrl: state.peerPhotoUrl,
-                  onCall: peer == null
+                  onCall: !canCall
                       ? null
                       : () => context.push(
                           RoutePaths.withParams(RoutePaths.preCall, {
@@ -257,9 +271,13 @@ class _Restricted extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '$name only accepts messages from people they have '
-                                  'had a video call with. Start a video call first; after '
-                                  "that, you'll be able to message each other.",
+                                  onCall == null
+                                      ? '$name only accepts messages from '
+                                            'people they have had a video call '
+                                            'with.'
+                                      : '$name only accepts messages from people they have '
+                                            'had a video call with. Start a video call first; after '
+                                            "that, you'll be able to message each other.",
                                   style: theme.textTheme.bodySmall,
                                 ),
                               ],
@@ -267,12 +285,14 @@ class _Restricted extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: DashuriTokens.space4),
-                      PrimaryButton(
-                        label: 'Call instead',
-                        icon: Icons.videocam_outlined,
-                        onPressed: onCall,
-                      ),
+                      if (onCall != null) ...[
+                        const SizedBox(height: DashuriTokens.space4),
+                        PrimaryButton(
+                          label: 'Call instead',
+                          icon: Icons.videocam_outlined,
+                          onPressed: onCall,
+                        ),
+                      ],
                     ],
                   ),
                 ),

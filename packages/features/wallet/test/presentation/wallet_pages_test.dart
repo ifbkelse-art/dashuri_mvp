@@ -48,7 +48,7 @@ void main() {
   for (final size in [phone, tablet]) {
     group('at ${size.width.toInt()}x${size.height.toInt()}', () {
       testWidgets(
-        'W01 shows balances, reserved, Beans for hosts and activity',
+        'W01 shows balances, reserved and activity, never host earnings',
         (tester) async {
           final cubit = _WalletCubit();
           when(() => cubit.state).thenReturn(
@@ -68,7 +68,9 @@ void main() {
           );
           expect(find.text('10,580'), findsOneWidget);
           expect(find.text('Reserved for a call in progress'), findsOneWidget);
-          expect(find.text('Host earnings'), findsOneWidget);
+          // Host earnings live in Host Mode (Earnings tab), not here.
+          expect(find.text('Host earnings'), findsNothing);
+          expect(find.text('View earnings'), findsNothing);
           expect(find.text('Video call'), findsOneWidget);
           expect(find.text('+54,000'), findsOneWidget);
           expect(tester.takeException(), isNull);

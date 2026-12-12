@@ -19,6 +19,8 @@ class PurchasesRemoteDataSource {
 
   Future<Result<PackageCatalogue>> catalogue() => _api.get(
     '/v1/purchases/packages',
+    // Same list for everyone; changes rarely. A purchase drops it.
+    cacheFor: const Duration(minutes: 30),
     decode: objectDecoder(packageCatalogueFromJson),
   );
 

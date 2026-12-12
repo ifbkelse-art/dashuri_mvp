@@ -65,6 +65,7 @@ final class HostCard extends Equatable {
     required this.availability,
     this.city,
     this.age,
+    this.gender,
     this.isVerified = false,
     this.arrivalPhoto,
   });
@@ -83,7 +84,13 @@ final class HostCard extends Equatable {
   /// `available`, `busy` or `offline`.
   final String availability;
   final City? city;
+
+  /// From the date of birth given at the 18+ check (self-declared).
   final int? age;
+
+  /// `man`, `woman` or `non_binary` as set on the host's profile; null when
+  /// unset or "prefer not to say".
+  final String? gender;
   final bool isVerified;
 
   /// Optional photo from the current online session (null when none).
@@ -102,6 +109,7 @@ final class HostCard extends Equatable {
     availability,
     city,
     age,
+    gender,
     isVerified,
     arrivalPhoto,
   ];

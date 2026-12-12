@@ -174,6 +174,33 @@ void main() {
       });
     }
 
+    testWidgets('host Chats tab: Chats first, then Calls', (tester) async {
+      sl.registerSingleton<HostChatsTab>(
+        HostChatsTab((_) => const Center(child: Text('CHAT INBOX'))),
+      );
+      DashuriText.useGoogleFonts = false;
+      const r = HostRoutes();
+      final router = GoRouter(
+        initialLocation: RoutePaths.hostCalls,
+        routes: [...r.tabRoutes, ...r.routes],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: DashuriTheme.light(), routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(HostInboxPage), findsOneWidget);
+      expect(find.widgetWithText(Tab, 'Chats'), findsOneWidget);
+      expect(find.widgetWithText(Tab, 'Calls'), findsOneWidget);
+      expect(find.text('CHAT INBOX'), findsOneWidget);
+      expect(find.byType(HostCallsPage), findsNothing);
+
+      await tester.tap(find.widgetWithText(Tab, 'Calls'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HostCallsPage), findsOneWidget);
+      expect(find.text('CHAT INBOX'), findsNothing);
+    });
+
     test('mode switch callback is the registered one', () async {
       await sl<HostModeSwitch>().switchToCustomer();
       expect(switched, isTrue);

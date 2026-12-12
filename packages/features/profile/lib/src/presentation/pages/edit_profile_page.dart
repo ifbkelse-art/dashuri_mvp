@@ -8,7 +8,8 @@ import '../../application/edit_profile_cubit.dart';
 import '../../application/profile_failure.dart';
 import '../../domain/entities/profile.dart';
 
-/// S02 edit profile: photo, display name, bio, languages, gender (private)
+/// S02 edit profile: photo, display name, bio, languages, gender (read-only:
+/// set once at sign-up, founder 12 Dec 2026)
 /// and city. Contact details in text are rejected inline.
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -205,20 +206,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ],
         ),
         const SizedBox(height: DashuriTokens.space5),
-        DropdownButtonFormField<Gender>(
-          initialValue: state.gender,
-          isExpanded: true,
+        // Gender is chosen once at sign-up and cannot be changed.
+        InputDecorator(
+          key: const Key('profile-gender-locked'),
           decoration: const InputDecoration(
-            labelText: 'Gender · private',
-            helperText: 'Never shown on your profile.',
+            labelText: 'Gender',
+            helperText: 'Set when you signed up. It cannot be changed.',
+            helperMaxLines: 2,
+            suffixIcon: Icon(Icons.lock_outline),
+            enabled: false,
           ),
-          items: [
-            for (final g in Gender.values)
-              DropdownMenuItem(value: g, child: Text(g.label)),
-          ],
-          onChanged: (g) {
-            if (g != null) cubit.genderChanged(g);
-          },
+          child: Text(state.gender?.label ?? 'Not set'),
         ),
         const SizedBox(height: DashuriTokens.space4),
         SettingsGroup(

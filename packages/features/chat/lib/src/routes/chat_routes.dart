@@ -68,6 +68,19 @@ InCallChatController openInCallChat(
   peerName: peerName,
 );
 
+/// The chat inbox (CH01) with its own cubit: the customer Chats tab, and the
+/// Chats tab inside the host's Chats tab (the app registers it for the host
+/// feature).
+Widget buildChatInbox() => BlocProvider(
+  create: (_) => GetIt.instance<ConversationsCubit>()..load(),
+  child: ConversationsPage(
+    conversationBuilder: (context, c) => BlocProvider(
+      create: (_) => _conversationCubit(conversationId: c.id, known: c),
+      child: const ConversationPage(embedded: true),
+    ),
+  ),
+);
+
 /// Chat routes. [tabRoutes] is the CH01 inbox tab; [routes] holds the
 /// conversation (CH02/CH04/CH05). `/messages/new?peerUserId=&name=` starts a
 /// conversation and then replaces the route with the real id.
@@ -78,15 +91,7 @@ final class ChatRoutes implements TabFeatureRoutes {
   List<RouteBase> get tabRoutes => [
     GoRoute(
       path: RoutePaths.conversations,
-      builder: (context, state) => BlocProvider(
-        create: (_) => GetIt.instance<ConversationsCubit>()..load(),
-        child: ConversationsPage(
-          conversationBuilder: (context, c) => BlocProvider(
-            create: (_) => _conversationCubit(conversationId: c.id, known: c),
-            child: const ConversationPage(embedded: true),
-          ),
-        ),
-      ),
+      builder: (context, state) => buildChatInbox(),
     ),
   ];
 

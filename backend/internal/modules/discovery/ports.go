@@ -21,7 +21,8 @@ type HostRow struct {
 	RatePerMinute int64
 	KYCApproved   bool
 	Verified      bool       // ACTIVE Verified Host (hosting.hosts.verification_status = verified)
-	VerifiedDOB   *time.Time // only when age_method = kyc_verified
+	DOB           *time.Time // date of birth from the 18+ check (self-declared, or KYC)
+	Gender        *string    // man | woman | non_binary; nil when unset or "prefer not to say"
 	LifetimeXP    int64
 	Online        bool // is_available with a heartbeat in the last 90 s
 	Busy          bool // in a live call

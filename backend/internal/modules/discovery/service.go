@@ -194,10 +194,11 @@ func (s *Service) card(h HostRow, photos map[string]string) HostCard {
 			c.PhotoUrl = &u
 		}
 	}
-	if h.VerifiedDOB != nil {
-		age := ageOn(*h.VerifiedDOB, s.deps.Clock.Now())
+	if h.DOB != nil {
+		age := ageOn(*h.DOB, s.deps.Clock.Now())
 		c.Age = &age
 	}
+	c.Gender = h.Gender
 	return c
 }
 

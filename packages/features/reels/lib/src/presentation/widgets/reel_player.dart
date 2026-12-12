@@ -58,7 +58,7 @@ class ReelPosterView extends StatelessWidget {
       children: [
         const ColoredBox(color: DashuriTokens.neutral900),
         if (url != null)
-          Image.network(
+          NetworkPhoto(
             url,
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),

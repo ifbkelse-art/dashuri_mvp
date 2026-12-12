@@ -56,7 +56,7 @@ func TestDiscoveryFiltersBlocksAndPagination(t *testing.T) {
 		return id
 	}
 	a := mk("A", 1200, true, []string{"hi"}, nil)
-	mk("B", 600, true, []string{"en"}, &pune)
+	b := mk("B", 600, true, []string{"en"}, &pune)
 	off := mk("C-offline", 900, false, []string{"hi"}, nil)
 	blockedByMe := mk("D-blocked", 900, true, []string{"hi"}, nil)
 	blocksMe := mk("E-blocks-me", 900, true, []string{"hi"}, nil)
@@ -65,7 +65,14 @@ func TestDiscoveryFiltersBlocksAndPagination(t *testing.T) {
 	identitytest.Block(t, admin, blocksMe, viewer)
 	identitytest.Call(t, admin, pgtest.NewUser(t, admin, true), busy, "active", 0, 0)
 	identitytest.XP(t, admin, a, 50000) // A ranks above B on level
-	if _, err := admin.Exec(ctx, `update identity.accounts set age_method = 'kyc_verified', date_of_birth = '1998-06-15' where id = $1`, a); err != nil {
+	// Self-declared at the 18+ check (no ID is collected): age is still shown.
+	if _, err := admin.Exec(ctx, `update identity.accounts set age_method = 'self_declared', date_of_birth = '1998-06-15' where id = $1`, a); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, `update identity.profiles set gender = 'woman' where user_id = $1`, a); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, `update identity.profiles set gender = 'prefer_not_to_say' where user_id = $1`, b); err != nil {
 		t.Fatal(err)
 	}
 
@@ -114,6 +121,14 @@ func TestDiscoveryFiltersBlocksAndPagination(t *testing.T) {
 			// "hosting KYC approved": A is KYC-approved but not verified.
 			if c.Availability != "available" || c.Level != 3 || c.Age == nil || *c.Age < 27 || c.IsVerified {
 				t.Fatalf("A card: %+v", c)
+			}
+			if c.Gender == nil || *c.Gender != "woman" {
+				t.Fatalf("A gender: %v", c.Gender)
+			}
+		case b:
+			// "Prefer not to say" is never shown.
+			if c.Gender != nil {
+				t.Fatalf("B gender: %v", *c.Gender)
 			}
 		case busy:
 			if c.Availability != "busy" {

@@ -63,6 +63,7 @@ export 'src/presentation/pages/host_calls_page.dart';
 export 'src/presentation/pages/host_dashboard_page.dart';
 export 'src/presentation/pages/host_earnings_page.dart';
 export 'src/presentation/pages/host_gifts_page.dart';
+export 'src/presentation/pages/host_inbox_page.dart';
 export 'src/presentation/pages/host_onboarding_page.dart';
 export 'src/presentation/pages/host_payout_history_page.dart';
 export 'src/presentation/pages/host_payout_method_page.dart';

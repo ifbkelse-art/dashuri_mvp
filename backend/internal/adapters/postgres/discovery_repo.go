@@ -49,7 +49,8 @@ func idHostCandidates(where string, arrival bool) string {
 	         order by ph.position, ph.created_at limit 1) as photo,
 	       c.id as city_id, c.name as city_name, c.state as city_state,
 	       h.rate_per_minute, h.kyc_state = 'approved' as kyc, h.verification_status = 'verified' as verified,
-	       case when a.age_method = 'kyc_verified' then a.date_of_birth end as dob,
+	       a.date_of_birth as dob,
+	       case when p.gender in ('man','woman','non_binary') then p.gender end as gender,
 	       %s as xp,
 	       (h.is_available and h.last_heartbeat_at > now() - make_interval(secs => %d)) as online,
 	       %s as busy,
@@ -77,13 +78,13 @@ func arrivalJoin(arrival bool) string {
 	     order by ap.captured_at desc limit 1) ap on true`
 }
 
-const idHostColumns = `user_id, display_name, bio, languages, photo, city_id, city_name, city_state, rate_per_minute, kyc, verified, dob, xp, online, busy, arrival_path, arrival_at, arrival_id`
+const idHostColumns = `user_id, display_name, bio, languages, photo, city_id, city_name, city_state, rate_per_minute, kyc, verified, dob, gender, xp, online, busy, arrival_path, arrival_at, arrival_id`
 
 func idScanHost(row pgx.Row) (discovery.HostRow, error) {
 	var h discovery.HostRow
 	var cityID, cityName, cityState *string
 	err := row.Scan(&h.UserID, &h.DisplayName, &h.Bio, &h.Languages, &h.PhotoPath, &cityID, &cityName, &cityState,
-		&h.RatePerMinute, &h.KYCApproved, &h.Verified, &h.VerifiedDOB, &h.LifetimeXP, &h.Online, &h.Busy,
+		&h.RatePerMinute, &h.KYCApproved, &h.Verified, &h.DOB, &h.Gender, &h.LifetimeXP, &h.Online, &h.Busy,
 		&h.ArrivalPhotoPath, &h.ArrivalCapturedAt, &h.ArrivalPhotoID)
 	if cityID != nil {
 		h.City = &discovery.City{Id: *cityID, Name: idDeref(cityName), State: idDeref(cityState)}
@@ -215,7 +216,7 @@ func (r DiscoveryRepo) Favourites(ctx context.Context, viewerID string) ([]disco
 		var cityID, cityName, cityState *string
 		h := &f.Host
 		if err := rows.Scan(&h.UserID, &h.DisplayName, &h.Bio, &h.Languages, &h.PhotoPath, &cityID, &cityName, &cityState,
-			&h.RatePerMinute, &h.KYCApproved, &h.Verified, &h.VerifiedDOB, &h.LifetimeXP, &h.Online, &h.Busy,
+			&h.RatePerMinute, &h.KYCApproved, &h.Verified, &h.DOB, &h.Gender, &h.LifetimeXP, &h.Online, &h.Busy,
 			&h.ArrivalPhotoPath, &h.ArrivalCapturedAt, &h.ArrivalPhotoID, &f.Notify); err != nil {
 			return nil, err
 		}

@@ -9,8 +9,11 @@ environment:
   flutter: ">=3.35.0"
 
 dependencies:
+  # Photo disk cache (already in the app via stream_video_flutter).
+  cached_network_image: ^3.4.1
   flutter:
     sdk: flutter
+  flutter_cache_manager: ^3.4.1
   google_fonts: ^8.2.1
 
 dev_dependencies:

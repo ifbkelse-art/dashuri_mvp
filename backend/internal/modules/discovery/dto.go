@@ -25,8 +25,12 @@ type HostCard struct {
 	// Availability: available | busy | offline (offline only on the detail endpoint).
 	Availability string `json:"availability"`
 	City         *City  `json:"city"`
-	// Age from the KYC-verified date of birth; null when not verified.
+	// Age from the date of birth given at the 18+ check (self-declared, not
+	// ID-verified); null when unknown.
 	Age *int `json:"age"`
+	// Gender as the host set it on their profile: man | woman | non_binary.
+	// Null when unset or "prefer not to say".
+	Gender *string `json:"gender"`
 	// IsVerified: ACTIVE Verified Host (premium badge). Since 2026-11-23 this
 	// no longer means "hosting KYC approved" (true for every listed host).
 	IsVerified bool `json:"is_verified"`

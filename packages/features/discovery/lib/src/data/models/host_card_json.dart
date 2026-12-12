@@ -21,6 +21,7 @@ HostCard hostCardFromJson(JsonMap json) => HostCard(
   availability: json['availability']! as String,
   city: cityFromJson(json['city']),
   age: (json['age'] as num?)?.toInt(),
+  gender: json['gender'] as String?,
   isVerified: json['is_verified'] as bool? ?? false,
   arrivalPhoto: arrivalPhotoFromJson(json['arrival_photo']),
 );

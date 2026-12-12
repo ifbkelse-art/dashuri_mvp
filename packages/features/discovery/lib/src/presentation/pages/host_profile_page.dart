@@ -356,7 +356,6 @@ class _Details extends StatelessWidget {
       HostAvailability.busy => ('In a call', StatusTone.busy),
       HostAvailability.offline => ('Offline', StatusTone.offline),
     };
-    final approx = state.approxPaisePerMinute;
     final talk = state.talkTimeSeconds;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,6 +365,16 @@ class _Details extends StatelessWidget {
             Flexible(
               child: Text(hostTitle(host), style: theme.textTheme.displaySmall),
             ),
+            if (hostGenderSymbol(host) case final g?) ...[
+              const SizedBox(width: DashuriTokens.space2),
+              Icon(
+                g.icon,
+                key: const Key('host-gender'),
+                color: g.color,
+                size: 30,
+                semanticLabel: g.label,
+              ),
+            ],
             if (host.isVerified) ...[
               const SizedBox(width: DashuriTokens.space2),
               const VerifiedHostBadge(compact: true, size: 24),
@@ -438,11 +447,6 @@ class _Details extends StatelessWidget {
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
-                    if (approx != null)
-                      Text(
-                        '≈ ${DashuriFormat.rupees(approx)}/min (approximate)',
-                        style: theme.textTheme.bodySmall,
-                      ),
                   ],
                 ),
                 if (host.status == HostAvailability.available &&
@@ -543,17 +547,38 @@ class _ArrivalPhotoSection extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(DashuriTokens.radiusMedium),
-          child: SizedBox.square(
-            dimension: 96,
-            child: Image.network(
-              photo.url,
-              key: const Key('arrival-photo'),
-              fit: BoxFit.cover,
-              semanticLabel: 'Recent photo of ${host.displayName}. $ago.',
-              errorBuilder: (_, _, _) =>
-                  ColoredBox(color: theme.colorScheme.surfaceContainer),
+        // Tap to see it full size.
+        Semantics(
+          button: true,
+          hint: 'Opens the photo full size',
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(DashuriTokens.radiusMedium),
+            child: SizedBox.square(
+              dimension: 96,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  NetworkPhoto(
+                    photo.url,
+                    key: const Key('arrival-photo'),
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Recent photo of ${host.displayName}. $ago.',
+                    errorBuilder: (_, _, _) =>
+                        ColoredBox(color: theme.colorScheme.surfaceContainer),
+                  ),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      key: const Key('arrival-photo-open'),
+                      onTap: () => showArrivalPhotoViewer(
+                        context,
+                        photo: photo,
+                        hostName: host.displayName,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

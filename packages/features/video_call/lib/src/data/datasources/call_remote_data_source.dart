@@ -87,6 +87,9 @@ class CallRemoteDataSource {
   Future<Result<JsonMap>> wallet() =>
       _api.get('/v1/wallet', decode: objectDecoder((j) => j));
 
-  Future<Result<JsonMap>> packages() =>
-      _api.get('/v1/purchases/packages', decode: objectDecoder((j) => j));
+  Future<Result<JsonMap>> packages() => _api.get(
+    '/v1/purchases/packages',
+    cacheFor: const Duration(minutes: 30),
+    decode: objectDecoder((j) => j),
+  );
 }

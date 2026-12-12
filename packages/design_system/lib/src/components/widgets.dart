@@ -4,6 +4,7 @@ import '../theme/dashuri_colors.dart';
 import '../tokens/dashuri_tokens.dart';
 import 'currency_icons.dart';
 import 'formatting.dart';
+import 'network_photo.dart';
 
 /// Diamond balance pill with a top-up "+" (C01 header).
 class BalancePill extends StatelessWidget {
@@ -228,7 +229,7 @@ class UserAvatar extends StatelessWidget {
     );
     if (url == null || url!.isEmpty) return fallback;
     return ClipOval(
-      child: Image.network(
+      child: NetworkPhoto(
         url!,
         width: radius * 2,
         height: radius * 2,

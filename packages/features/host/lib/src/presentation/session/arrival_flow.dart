@@ -171,7 +171,7 @@ class ArrivalPhotoCard extends StatelessWidget {
               child: SizedBox.square(
                 dimension: 72,
                 child: photo?.photoUrl != null
-                    ? Image.network(
+                    ? NetworkPhoto(
                         photo!.photoUrl!,
                         fit: BoxFit.cover,
                         semanticLabel: 'Your arrival photo',

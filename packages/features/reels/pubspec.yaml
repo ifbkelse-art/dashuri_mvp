@@ -22,6 +22,8 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.1
+  # Reel video disk cache (already in the app via stream_video_flutter).
+  flutter_cache_manager: ^3.4.1
   get_it: ^9.2.1
   # Reels MP4 playback (R2 presigned URLs). Approved by the founder 2026-11-27.
   video_player: ^2.11.1

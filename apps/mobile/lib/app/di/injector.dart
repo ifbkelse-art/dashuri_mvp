@@ -105,6 +105,14 @@ Future<void> configureDependencies(AppConfig config, AppLogger logger) async {
       tokens: sl<AccessTokenProvider>(),
     ),
   );
+  // Cached reads belong to one signed-in user: drop them on sign-out or
+  // when another account signs in.
+  String? cacheOwner;
+  sl<SessionGateway>().watchSession().listen((session) {
+    if (session?.userId == cacheOwner) return;
+    cacheOwner = session?.userId;
+    sl<ApiClient>().clearCache();
+  });
 
   registerAuthFeature(sl);
   sl
@@ -201,6 +209,11 @@ Future<void> configureDependencies(AppConfig config, AppLogger logger) async {
       final presence = sl<HostPresenceController>();
       return presence.isOnline && presence.isInForeground;
     }),
+  );
+
+  // The host Chats tab shows the chat inbox beside the call history.
+  sl.registerLazySingleton<HostChatsTab>(
+    () => HostChatsTab((_) => buildChatInbox()),
   );
 
   // H23 "Switch to customer mode" (feature_host looks this up if present).

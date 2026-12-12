@@ -34,11 +34,84 @@ final class ApiClient {
   final Dio _dio;
   final AccessTokenProvider _tokens;
 
+  /// Short-lived memory cache for reads that rarely change (catalogues,
+  /// city list, config). Keyed by path and query; holds the raw JSON.
+  final _cache = <String, ({DateTime expires, Object? json})>{};
+
+  /// Most cached responses kept; the oldest is dropped beyond this.
+  static const maxCacheEntries = 64;
+
+  /// GET [path]. With [cacheFor], a successful response is reused for that
+  /// long without a network call. Only use it for data that is the same
+  /// for every screen and is not money or live status. Any successful
+  /// POST/PUT/PATCH/DELETE under the same `/v1/<area>` drops that area's
+  /// cached reads, and [clearCache] drops everything (sign-out).
   Future<Result<T>> get<T>(
     String path, {
     required Decoder<T> decode,
     Map<String, String>? query,
-  }) => _send('GET', path, decode: decode, query: query);
+    Duration? cacheFor,
+  }) async {
+    if (cacheFor == null) {
+      return _send('GET', path, decode: decode, query: query);
+    }
+    final key = _cacheKey(path, query);
+    final hit = _cache[key];
+    if (hit != null && hit.expires.isAfter(_now())) {
+      try {
+        return Success(decode(hit.json));
+      } on Object {
+        _cache.remove(key);
+      }
+    }
+    Object? raw;
+    final result = await _send(
+      'GET',
+      path,
+      decode: (json) {
+        raw = json;
+        return decode(json);
+      },
+      query: query,
+    );
+    if (result is Success<T>) {
+      _cache.remove(key); // re-insert as the newest
+      _cache[key] = (expires: _now().add(cacheFor), json: raw);
+      while (_cache.length > maxCacheEntries) {
+        _cache.remove(_cache.keys.first);
+      }
+    }
+    return result;
+  }
+
+  /// Drops every cached read (sign-out, account switch).
+  void clearCache() => _cache.clear();
+
+  /// Cached reads currently held (for tests).
+  int get cachedCount => _cache.length;
+
+  DateTime Function() _now = DateTime.now;
+
+  /// Test hook: replaces the clock used for cache expiry.
+  // ignore: use_setters_to_change_properties
+  void debugSetClock(DateTime Function() now) => _now = now;
+
+  static String _cacheKey(String path, Map<String, String>? query) {
+    if (query == null || query.isEmpty) return path;
+    final keys = query.keys.toList()..sort();
+    return '$path?${[for (final k in keys) '$k=${query[k]}'].join('&')}';
+  }
+
+  /// `/v1/purchases/orders/1` → `/v1/purchases`.
+  static String _area(String path) {
+    final parts = path.split('?').first.split('/');
+    return parts.length >= 3 ? parts.take(3).join('/') : path;
+  }
+
+  void _invalidateArea(String path) {
+    final area = _area(path);
+    _cache.removeWhere((k, _) => _area(k) == area);
+  }
 
   Future<Result<T>> post<T>(
     String path, {
@@ -157,6 +230,7 @@ final class ApiClient {
       );
       final status = response.statusCode ?? 0;
       if (status >= 200 && status < 300) {
+        if (method != 'GET' && _cache.isNotEmpty) _invalidateArea(path);
         return Success(decode(response.data));
       }
       return Err(failureFromProblem(status, response.data));

@@ -12,6 +12,7 @@ final class LocationRemoteDataSource {
 
   Future<Result<List<City>>> searchCities(String query) => _api.get(
     '/v1/locations/cities',
+    cacheFor: const Duration(hours: 6),
     decode: objectDecoder(cityListFromJson),
     query: query.isEmpty ? null : {'query': query},
   );

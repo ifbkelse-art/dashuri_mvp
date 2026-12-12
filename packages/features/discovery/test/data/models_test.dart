@@ -26,11 +26,14 @@ void main() {
       'availability': 'offline',
       'city': {'id': 'pune', 'name': 'Pune', 'state': 'Maharashtra'},
       'age': 24,
+      'gender': 'woman',
       'is_verified': true,
       'bio': 'Chai over coffee',
       'photo_urls': ['a', 'b'],
     });
     expect(p.card.status, HostAvailability.offline);
+    expect(p.card.gender, 'woman');
+    expect(p.card.age, 24);
     expect(
       p.card.city,
       const City(id: 'pune', name: 'Pune', state: 'Maharashtra'),

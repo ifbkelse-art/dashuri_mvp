@@ -194,7 +194,7 @@ paths:
         "401":
           $ref: "#/components/responses/Problem"
         "409":
-          description: "Business rule or conflict. `code`/`rule` one of: profile_text_rejected"
+          description: "Business rule or conflict. `code`/`rule` one of: profile_text_rejected, gender_locked (gender is set once at sign-up and cannot change; resending the same value is accepted)"
           content:
             application/problem+json:
               schema:
@@ -6863,6 +6863,13 @@ components:
           type:
             - integer
             - "null"
+          description: "From the date of birth given at the 18+ check (self-declared, not ID-verified). Null when unknown."
+        gender:
+          type:
+            - string
+            - "null"
+          enum: [man, woman, non_binary, null]
+          description: "As set on the host's profile. Null when unset or prefer_not_to_say."
         is_verified:
           type: boolean
           description: "ACTIVE Verified Host (premium badge). Since 2026-11-23 this no longer means hosting KYC approved."

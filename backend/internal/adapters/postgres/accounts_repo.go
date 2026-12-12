@@ -124,6 +124,9 @@ func (r AccountsRepo) UpdateProfile(ctx context.Context, userID string, u accoun
 			cur.languages = u.Languages
 		}
 		if u.Gender != nil {
+			if cur.gender != nil && *cur.gender != *u.Gender {
+				return accounts.ErrGenderLocked
+			}
 			cur.gender = u.Gender
 		}
 		if u.SetCity {

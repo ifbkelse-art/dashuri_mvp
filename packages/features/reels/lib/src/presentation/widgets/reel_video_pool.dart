@@ -10,12 +10,17 @@ import 'video_reel_player.dart';
 /// nobody is using and that is not one of the next reels is closed at once,
 /// so at most the active reel plus [maxWarm] videos are ever open.
 final class ReelVideoPool {
-  ReelVideoPool(this._create);
+  /// [createWarm] opens videos for upcoming reels ([warm]); it defaults to
+  /// [_create]. The app uses it to download upcoming reels to the device
+  /// first, so they then play from disk.
+  ReelVideoPool(this._create, {ReelVideoControllerFactory? createWarm})
+    : _createWarm = createWarm ?? _create;
 
   /// How many upcoming reels are kept ready.
   static const maxWarm = 2;
 
   final ReelVideoControllerFactory _create;
+  final ReelVideoControllerFactory _createWarm;
   final _entries = <String, ReelVideoEntry>{};
   List<String> _warm = const [];
 
@@ -24,7 +29,7 @@ final class ReelVideoPool {
   void warm(Iterable<String> urls) {
     _warm = urls.take(maxWarm).toList(growable: false);
     for (final url in _warm) {
-      _entries[url] ??= _open(url);
+      _entries[url] ??= _open(url, warm: true);
     }
     _evict();
   }
@@ -67,8 +72,8 @@ final class ReelVideoPool {
   /// Videos currently open (for tests).
   int get openCount => _entries.length;
 
-  ReelVideoEntry _open(String url) {
-    final c = _create(url);
+  ReelVideoEntry _open(String url, {bool warm = false}) {
+    final c = (warm ? _createWarm : _create)(url);
     final e = ReelVideoEntry._(url, c);
     e.ready = () async {
       try {
