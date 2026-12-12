@@ -12,7 +12,7 @@ import 'phone_otp_provider.dart';
 /// session, stored with `setSession`. Without them, Supabase Auth's built-in
 /// SMS is used (local `supabase start` with test OTPs).
 final class SupabaseSessionGateway
-    implements SessionGateway, AccessTokenProvider {
+    implements SessionGateway, RefreshableAccessTokenProvider {
   SupabaseSessionGateway(
     this._client, {
     ApiClient Function()? api,
@@ -40,6 +40,13 @@ final class SupabaseSessionGateway
       return refreshed.session?.accessToken;
     }
     return session.accessToken;
+  }
+
+  @override
+  Future<String?> refreshedAccessToken() async {
+    if (_client.auth.currentSession == null) return null;
+    final refreshed = await _client.auth.refreshSession();
+    return refreshed.session?.accessToken;
   }
 
   @override

@@ -16,11 +16,19 @@ import '../../models/call_json.dart';
 /// API, joins `default:<providerCallId>` with camera and microphone on, maps
 /// the SDK call state to [MediaEvent]s and tears everything down on [leave].
 final class StreamVideoEngine implements VideoEngine {
-  StreamVideoEngine({String fallbackApiKey = ''})
-    : _fallbackApiKey = fallbackApiKey;
+  StreamVideoEngine({
+    String fallbackApiKey = '',
+    Duration joinTimeout = const Duration(seconds: 20),
+  }) : _fallbackApiKey = fallbackApiKey,
+       _joinTimeout = joinTimeout;
 
   final String _fallbackApiKey;
+
+  /// Each of connect and join must finish within this, or the join fails
+  /// ("Connecting…" used to wait forever on a hung connection).
+  final Duration _joinTimeout;
   sv.StreamVideo? _client;
+  sv.Call? _joining;
   StreamSubscription<sv.CallState>? _stateSub;
   final _events = StreamController<MediaEvent>.broadcast();
 
@@ -65,7 +73,7 @@ final class StreamVideoEngine implements VideoEngine {
         options: sv.StreamVideoOptions(autoConnect: false),
       );
       _client = client;
-      final connected = await client.connect();
+      final connected = await client.connect().timeout(_joinTimeout);
       if (connected.isFailure) {
         await _teardown();
         return Err(_failure('video_connect_failed', connected));
@@ -79,12 +87,16 @@ final class StreamVideoEngine implements VideoEngine {
         callType: sv.StreamCallType.fromString(type),
         id: id,
       );
-      final joined = await c.join(
-        connectOptions: sv.CallConnectOptions(
-          camera: sv.TrackOption.enabled(),
-          microphone: sv.TrackOption.enabled(),
-        ),
-      );
+      _joining = c;
+      final joined = await c
+          .join(
+            connectOptions: sv.CallConnectOptions(
+              camera: sv.TrackOption.enabled(),
+              microphone: sv.TrackOption.enabled(),
+            ),
+          )
+          .timeout(_joinTimeout);
+      _joining = null;
       if (joined.isFailure) {
         await _teardown();
         return Err(_failure('video_join_failed', joined));
@@ -93,6 +105,9 @@ final class StreamVideoEngine implements VideoEngine {
       _stateSub = c.state.valueStream.listen(_onState);
       _events.add(MediaEvent.joined);
       return const Success(null);
+    } on TimeoutException {
+      await _teardown();
+      return const Err(PlatformFailure(code: 'video_join_timeout'));
     } on Object catch (e) {
       await _teardown();
       return Err(PlatformFailure(code: 'video_join_failed', message: '$e'));
@@ -158,8 +173,9 @@ final class StreamVideoEngine implements VideoEngine {
   Future<void> _teardown() async {
     await _stateSub?.cancel();
     _stateSub = null;
-    final c = call.value;
+    final c = call.value ?? _joining;
     call.value = null;
+    _joining = null;
     final client = _client;
     _client = null;
     try {

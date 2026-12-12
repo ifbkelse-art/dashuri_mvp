@@ -268,19 +268,26 @@ class _CallPageState extends State<CallPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: DashuriTheme.dark(),
-    child: widget.giftsEnabled
-        ? BlocListener<GiftSheetBloc, GiftSheetState>(
-            // Only the server's receipt celebrates a sent gift.
-            listenWhen: (a, b) =>
-                b.sentCount != a.sentCount && b.lastReceipt != null,
-            listener: (context, s) => context
-                .read<GiftCelebrationCubit>()
-                .offer(s.lastReceipt!.event),
-            child: _consumer(),
-          )
-        : _consumer(),
+  // No screenshots or screen recording of the other person (Android).
+  // The screen stays on: a timed-out screen counted as leaving the app and
+  // the server ended the call 45 s later.
+  Widget build(BuildContext context) => KeepScreenOn(
+    child: SecureScreen(
+      child: Theme(
+        data: DashuriTheme.dark(),
+        child: widget.giftsEnabled
+            ? BlocListener<GiftSheetBloc, GiftSheetState>(
+                // Only the server's receipt celebrates a sent gift.
+                listenWhen: (a, b) =>
+                    b.sentCount != a.sentCount && b.lastReceipt != null,
+                listener: (context, s) => context
+                    .read<GiftCelebrationCubit>()
+                    .offer(s.lastReceipt!.event),
+                child: _consumer(),
+              )
+            : _consumer(),
+      ),
+    ),
   );
 
   Widget _consumer() => BlocConsumer<CallBloc, CallState>(

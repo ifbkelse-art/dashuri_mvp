@@ -8,6 +8,7 @@ import '../app/app.dart';
 import '../app/di/injector.dart';
 import '../app/observers/app_bloc_observer.dart';
 import '../app/observers/debug_logger.dart';
+import '../app/platform/play_update_check.dart';
 
 /// Startup sequence: config → logging/error hooks → DI → runApp.
 Future<void> bootstrap() async {
@@ -38,6 +39,8 @@ Future<void> bootstrap() async {
 
       await configureDependencies(config, logger);
       runApp(const DashuriApp());
+      // A newer version on Play: offer it at once (never blocks startup).
+      unawaited(checkForPlayUpdate(logger));
     },
     (error, stack) =>
         logger.error('Uncaught error', error: error, stackTrace: stack),

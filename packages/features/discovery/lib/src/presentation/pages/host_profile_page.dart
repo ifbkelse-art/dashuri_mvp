@@ -16,30 +16,32 @@ class HostProfilePage extends StatelessWidget {
   final String userId;
 
   @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<HostProfileCubit, HostProfileState>(
-        builder: (context, s) => switch (s) {
-          HostProfileLoading() => Scaffold(
-            appBar: AppBar(),
-            body: const LoadingView(),
+  // No screenshots or screen recording of the host's photos (Android).
+  Widget build(BuildContext context) => SecureScreen(
+    child: BlocBuilder<HostProfileCubit, HostProfileState>(
+      builder: (context, s) => switch (s) {
+        HostProfileLoading() => Scaffold(
+          appBar: AppBar(),
+          body: const LoadingView(),
+        ),
+        HostProfileFailed(:final failure) => Scaffold(
+          appBar: AppBar(),
+          // A profile that is gone (or hidden by a block) cannot come back
+          // with a retry: no dead-end "Try again" there (Phase 9).
+          body: ErrorStateView(
+            title: failure is NotFoundFailure
+                ? 'Profile not available'
+                : "Couldn't load this profile",
+            message: discoveryFailureMessage(failure),
+            onRetry: failure is NotFoundFailure
+                ? null
+                : () => context.read<HostProfileCubit>().load(userId),
           ),
-          HostProfileFailed(:final failure) => Scaffold(
-            appBar: AppBar(),
-            // A profile that is gone (or hidden by a block) cannot come back
-            // with a retry: no dead-end "Try again" there (Phase 9).
-            body: ErrorStateView(
-              title: failure is NotFoundFailure
-                  ? 'Profile not available'
-                  : "Couldn't load this profile",
-              message: discoveryFailureMessage(failure),
-              onRetry: failure is NotFoundFailure
-                  ? null
-                  : () => context.read<HostProfileCubit>().load(userId),
-            ),
-          ),
-          HostProfileLoaded() => _Loaded(state: s),
-        },
-      );
+        ),
+        HostProfileLoaded() => _Loaded(state: s),
+      },
+    ),
+  );
 }
 
 /// Saves or unsaves the host. Shows the result as a snackbar.

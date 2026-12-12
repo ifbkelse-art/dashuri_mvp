@@ -696,4 +696,166 @@ void main() {
     expect(b.state.status, CallUiStatus.ended);
     await b.close();
   });
+
+  // Video-call stability (12 Dec 2026): a call the server ended must not
+  // stay on screen when its realtime "ended" message was missed.
+  group('call end reaches the screen without realtime', () {
+    late _Presence presence;
+    late StreamController<MediaEvent> media;
+    late int gets;
+    late CallSession afterFirst;
+
+    CallBloc live({Duration liveRefresh = const Duration(hours: 1)}) =>
+        CallBloc(
+          requestCall: request,
+          acceptCall: accept,
+          declineCall: decline,
+          endCall: end,
+          getCredentials: creds,
+          watchCall: watch,
+          engine: engine,
+          getCall: get,
+          moderation: moderation,
+          sendPresence: presence,
+          presenceInterval: const Duration(hours: 1),
+          refreshInterval: const Duration(hours: 1),
+          liveRefreshInterval: liveRefresh,
+        );
+
+    setUp(() {
+      presence = _Presence();
+      media = StreamController<MediaEvent>.broadcast();
+      gets = 0;
+      afterFirst = session(phase: CallPhase.ended, endReason: 'timeout');
+      // First read (attach): live. Every later read: ended by the server.
+      when(
+        () => get('c1'),
+      ).thenAnswer((_) async => Success(gets++ == 0 ? session() : afterFirst));
+      when(() => engine.events()).thenAnswer((_) => media.stream);
+      when(() => presence(any())).thenAnswer((_) async => const Success(null));
+    });
+    tearDown(() => media.close());
+
+    Future<CallBloc> joined(CallBloc b) async {
+      b.add(const CallAttachRequested('c1'));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(b.state.status, CallUiStatus.active);
+      expect(b.state.mediaJoined, isTrue);
+      return b;
+    }
+
+    test('a check-in answered "call not live" shows the end', () async {
+      final b = await joined(live());
+      when(() => presence(any())).thenAnswer(
+        (_) async => const Err(BusinessRuleFailure(code: 'call_not_live')),
+      );
+      when(
+        () => engine.setCameraEnabled(enabled: any(named: 'enabled')),
+      ).thenAnswer((_) async {});
+      b.add(const CallCameraToggled()); // triggers a check-in
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(b.state.status, CallUiStatus.ended);
+      expect(b.state.session!.endReason, 'timeout');
+      verify(() => engine.leave()).called(greaterThanOrEqualTo(1));
+      await b.close();
+    });
+
+    test('the video service dropping the call shows the end', () async {
+      final b = await joined(live());
+      media.add(MediaEvent.left);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(b.state.status, CallUiStatus.ended);
+      await b.close();
+    });
+
+    test('the other person leaving re-reads the call', () async {
+      final b = await joined(live());
+      media.add(MediaEvent.remoteLeft);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(b.state.status, CallUiStatus.ended);
+      await b.close();
+    });
+
+    test(
+      'a live call is re-read periodically and ends with no signal at all',
+      () async {
+        final b = await joined(
+          live(liveRefresh: const Duration(milliseconds: 30)),
+        );
+        expect(gets, 1);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(gets, greaterThanOrEqualTo(2));
+        expect(b.state.status, CallUiStatus.ended);
+        await b.close();
+      },
+    );
+
+    test('a live re-read updates the figures only: no second join', () async {
+      when(() => get('c1')).thenAnswer(
+        (_) async => Success(
+          gets++ == 0 ? session() : session(billed: 40, charged: 1600),
+        ),
+      );
+      final b = await joined(
+        live(liveRefresh: const Duration(milliseconds: 20)),
+      );
+      media.add(MediaEvent.connectionLost);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(b.state.status, CallUiStatus.active);
+      expect(b.state.session!.billedSeconds, 40);
+      expect(b.state.reconnecting, isTrue, reason: 'media state is kept');
+      expect(b.state.mediaJoined, isTrue);
+      verify(() => engine.join(any())).called(1);
+      verify(() => creds(any())).called(1);
+      await b.close();
+    });
+
+    test('an older re-read never steps the billed time back', () async {
+      when(
+        () => get('c1'),
+      ).thenAnswer((_) async => Success(session(billed: 10)));
+      final b = await joined(live());
+      b.add(CallServerEventReceived(CallUpdated(session(billed: 50))));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      b.add(const CallRefreshTicked());
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(b.state.session!.billedSeconds, 50);
+      await b.close();
+    });
+
+    test('an ended call stops the re-reads', () async {
+      final b = await joined(
+        live(liveRefresh: const Duration(milliseconds: 20)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(b.state.status, CallUiStatus.ended);
+      final after = gets;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(gets, after);
+      await b.close();
+    });
+  });
+
+  test('cancelling before the server answers ends the created call', () async {
+    final answer = Completer<Result<CallSession>>();
+    when(() => request(any())).thenAnswer((_) => answer.future);
+    when(
+      () => end(any()),
+    ).thenAnswer((_) async => Success(session(phase: CallPhase.failed)));
+    final b = build()..add(const CallOutgoingRequested('h1'));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    b.add(const CallEndRequested(reason: 'cancelled'));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(b.state.status, CallUiStatus.ended);
+    answer.complete(const Success(_ringing));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    final ended =
+        verify(() => end(captureAny())).captured.single
+            as ({String callId, String reason, IdempotencyKey idempotencyKey});
+    expect(ended.callId, 'c1');
+    expect(ended.reason, 'cancelled');
+    expect(b.state.status, CallUiStatus.ended, reason: 'never back to ringing');
+    verifyNever(() => watch(any()));
+    await b.close();
+  });
 }

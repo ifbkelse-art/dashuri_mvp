@@ -377,89 +377,93 @@ class ArrivalPhotoViewer extends StatelessWidget {
     final theme = Theme.of(context);
     final ago = arrivalCapturedAgo(photo.capturedAt, now);
     final close = MaterialLocalizations.of(context).closeButtonTooltip;
-    return Dialog.fullscreen(
-      backgroundColor: Colors.transparent,
-      child: SafeArea(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.of(context).pop(),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 56),
-                    Expanded(
-                      child: InteractiveViewer(
-                        maxScale: 4,
-                        child: Center(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              DashuriTokens.radiusMedium,
-                            ),
-                            child: NetworkPhoto(
-                              photo.url,
-                              key: const Key('arrival-photo-full'),
-                              fit: BoxFit.contain,
-                              // Zoomable to 4x: keep full resolution.
-                              decodeAtFullSize: true,
-                              semanticLabel: 'Recent photo of $hostName. $ago.',
-                              loadingBuilder: (_, child, progress) =>
-                                  progress == null
-                                  ? child
-                                  : const SizedBox.square(
-                                      dimension: 48,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white70,
+    // No screenshots or screen recording of the photo (Android).
+    return SecureScreen(
+      child: Dialog.fullscreen(
+        backgroundColor: Colors.transparent,
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 56),
+                      Expanded(
+                        child: InteractiveViewer(
+                          maxScale: 4,
+                          child: Center(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                DashuriTokens.radiusMedium,
+                              ),
+                              child: NetworkPhoto(
+                                photo.url,
+                                key: const Key('arrival-photo-full'),
+                                fit: BoxFit.contain,
+                                // Zoomable to 4x: keep full resolution.
+                                decodeAtFullSize: true,
+                                semanticLabel:
+                                    'Recent photo of $hostName. $ago.',
+                                loadingBuilder: (_, child, progress) =>
+                                    progress == null
+                                    ? child
+                                    : const SizedBox.square(
+                                        dimension: 48,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white70,
+                                        ),
                                       ),
-                                    ),
-                              errorBuilder: (_, _, _) => Text(
-                                'This photo is no longer available.',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: Colors.white70,
+                                errorBuilder: (_, _, _) => Text(
+                                  'This photo is no longer available.',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: Colors.white70,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                      child: Column(
-                        children: [
-                          Text(
-                            hostName,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: Colors.white,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                        child: Column(
+                          children: [
+                            Text(
+                              hostName,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: Colors.white,
+                              ),
+                              textAlign: TextAlign.center,
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '$ago · Taken in the app when they came online',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: Colors.white70,
+                            const SizedBox(height: 4),
+                            Text(
+                              '$ago · Taken in the app when they came online',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white70,
+                              ),
+                              textAlign: TextAlign.center,
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              top: 4,
-              right: 4,
-              child: IconButton(
-                tooltip: close,
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
+              Positioned(
+                top: 4,
+                right: 4,
+                child: IconButton(
+                  tooltip: close,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

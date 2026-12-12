@@ -202,6 +202,7 @@ final class ApiClient {
     Map<String, String>? query,
     JsonMap? body,
     IdempotencyKey? idempotencyKey,
+    bool retriedAfter401 = false,
   }) async {
     // Refreshing an expired session can throw (offline, or a revoked
     // refresh token). That must come back as a Result like every other
@@ -209,8 +210,11 @@ final class ApiClient {
     // the Result would otherwise never leave their loading state. A revoked
     // session is also signalled by the auth state stream, which signs out.
     final String? token;
+    final tokens = _tokens;
     try {
-      token = await _tokens.accessToken();
+      token = retriedAfter401 && tokens is RefreshableAccessTokenProvider
+          ? await tokens.refreshedAccessToken()
+          : await tokens.accessToken();
     } on Object catch (e) {
       return Err(NetworkFailure(message: 'Could not refresh the session: $e'));
     }
@@ -232,6 +236,22 @@ final class ApiClient {
       if (status >= 200 && status < 300) {
         if (method != 'GET' && _cache.isNotEmpty) _invalidateArea(path);
         return Success(decode(response.data));
+      }
+      // The server rejected a token this device thought valid (usually a
+      // phone clock behind the server's): get a fresh one and retry once.
+      if (status == 401 &&
+          token != null &&
+          !retriedAfter401 &&
+          tokens is RefreshableAccessTokenProvider) {
+        return _send<T>(
+          method,
+          path,
+          decode: decode,
+          query: query,
+          body: body,
+          idempotencyKey: idempotencyKey,
+          retriedAfter401: true,
+        );
       }
       return Err(failureFromProblem(status, response.data));
     } on DioException catch (e) {

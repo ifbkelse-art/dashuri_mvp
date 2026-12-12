@@ -41,6 +41,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     CallHoldNotice? holdNotice,
     Duration presenceInterval = const Duration(seconds: 5),
     Duration refreshInterval = const Duration(seconds: 5),
+    Duration liveRefreshInterval = const Duration(seconds: 15),
     List<Duration> endRetryDelays = defaultEndRetryDelays,
   }) : _requestCall = requestCall,
        _acceptCall = acceptCall,
@@ -55,6 +56,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
        _holdNotice = holdNotice,
        _presenceInterval = presenceInterval,
        _refreshInterval = refreshInterval,
+       _liveRefreshInterval = liveRefreshInterval,
        _endRetryDelays = endRetryDelays,
        super(const CallState()) {
     on<CallOutgoingRequested>(_onOutgoing);
@@ -83,6 +85,15 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
   final CallHoldNotice? _holdNotice;
   final Duration _presenceInterval;
   final Duration _refreshInterval;
+
+  /// Safety re-read of the call while it is live. Realtime messages sent
+  /// while this phone was briefly offline are lost, so a missed "ended"
+  /// left the call screen frozen on a call the server had already ended.
+  final Duration _liveRefreshInterval;
+  Duration? _refreshEvery;
+
+  /// Set when the person cancels before the server has returned the call.
+  String? _cancelReason;
   final List<Duration> _endRetryDelays;
   StreamSubscription<CallEvent>? _serverSub;
   StreamSubscription<MediaEvent>? _mediaSub;
@@ -117,12 +128,33 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
       hostUserId: e.hostUserId,
       idempotencyKey: _requestKey,
     ));
+    final cancelled = _cancelReason;
+    if (cancelled != null) {
+      // Cancelled while the request was in flight: end the call the server
+      // just created, so the host's phone stops ringing at once.
+      if (result case Success(:final value)) {
+        await _sendEnd(value.callId, cancelled);
+      }
+      return;
+    }
     switch (result) {
       case Success(:final value):
         emit(state.copyWith(status: CallUiStatus.ringing, session: value));
         _listen(value.callId);
       case Err(:final failure):
         emit(state.copyWith(status: CallUiStatus.failed, failure: failure));
+    }
+  }
+
+  /// POST /end once, then keeps retrying in the background if offline.
+  Future<void> _sendEnd(String callId, String reason) async {
+    final result = await _endCall((
+      callId: callId,
+      reason: reason,
+      idempotencyKey: _endKey,
+    ));
+    if (result case Err(:final failure) when _retryable(failure)) {
+      unawaited(_retryEndInBackground(callId, reason, _endKey));
     }
   }
 
@@ -194,6 +226,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     final callId = state.session?.callId;
     _stopBackground();
     if (callId == null) {
+      _cancelReason = e.reason;
       await _engine.leave();
       return emit(
         state.copyWith(
@@ -301,6 +334,14 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     if (callId == null || getCall == null) return;
     final result = await getCall(callId);
     if (result case Success(:final value)) {
+      // A re-read can return after a newer realtime update: never step the
+      // billed time back on a live call (a terminal answer always applies).
+      final shown = state.session;
+      if (!value.phase.isTerminal &&
+          shown != null &&
+          value.billedSeconds < shown.billedSeconds) {
+        return;
+      }
       add(CallServerEventReceived(CallUpdated(value)));
     }
   }
@@ -327,26 +368,39 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     if (status == CallUiStatus.active && window != null) {
       _moderation?.start(callId: session.callId, windowEndsAt: window);
     }
-    final waiting =
-        status == CallUiStatus.ringing ||
-        status == CallUiStatus.incoming ||
-        status == CallUiStatus.connecting;
-    if (waiting) {
-      _refreshTimer ??= Timer.periodic(
-        _refreshInterval,
-        (_) => add(const CallRefreshTicked()),
-      );
-    } else {
-      _refreshTimer?.cancel();
-      _refreshTimer = null;
-    }
+    _setRefresh(switch (status) {
+      CallUiStatus.ringing ||
+      CallUiStatus.incoming ||
+      CallUiStatus.connecting => _refreshInterval,
+      CallUiStatus.active ||
+      CallUiStatus.paused ||
+      CallUiStatus.ending => _liveRefreshInterval,
+      _ => null,
+    });
     if (status == CallUiStatus.ended) {
       _stopBackground();
       await _engine.leave();
     }
   }
 
+  /// Re-reads the call every [every] (null stops it).
+  void _setRefresh(Duration? every) {
+    if (every == _refreshEvery) return;
+    _refreshTimer?.cancel();
+    _refreshEvery = every;
+    _refreshTimer = every == null
+        ? null
+        : Timer.periodic(every, (_) => add(const CallRefreshTicked()));
+  }
+
   void _onMediaEvent(CallMediaEventReceived e, Emitter<CallState> emit) {
+    // The video service dropped this phone or the other person: ask the
+    // server at once whether the call is over instead of waiting for a
+    // realtime message that may never come.
+    if ((e.event == MediaEvent.left || e.event == MediaEvent.remoteLeft) &&
+        state.status != CallUiStatus.ended) {
+      add(const CallRefreshTicked());
+    }
     final reconnecting = switch (e.event) {
       MediaEvent.connectionLost => true,
       MediaEvent.connectionRestored => false,
@@ -442,6 +496,9 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     ) when failure.code == 'call_not_live' || failure is NotFoundFailure) {
       _presenceTimer?.cancel();
       _presenceTimer = null;
+      // The server has ended the call: show it now (the realtime "ended"
+      // may have been missed).
+      if (!isClosed) add(const CallRefreshTicked());
     }
   }
 
@@ -487,6 +544,7 @@ class CallBloc extends Bloc<CallBlocEvent, CallState> {
     _presenceTimer = null;
     _refreshTimer?.cancel();
     _refreshTimer = null;
+    _refreshEvery = null;
   }
 
   @override
