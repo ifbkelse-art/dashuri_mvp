@@ -198,11 +198,7 @@ class _Card extends StatelessWidget {
 }
 
 class _Cell extends StatelessWidget {
-  const _Cell({
-    required this.label,
-    required this.amount,
-    required this.note,
-  });
+  const _Cell({required this.label, required this.amount, required this.note});
 
   final String label;
   final int amount;
@@ -293,4 +289,3 @@ class _DiamondBreakdown extends StatelessWidget {
     );
   }
 }
-

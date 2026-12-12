@@ -22,6 +22,7 @@ import '../di/host_module.dart';
 import '../domain/ports/arrival_camera.dart';
 import '../domain/ports/host_photo_picker.dart';
 import '../domain/ports/verification_media_picker.dart';
+import '../presentation/host_chats_tab.dart';
 import '../presentation/host_paths.dart';
 import '../presentation/pages/beans_explainer_page.dart';
 import '../presentation/pages/host_agreement_page.dart';

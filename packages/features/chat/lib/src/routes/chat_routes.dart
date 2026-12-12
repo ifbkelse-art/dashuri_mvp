@@ -1,3 +1,4 @@
+import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -68,6 +69,14 @@ InCallChatController openInCallChat(
   peerName: peerName,
 );
 
+/// False in Host Mode: hosts receive calls, they don't place them, so the
+/// chat shows no video-call buttons there.
+bool chatCanStartCalls() {
+  final sl = GetIt.instance;
+  if (!sl.isRegistered<ExperienceController>()) return true;
+  return sl<ExperienceController>().effectiveMode != ExperienceMode.host;
+}
+
 /// The chat inbox (CH01) with its own cubit: the customer Chats tab, and the
 /// Chats tab inside the host's Chats tab (the app registers it for the host
 /// feature).
@@ -76,7 +85,10 @@ Widget buildChatInbox() => BlocProvider(
   child: ConversationsPage(
     conversationBuilder: (context, c) => BlocProvider(
       create: (_) => _conversationCubit(conversationId: c.id, known: c),
-      child: const ConversationPage(embedded: true),
+      child: ConversationPage(
+        embedded: true,
+        canStartCalls: chatCanStartCalls(),
+      ),
     ),
   ),
 );
@@ -124,6 +136,7 @@ final class ChatRoutes implements TabFeatureRoutes {
             conversationId: id,
             conversation: ConversationPage(
               replaceRouteWhenStarted: id == newConversationId,
+              canStartCalls: chatCanStartCalls(),
             ),
           ),
         );

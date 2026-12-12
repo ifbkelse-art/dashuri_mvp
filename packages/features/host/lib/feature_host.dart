@@ -54,6 +54,7 @@ export 'src/domain/usecases/set_availability.dart';
 export 'src/domain/usecases/start_kyc.dart';
 export 'src/domain/usecases/update_host_profile.dart';
 export 'src/domain/usecases/upload_host_photo.dart';
+export 'src/presentation/host_chats_tab.dart';
 export 'src/presentation/host_paths.dart';
 export 'src/presentation/pages/beans_explainer_page.dart';
 export 'src/presentation/pages/host_agreement_page.dart';

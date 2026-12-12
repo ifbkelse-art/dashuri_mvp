@@ -275,10 +275,12 @@ void main() {
       });
 
       testWidgets('Host Mode: no video-call buttons in a chat', (tester) async {
+        expect(chatCanStartCalls(), isTrue);
         GetIt.instance.registerSingleton<ExperienceController>(
           const _HostMode(),
         );
         addTearDown(() => GetIt.instance.unregister<ExperienceController>());
+        expect(chatCanStartCalls(), isFalse);
         for (final status in [
           ConversationStatus.ready,
           ConversationStatus.restricted,
@@ -294,7 +296,7 @@ void main() {
             tester,
             BlocProvider<ConversationCubit>.value(
               value: c,
-              child: const ConversationPage(),
+              child: const ConversationPage(canStartCalls: false),
             ),
             size: size,
           );

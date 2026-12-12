@@ -1,9 +1,7 @@
-import 'package:dashuri_core/dashuri_core.dart';
 import 'package:dashuri_design_system/dashuri_design_system.dart';
 import 'package:dashuri_navigation/dashuri_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:get_it/get_it.dart';
 
 import '../../application/conversation_cubit.dart';
 import '../widgets/chat_format.dart';
@@ -16,6 +14,7 @@ class ConversationPage extends StatefulWidget {
     super.key,
     this.embedded = false,
     this.replaceRouteWhenStarted = false,
+    this.canStartCalls = true,
   });
 
   /// Shown as the right pane of the inbox (no back button).
@@ -25,16 +24,12 @@ class ConversationPage extends StatefulWidget {
   /// conversation, replace the route with the real id.
   final bool replaceRouteWhenStarted;
 
+  /// False in Host Mode: hosts receive calls, they don't place them, so the
+  /// chat shows no video-call buttons (decided by the routes).
+  final bool canStartCalls;
+
   @override
   State<ConversationPage> createState() => _ConversationPageState();
-}
-
-/// False in Host Mode: hosts receive calls, they don't place them, so the
-/// chat shows no video-call buttons there.
-bool chatCanStartCalls() {
-  final sl = GetIt.instance;
-  if (!sl.isRegistered<ExperienceController>()) return true;
-  return sl<ExperienceController>().effectiveMode != ExperienceMode.host;
 }
 
 class _ConversationPageState extends State<ConversationPage> {
@@ -81,7 +76,7 @@ class _ConversationPageState extends State<ConversationPage> {
         final cubit = context.read<ConversationCubit>();
         final name = state.peerName ?? 'Conversation';
         final peer = state.peerUserId;
-        final canCall = peer != null && chatCanStartCalls();
+        final canCall = peer != null && widget.canStartCalls;
         return Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: !widget.embedded,
