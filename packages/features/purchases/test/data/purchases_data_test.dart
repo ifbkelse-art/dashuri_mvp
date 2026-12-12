@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:dashuri_core/dashuri_core.dart';
 import 'package:feature_purchases/feature_purchases.dart' hide PurchaseStatus;
+import 'package:feature_purchases/src/data/datasources/no_payment_checkout.dart';
 import 'package:feature_purchases/src/data/datasources/play_store_billing.dart';
 import 'package:feature_purchases/src/data/datasources/purchases_remote_data_source.dart';
-import 'package:feature_purchases/src/data/datasources/razorpay_checkout.dart';
 import 'package:feature_purchases/src/data/datasources/sha256.dart';
 import 'package:feature_purchases/src/data/models/purchases_json.dart';
 import 'package:feature_purchases/src/data/repositories/purchases_repository_impl.dart';
@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../helpers/fixtures.dart';
 
@@ -33,23 +32,6 @@ const purchase = PurchaseNeedsVerification(
   purchaseToken: 'tok',
   orderId: null,
 );
-
-/// Stands in for the plugin: records options and lets the test fire events.
-class _FakeRazorpay extends Mock implements Razorpay {
-  final handlers = <String, Function>{};
-  Map<String, dynamic>? opened;
-  var cleared = false;
-
-  @override
-  void on(String event, Function handler, {bool rawMap = false}) =>
-      handlers[event] = handler;
-
-  @override
-  void open(Map<String, dynamic> options) => opened = options;
-
-  @override
-  void clear() => cleared = true;
-}
 
 void main() {
   setUpAll(() {
@@ -631,71 +613,10 @@ void main() {
       expect(enabled, 0);
     });
   });
-  group('razorpay checkout', () {
-    test(
-      'opens with the public key, provider order and server amount',
-      () async {
-        final fake = _FakeRazorpay();
-        final checkout = RazorpayCheckout(factory: () => fake);
-        final future = checkout.open(order());
-        await Future<void>.delayed(Duration.zero);
-        expect(fake.opened?['key'], 'rzp_test_k');
-        expect(fake.opened?['order_id'], 'order_1');
-        expect(fake.opened?['amount'], 119900);
-        expect(fake.opened?['currency'], 'INR');
-        expect(fake.opened!.keys, isNot(contains('secret')));
-        (fake.handlers[Razorpay.EVENT_PAYMENT_SUCCESS]!
-            as void Function(PaymentSuccessResponse))(
-          PaymentSuccessResponse('pay_1', 'order_1', 'sig', null),
-        );
-        expect(await future, success);
-        expect(fake.cleared, isTrue);
-      },
+  test('the app has no direct checkout: always unavailable', () async {
+    expect(
+      await const NoPaymentCheckout().open(order()),
+      const CheckoutFailed('checkout_unavailable'),
     );
-
-    test('cancel maps to dismissed; errors map to codes', () async {
-      for (final (code, want) in [
-        (Razorpay.PAYMENT_CANCELLED, const CheckoutDismissed()),
-        (
-          Razorpay.NETWORK_ERROR,
-          const CheckoutFailed('network_unavailable', message: 'm'),
-        ),
-        (
-          Razorpay.UNKNOWN_ERROR,
-          const CheckoutFailed('payment_failed', message: 'm'),
-        ),
-      ]) {
-        final fake = _FakeRazorpay();
-        final future = RazorpayCheckout(factory: () => fake).open(order());
-        await Future<void>.delayed(Duration.zero);
-        (fake.handlers[Razorpay.EVENT_PAYMENT_ERROR]!
-            as void Function(PaymentFailureResponse))(
-          PaymentFailureResponse(code, 'm', null),
-        );
-        expect(await future, want);
-      }
-    });
-
-    test('an order without a key never opens the checkout', () async {
-      final fake = _FakeRazorpay();
-      const o = GatewayOrder(
-        orderId: 'dsh_1',
-        provider: 'razorpay',
-        providerOrderId: '',
-        keyId: '',
-        productId: 'dia_1199',
-        amountPaise: 119900,
-        currency: 'INR',
-        diamonds: 54000,
-        environment: 'test',
-        state: GatewayOrderState.created,
-        diamondsCredited: 0,
-      );
-      expect(
-        await RazorpayCheckout(factory: () => fake).open(o),
-        const CheckoutFailed('checkout_unavailable'),
-      );
-      expect(fake.opened, isNull);
-    });
   });
 }

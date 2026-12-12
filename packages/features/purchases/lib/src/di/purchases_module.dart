@@ -6,9 +6,9 @@ import '../application/purchase_bloc.dart';
 import '../application/purchase_history_cubit.dart';
 import '../application/purchase_recovery.dart';
 import '../data/datasources/demo_direct_razorpay_billing.dart';
+import '../data/datasources/no_payment_checkout.dart';
 import '../data/datasources/play_store_billing.dart';
 import '../data/datasources/purchases_remote_data_source.dart';
-import '../data/datasources/razorpay_checkout.dart';
 import '../data/datasources/store_billing.dart';
 import '../data/repositories/purchases_repository_impl.dart';
 import '../domain/ports/payment_checkout.dart';
@@ -51,7 +51,7 @@ void registerPurchasesFeature(
               userChoiceBilling: userChoiceBilling,
             ),
     )
-    ..registerLazySingleton<PaymentCheckout>(RazorpayCheckout.new)
+    ..registerLazySingleton<PaymentCheckout>(NoPaymentCheckout.new)
     ..registerLazySingleton<PurchasesRemoteDataSource>(
       () => PurchasesRemoteDataSource(sl<ApiClient>()),
     )
