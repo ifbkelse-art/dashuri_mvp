@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { Banner, ErrorBanner, PageHead, Pill, Skeleton } from '../components/ui';
+import { Banner, EmptyState, ErrorBanner, PageHead, Pill, Skeleton } from '../components/ui';
 import { describeError } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { AdminGift, GiftPriceChange, GiftTier } from '../lib/types';
@@ -181,7 +181,7 @@ export function Gifts() {
         </p>
         <ErrorBanner error={flagged.error} onRetry={flagged.reload} />
         {(flagged.data?.items ?? []).length === 0 ? (
-          <span className="muted">No flagged gifts.</span>
+          <EmptyState bare title="No flagged gifts." />
         ) : (
           <div className="table-wrap">
             <table>

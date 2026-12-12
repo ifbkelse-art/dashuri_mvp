@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMedia } from '../components/MediaViewer';
 import { useAuth } from '../auth/AuthContext';
-import { Banner, ErrorBanner, PageHead, Pill, Skeleton } from '../components/ui';
+import { Banner, EmptyState, ErrorBanner, PageHead, Pill, Skeleton } from '../components/ui';
 import { describeError } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { ReelDecision, ReelQueueItem } from '../lib/types';
@@ -23,8 +23,7 @@ const SOURCE: Record<string, string> = {
 };
 
 /**
- * Reels moderation queue (EXPERIMENT, empty while Reels is off). Nothing is
- * published without a decision: uncertain automated checks, first reels,
+ * Reels moderation queue. Nothing is published without a decision: uncertain automated checks, first reels,
  * reports and appeals all land here. Video links are short-lived (15 min).
  * The server refuses decisions on your own reel (self_review).
  */
@@ -74,17 +73,24 @@ export function ReelsModeration() {
   const left = (queue.data?.items ?? []).filter((i) => !gone[i.case_id]);
   return (
     <>
-      <PageHead title="Reels moderation" lede="Nothing goes live without a decision. Video links expire after 15 minutes; reload the queue if one stops playing." />
+      <PageHead
+        title="Reels"
+        lede="Nothing goes live without a decision: uncertain automated checks, a creator's first reels, reports and appeals land here. Video links expire after 15 minutes; the page fetches fresh ones when you press play."
+      />
       <ErrorBanner error={queue.error} onRetry={queue.reload} />
       {error && <Banner tone="error">{error}</Banner>}
       {queue.loading && !queue.data ? (
         <Skeleton rows={4} />
       ) : left.length === 0 ? (
-        <section className="card" style={{ alignItems: 'center', textAlign: 'center' }}>
-          <span className="serif" style={{ fontSize: 26 }}>All caught up</span>
-          <span className="small muted">Reels is switched off on this server until R2 is configured; the queue stays empty until then.</span>
-          <button type="button" className="btn btn-ghost" onClick={() => void queue.reload()}>Check again</button>
-        </section>
+        <EmptyState
+          title="All caught up"
+          hint="No reels are waiting for a decision. The queue isn't refreshed in the background, so press Check again to look for new ones."
+          action={
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void queue.reload()}>
+              Check again
+            </button>
+          }
+        />
       ) : (
         <>
           <div className="two" style={{ maxWidth: 760 }}>

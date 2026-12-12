@@ -197,11 +197,14 @@ func (r AdminFinanceRepo) WebhookEvents(ctx context.Context, provider, outcome s
 // FinanceAudit lists money-related audit events only.
 func (r AdminFinanceRepo) FinanceAudit(ctx context.Context, limit int) ([]admin.AuditItem, error) {
 	rows, err := r.Pool.Query(ctx, `
-		select e.at, e.actor, ap.display_name, e.action, e.target, tp.display_name,
+		select e.at, e.actor, coalesce(ap.display_name, sm.name), e.action, e.target, coalesce(tp.display_name, tm.name),
 		       nullif(coalesce(e.details->>'reason', e.details->>'note', e.details->>'resolution'), '')
 		  from audit.events e
 		  left join identity.profiles ap on ap.user_id::text = e.actor
 		  left join identity.profiles tp on tp.user_id::text = e.target
+		  -- Staff accounts have no app profile: use the staff member's name.
+		  left join staff.members sm on sm.id::text = e.actor
+		  left join staff.members tm on tm.id::text = e.target
 		 where e.action like 'gateway.%' or e.action like 'purchase.%' or e.action like 'payouts.%'
 		    or e.action like 'finance.%' or e.action like 'ledger.%' or e.action like 'cashfree.%'
 		 order by e.id desc limit $1`, limit)

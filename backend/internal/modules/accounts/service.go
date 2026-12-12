@@ -200,6 +200,37 @@ func (s *Service) GetProfile(ctx context.Context, p auth.Principal, userId strin
 	return s.profileFrom(ctx, row, false), nil
 }
 
+// GetAdminProfile: GET /v1/admin/profiles/{userId}. Staff view: any account
+// status, no block filter, approved and pending photos, plus gender, the
+// declared date of birth and age. Moderator/admin only (route guard).
+func (s *Service) GetAdminProfile(ctx context.Context, userId string) (AdminProfile, error) {
+	if !isUUID(userId) {
+		return AdminProfile{}, apperr.NotFound("profile")
+	}
+	repo, err := s.repo()
+	if err != nil {
+		return AdminProfile{}, err
+	}
+	row, err := repo.OwnProfile(ctx, userId)
+	if errors.Is(err, ErrNotFound) {
+		return AdminProfile{}, apperr.NotFound("profile")
+	}
+	if err != nil {
+		return AdminProfile{}, internal(err)
+	}
+	acct, err := repo.Account(ctx, userId)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return AdminProfile{}, internal(err)
+	}
+	out := AdminProfile{Profile: s.profileFrom(ctx, row, false), AccountStatus: acct.Status, AgeMethod: acct.AgeMethod, StaffGender: row.Gender}
+	if acct.DateOfBirth != nil {
+		d := acct.DateOfBirth.Format("2006-01-02")
+		age := AgeOn(*acct.DateOfBirth, s.deps.Clock.Now().In(ist))
+		out.DateOfBirth, out.Age = &d, &age
+	}
+	return out, nil
+}
+
 // RequestPhotoUpload: POST /v1/me/photos/upload-tickets. Signed upload URL
 // for the private profile-photos bucket; the photo starts pending_review.
 func (s *Service) RequestPhotoUpload(ctx context.Context, p auth.Principal, in PhotoUploadTicketRequest) (PhotoUploadTicket, error) {

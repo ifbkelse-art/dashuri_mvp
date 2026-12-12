@@ -125,11 +125,14 @@ func (r AdminConsoleRepo) Adjustments(ctx context.Context, status string, limit 
 // so ids, amounts or other fields stored there do not leak into the list.
 func (r AdminConsoleRepo) AuditEvents(ctx context.Context, limit int) ([]admin.AuditItem, error) {
 	rows, err := r.Pool.Query(ctx, `
-		select e.at, e.actor, ap.display_name, e.action, e.target, tp.display_name,
+		select e.at, e.actor, coalesce(ap.display_name, sm.name), e.action, e.target, coalesce(tp.display_name, tm.name),
 		       nullif(coalesce(e.details->>'reason', e.details->>'decision_reason'), '')
 		  from audit.events e
 		  left join identity.profiles ap on ap.user_id::text = e.actor
 		  left join identity.profiles tp on tp.user_id::text = e.target
+		  -- Staff accounts have no app profile: use the staff member's name.
+		  left join staff.members sm on sm.id::text = e.actor
+		  left join staff.members tm on tm.id::text = e.target
 		 order by e.id desc
 		 limit $1`, limit)
 	if err != nil {

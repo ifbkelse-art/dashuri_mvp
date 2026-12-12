@@ -125,7 +125,8 @@ export class AdminApi {
       ? Promise.resolve<Items<UserName>>({ items: [] })
       : this.request<Items<UserName>>('GET', `/v1/admin/users?ids=${ids.map(encodeURIComponent).join(',')}`);
 
-  // Public profile (same endpoint the app uses): name, bio, approved photos.
+  // Staff profile: name, bio, photos, city, plus account status, gender,
+  // declared date of birth and age (staff only; older servers omit those).
   profile = (userId: string) => this.request<PublicProfile>('GET', `/v1/admin/profiles/${encodeURIComponent(userId)}`);
 
   // Admins (owner only).
@@ -189,8 +190,10 @@ export class AdminApi {
   rejectAdjustment = (id: string) =>
     this.request<unknown>('POST', `/v1/admin/ledger/adjustments/${encodeURIComponent(id)}/reject`, undefined, true);
 
-  // Payments and payouts (Razorpay / RazorpayX, 2026-11-30). Every action
-  // that moves money is idempotent, needs the finance role and is audited.
+  // Payments and payouts. Purchases come from Google Play Billing; Razorpay is
+  // dormant (old orders still sync and refund) and payouts are manual UPI/bank
+  // transfers with a UTR. Every action that moves money is idempotent, needs
+  // the finance role and is audited.
   financeSummary = (days = 30) => this.request<FinanceSummary>('GET', `/v1/admin/finance/summary?days=${days}`);
   payments = (opts: { state?: string; q?: string; cursor?: string; channel?: string; reporting?: string } = {}) =>
     this.request<FinancePage<AdminOrderRow>>('GET', `/v1/admin/finance/payments?limit=50${qs(opts)}`);
@@ -273,8 +276,7 @@ export class AdminApi {
   decideArrival = (photoId: string, decision: 'approve' | 'reject' | 'remove', reason?: string) =>
     this.request<ArrivalQueueItem>('POST', `/v1/admin/arrival-photos/${encodeURIComponent(photoId)}/decision`, { decision, reason: reason ?? '' }, true);
 
-  // Reels moderation (EXPERIMENT; empty while Reels is off). Playback links
-  // in the queue are short-lived (15 min).
+  // Reels moderation. Playback links in the queue are short-lived (15 min).
   reelsQueue = (cursor?: string) =>
     this.request<Page<ReelQueueItem>>('GET', `/v1/admin/reels/queue?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
   decideReel = (reelId: string, decision: ReelDecision, reasonCode: string, note?: string) =>

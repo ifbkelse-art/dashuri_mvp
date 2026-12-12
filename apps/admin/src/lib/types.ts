@@ -56,6 +56,10 @@ export interface VerificationQueueItem {
   status: VerificationStatus;
   submitted_at: string;
   level: number;
+  /** Age from the self-declared date of birth (servers before 0.1.0+35 omit it). */
+  age?: number | null;
+  /** Gender chosen at sign-up, locked afterwards. */
+  gender?: string | null;
 }
 
 export interface EvidenceItem {
@@ -187,12 +191,27 @@ export interface UserName {
   display_name: string;
 }
 
+/**
+ * GET /v1/admin/profiles/{userId}: the profile plus staff-only facts. The
+ * staff-only fields are optional because older servers return only the
+ * public profile (no gender, no date of birth, active accounts only).
+ */
 export interface PublicProfile {
   user_id: string;
   display_name: string;
   bio: string | null;
   languages: string[];
   photo_urls: string[];
+  is_host?: boolean;
+  level?: number;
+  city?: { id: string; name: string; state: string } | null;
+  account_status?: string;
+  /** Self-declared date of birth (YYYY-MM-DD). */
+  date_of_birth?: string | null;
+  age?: number | null;
+  age_method?: 'self_declared' | 'kyc_verified' | null;
+  /** Chosen at sign-up and locked (409 gender_locked on change). */
+  gender?: string | null;
 }
 
 // ---------------------------------------------------------------- virtual gifts (2026-11-26)

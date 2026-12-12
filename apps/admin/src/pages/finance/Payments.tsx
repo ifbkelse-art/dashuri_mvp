@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
+import { Banner, EmptyState, ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
 import { formatDateTime, formatNumber, formatRupeesFromPaise } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
 import { FinanceNav, StatusPill, shortId } from './common';
@@ -31,9 +31,13 @@ export function Payments() {
     <>
       <PageHead
         title="Razorpay orders"
-        lede="Razorpay purchases made through Google Play's user choice screen. Diamonds are credited only after the server confirms the capture; each one is then reported to Google within 24 hours."
+        lede="Older Razorpay orders (website checkout and the retired in-app flow). Sync and refund them here; Diamonds are credited only after the server confirms the capture."
       />
       <FinanceNav />
+      <Banner tone="info">
+        Razorpay is dormant. The Android app sells Diamonds through Google Play Billing only, and website checkout is switched off
+        (RAZORPAY_WEB_CHECKOUT_ENABLED=false), so no new orders arrive here. Refunds and reconciliation of old orders still work.
+      </Banner>
       <form onSubmit={search} className="row" role="search">
         <div className="field" style={{ flex: 1, minWidth: 240 }}>
           <label htmlFor="pay-q">Find an order</label>
@@ -67,7 +71,7 @@ export function Payments() {
       {list.loading && !list.data ? (
         <Skeleton rows={4} />
       ) : list.data?.items.length === 0 ? (
-        <p className="muted">No orders match.</p>
+        <EmptyState title={q || state || reporting ? 'No orders match these filters.' : 'No Razorpay orders.'} hint={q || state || reporting ? 'Clear the search or pick another filter.' : 'New purchases go through Google Play; see Diamond credits.'} />
       ) : (
         <div className="table-wrap">
           <table>
@@ -86,7 +90,7 @@ export function Payments() {
             <tbody>
               {list.data?.items.map((o) => (
                 <tr key={o.order_id}>
-                  <td>{formatDateTime(o.created_at)}</td>
+                  <td className="num">{formatDateTime(o.created_at)}</td>
                   <td>{o.display_name ?? shortId(o.user_id)}</td>
                   <td>{formatNumber(o.diamonds)} Diamonds</td>
                   <td>{formatRupeesFromPaise(o.amount_paise)}</td>

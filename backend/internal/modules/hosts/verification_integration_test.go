@@ -232,6 +232,23 @@ func TestVerificationWorkflowAuditAndPriceCaps(t *testing.T) {
 		t.Fatalf("%+v %v", v, err)
 	}
 	appID := *v.ApplicationId
+	// Staff see the host's age (from the declared DOB) in the queue.
+	q, err := e.svc.VerificationQueue(e.ctx, "", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, it := range q.Items {
+		if it.HostId == hid {
+			found = true
+			if it.Age == nil || *it.Age < 18 {
+				t.Fatalf("queue age: %+v", it)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("host %s not in queue", hid)
+	}
 	if _, err := e.svc.SubmitVerification(e.ctx, hp, hosts.SubmitVerificationRequest{EvidenceIds: []string{face.EvidenceId, idDoc.EvidenceId}}); callstest.Rule(err) != "verification_not_allowed" {
 		t.Fatalf("double submit: %v", err)
 	}

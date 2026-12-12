@@ -1,23 +1,34 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { MediaThumb, guessKind, useMedia } from '../components/MediaViewer';
 import { useAuth } from '../auth/AuthContext';
 import { useCounts } from '../components/Layout';
-import { Avatar, Banner, ErrorBanner, Pill, Skeleton, verificationTone } from '../components/ui';
+import { AccountPill, Avatar, BackLink, Banner, ErrorBanner, Pill, Skeleton, useTitle, verificationTone } from '../components/ui';
 import { describeError } from '../lib/api';
-import { evidenceLabels, formatDateTime, formatNumber, humanizeAction, priceLimit, reasonRequired, verificationActions, verificationLabels } from '../lib/format';
+import {
+  UNVERIFIED_CALL_LIMIT,
+  evidenceLabels,
+  formatDateTime,
+  formatNumber,
+  genderLabels,
+  humanizeAction,
+  levelPrice,
+  reasonRequired,
+  verificationActions,
+  verificationLabels,
+} from '../lib/format';
 import type { EvidenceAccess, VerificationAction } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
 
 const ACTION_COPY: Record<VerificationAction, { label: string; kind: 'primary' | 'danger' | 'plain'; reason: string; hint: string; done: string }> = {
   start_review: { label: 'Start review', kind: 'plain', reason: 'Note (optional)', hint: 'Anything for other reviewers', done: 'Marked under review. Other staff see that it is being handled.' },
   request_info: { label: 'Request info', kind: 'plain', reason: 'What should the host send again? (shown to the host)', hint: 'e.g. The face video is too dark. Please record again in good light.', done: 'Request sent. The host sees your message in the app and can resubmit.' },
-  approve: { label: 'Approve', kind: 'primary', reason: 'Reason (recorded)', hint: 'e.g. Face video and live photo match the profile photos', done: 'Approved. The Verified Host badge is live, the host can withdraw earnings and can raise their rate up to their level limit.' },
+  approve: { label: 'Approve', kind: 'primary', reason: 'Reason (recorded)', hint: 'e.g. Face video and live photo match the profile photos', done: `Approved. The Verified badge is live, the ${UNVERIFIED_CALL_LIMIT}-call limit no longer applies and the host can withdraw earnings.` },
   reject: { label: 'Reject', kind: 'danger', reason: 'Reason shown to the host (required)', hint: 'e.g. Face not visible in the video', done: 'Rejected. The host has been told why and can apply again.' },
   under_age: { label: 'Under 18', kind: 'danger', reason: 'What shows they are under 18? (required)', hint: 'e.g. Face video shows a child of about 15', done: 'Rejected and the account is suspended. They can appeal.' },
-  suspend: { label: 'Suspend', kind: 'danger', reason: 'Why suspend? (required)', hint: 'e.g. Under investigation for a report', done: 'Suspended. The rate was capped at 3,000/min (or the level limit) and the host was notified.' },
-  reinstate: { label: 'Reinstate', kind: 'plain', reason: 'Why reinstate? (required)', hint: 'e.g. Investigation closed, no violation', done: 'Reinstated. The badge is back; the host can raise their rate again.' },
-  revoke: { label: 'Revoke', kind: 'danger', reason: 'Why revoke? (required)', hint: 'e.g. The evidence belongs to someone else', done: 'Verification revoked. Badge removed, rate capped, host notified.' },
+  suspend: { label: 'Suspend', kind: 'danger', reason: 'Why suspend? (required)', hint: 'e.g. Under investigation for a report', done: `Suspended. The badge is hidden, withdrawals are blocked and the ${UNVERIFIED_CALL_LIMIT}-call limit applies again. The host was notified.` },
+  reinstate: { label: 'Reinstate', kind: 'plain', reason: 'Why reinstate? (required)', hint: 'e.g. Investigation closed, no violation', done: 'Reinstated. The badge is back and the host can withdraw again.' },
+  revoke: { label: 'Revoke', kind: 'danger', reason: 'Why revoke? (required)', hint: 'e.g. The evidence belongs to someone else', done: 'Verification revoked. The badge is removed, withdrawals are blocked and the host was notified.' },
 };
 
 export function HostReview() {
@@ -44,7 +55,9 @@ export function HostReview() {
   const name = profile.data?.display_name ?? 'Host';
   const self = staff?.user_id === hostId;
   const actions = d ? verificationActions[d.status] ?? [] : [];
-  const verified = d?.status === 'verified';
+  const p = profile.data;
+  useTitle(p ? `${name} (verification)` : 'Verification');
+  const minor = p?.age != null && p.age < 18;
   const copy = pick ? ACTION_COPY[pick] : null;
   const needsReason = pick ? reasonRequired.has(pick) || pick === 'request_info' : false;
 
@@ -87,32 +100,40 @@ export function HostReview() {
 
   return (
     <>
-      <Link to="/hosts" className="small" style={{ fontWeight: 600, textDecoration: 'none', alignSelf: 'flex-start', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
-        ← All applications
-      </Link>
+      <BackLink to="/hosts">Verified Hosts</BackLink>
       <ErrorBanner error={detail.error} onRetry={detail.reload} />
       {detail.loading && !d ? (
         <Skeleton rows={6} />
       ) : d ? (
         <>
-          <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
+          <header className="detail-head">
             <Avatar name={name} large />
-            <div style={{ flex: 1, minWidth: 220 }}>
-              <h1 className="serif" style={{ fontSize: 40, lineHeight: 1.05 }}>
+            <div className="detail-head-text">
+              <h1>
                 {name}
+                {p?.age != null && <span className="detail-age">, {p.age}</span>}
               </h1>
               <span className="muted small">
-                Verified Host application{d.application ? ` · submitted ${formatDateTime(d.application.submitted_at)}` : ''}
+                {[p?.gender ? genderLabels[p.gender] ?? p.gender : null, p?.city?.name, `Level ${d.level}`].filter(Boolean).join(' · ')}
+                {d.application ? ` · requested ${formatDateTime(d.application.submitted_at)}` : ''}
               </span>
             </div>
-            <Pill tone={verificationTone(d.status)}>{verificationLabels[d.status] ?? d.status}</Pill>
+            <div className="detail-head-pills">
+              {p?.account_status && p.account_status !== 'active' && <AccountPill status={p.account_status} />}
+              <Pill tone={verificationTone(d.status)}>{verificationLabels[d.status] ?? d.status}</Pill>
+            </div>
           </header>
           {result && <Banner tone={result.ok ? 'ok' : 'error'}>{result.text}</Banner>}
           {self && <Banner tone="warn">This is your own account. You can't review it; another staff member must.</Banner>}
+          {minor && (
+            <Banner tone="error">
+              The declared date of birth makes this person {p?.age}. Hosts must be 18 or older: choose Under 18 unless the evidence clearly shows an adult.
+            </Banner>
+          )}
           <div className="row">
             <div className="col-3">
               <section className="card">
-                <h2>Public profile</h2>
+                <h2>Profile</h2>
                 {profile.data?.photo_urls.length ? (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
                     {profile.data.photo_urls.map((u, i, all) => (
@@ -123,14 +144,36 @@ export function HostReview() {
                   </div>
                 ) : (
                   <p className="muted" style={{ margin: 0 }}>
-                    No approved public photos yet.
+                    No profile photos yet.
                   </p>
                 )}
                 <dl className="dl">
+                  <dt>Age</dt>
+                  <dd>
+                    {p?.age != null ? (
+                      <>
+                        {p.age} <span className="muted small">(born {p.date_of_birth}, {p.age_method === 'kyc_verified' ? 'from KYC' : 'self-declared'})</span>
+                      </>
+                    ) : (
+                      <span className="muted">Not shown by this server</span>
+                    )}
+                  </dd>
+                  <dt>Gender</dt>
+                  <dd>
+                    {p?.gender ? (
+                      <>
+                        {genderLabels[p.gender] ?? p.gender} <span className="muted small">(set at sign-up, locked)</span>
+                      </>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </dd>
+                  <dt>City</dt>
+                  <dd>{p?.city ? `${p.city.name}, ${p.city.state}` : '—'}</dd>
                   <dt>Bio</dt>
-                  <dd>{profile.data?.bio || '—'}</dd>
+                  <dd>{p?.bio || '—'}</dd>
                   <dt>Languages</dt>
-                  <dd>{profile.data?.languages.join(' · ') || '—'}</dd>
+                  <dd>{p?.languages.join(' · ') || '—'}</dd>
                 </dl>
               </section>
               <section className="card">
@@ -193,32 +236,27 @@ export function HostReview() {
             </div>
             <div className="col-2">
               <section className="card">
-                <h2>Pricing</h2>
-                <dl className="dl" style={{ gridTemplateColumns: '1fr max-content' }}>
+                <h2>What the badge changes</h2>
+                <dl className="dl dl-right">
                   <dt>Level</dt>
                   <dd>
                     <strong>{d.level}</strong>
                   </dd>
-                  <dt>Current rate</dt>
+                  <dt>Call price (set by level)</dt>
                   <dd>
-                    <strong>{formatNumber(d.rate_per_minute)} / min</strong>
+                    <strong>{formatNumber(levelPrice(d.level))} Diamonds/min</strong>
                   </dd>
-                  <dt>Limit {verified ? 'now (verified)' : 'now (not verified)'}</dt>
+                  <dt>Calls without the badge</dt>
                   <dd>
-                    <strong>{formatNumber(priceLimit(d.level, verified))} / min</strong>
+                    <strong>{UNVERIFIED_CALL_LIMIT} in their lifetime</strong>
                   </dd>
-                  {!verified && (
-                    <>
-                      <dt>Limit if approved</dt>
-                      <dd>
-                        <strong>{formatNumber(priceLimit(d.level, true))} / min</strong>
-                      </dd>
-                    </>
-                  )}
+                  <dt>Withdrawals</dt>
+                  <dd>
+                    <strong>Verified only</strong>
+                  </dd>
                 </dl>
-                <p className="small" style={{ margin: 0, color: 'var(--text-2)', lineHeight: 1.5 }}>
-                  Approving keeps the current rate; the host raises it themselves. Suspending or revoking caps the rate at once. Calls already in progress keep
-                  their price.
+                <p className="small text-2">
+                  The price comes from the host's level (600 to 2,400 Diamonds/min) and doesn't change with verification. Hosts can't set their own price.
                 </p>
               </section>
               <section className="card">

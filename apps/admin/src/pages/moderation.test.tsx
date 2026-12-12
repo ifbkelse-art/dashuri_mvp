@@ -124,13 +124,13 @@ describe('Audit log', () => {
 });
 
 describe('Navigation by role', () => {
-  it('a moderator sees Reels moderation but not the Audit log', async () => {
+  it('a moderator sees Reels but not the Audit log', async () => {
     render(
       <MemoryRouter initialEntries={['/reels']}>
         <AppRoutes />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('link', { name: 'Reels moderation' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Reels' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Audit log' })).not.toBeInTheDocument();
   });
 

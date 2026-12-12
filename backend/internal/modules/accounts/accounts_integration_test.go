@@ -150,6 +150,26 @@ func TestPublicProfileHidesGenderAndRespectsBlocks(t *testing.T) {
 	if len(own.PhotoUrls) != 2 || own.Gender == nil {
 		t.Fatalf("own: %+v", own)
 	}
+	// The staff view shows gender, the declared DOB and age, and still
+	// finds a suspended account (which the public view hides).
+	if _, err := admin.Exec(ctx, `update identity.accounts set status = 'suspended' where id = $1`, target); err != nil {
+		t.Fatal(err)
+	}
+	ap, err := s.GetAdminProfile(ctx, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ap.StaffGender == nil || *ap.StaffGender != "woman" || ap.DateOfBirth == nil || *ap.DateOfBirth != "1995-01-01" ||
+		ap.Age == nil || *ap.Age < 30 || ap.AccountStatus != "suspended" || ap.AgeMethod == nil {
+		t.Fatalf("admin profile: %+v", ap)
+	}
+	ab, _ := json.Marshal(ap)
+	if !strings.Contains(string(ab), `"gender":"woman"`) || !strings.Contains(string(ab), `"age":`) {
+		t.Fatalf("admin profile json: %s", ab)
+	}
+	if _, err := s.GetAdminProfile(ctx, "not-a-uuid"); apperr.As(err).Kind != apperr.KindNotFound {
+		t.Fatalf("bad id: %v", err)
+	}
 }
 
 func TestAgeDeclaration(t *testing.T) {

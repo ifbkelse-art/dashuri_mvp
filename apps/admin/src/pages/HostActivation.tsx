@@ -1,20 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useCounts } from '../components/Layout';
-import { Avatar, Banner, ErrorBanner, Pill, Skeleton } from '../components/ui';
+import { Avatar, BackLink, Banner, ErrorBanner, Pill, Skeleton, useTitle } from '../components/ui';
 import { describeError } from '../lib/api';
-import { formatDateTime } from '../lib/format';
+import { ageOn, formatDateTime } from '../lib/format';
 import { useLoad } from '../lib/useLoad';
-
-/** Age on a date in whole years (the server re-checks 18+ authoritatively). */
-export function ageOn(dob: string, today = new Date()): number {
-  const [y, m, d] = dob.split('-').map(Number);
-  if (!y || !m || !d) return NaN;
-  let age = today.getFullYear() - y;
-  if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age--;
-  return age;
-}
 
 export function HostActivation() {
   const { userId = '' } = useParams();
@@ -58,7 +49,7 @@ export function HostActivation() {
       await api.kycDecision(userId, pick, reason.trim(), pick === 'approve' ? dob : undefined);
       setResult({
         ok: true,
-        text: pick === 'approve' ? 'Approved. The host role is active and they can go online, up to 3,000 Diamonds/min within their level.' : 'Rejected. The applicant has been told.',
+        text: pick === 'approve' ? 'Approved. The host role is active; their call price is set by level and the Verified badge is separate.' : 'Rejected. The applicant has been told.',
       });
       setPick(null);
       refreshCounts();
@@ -71,12 +62,11 @@ export function HostActivation() {
 
   const decided = result?.ok;
   const name = app?.display_name ?? profile.data?.display_name ?? 'Applicant';
+  useTitle(`${name} (host approval)`);
 
   return (
     <>
-      <Link to="/hosts?tab=new" className="small" style={{ fontWeight: 600, textDecoration: 'none', alignSelf: 'flex-start', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
-        ← New host applications
-      </Link>
+      <BackLink to="/hosts?tab=new">Legacy approvals</BackLink>
       <ErrorBanner error={apps.error} onRetry={apps.reload} />
       {apps.loading && !apps.data ? (
         <Skeleton rows={5} />
@@ -92,7 +82,7 @@ export function HostActivation() {
               </h1>
               <span className="muted small">New host · applied {formatDateTime(app?.applied_at)}</span>
             </div>
-            {app && <Pill tone={app.state === 'kyc_pending' ? 'brand' : 'neutral'}>{app.state === 'kyc_pending' ? 'Ready to decide' : 'Waiting for ID check'}</Pill>}
+            {app && <Pill tone={app.state === 'kyc_pending' ? 'brand' : 'neutral'}>{app.state === 'kyc_pending' ? 'Ready to decide' : 'Not started'}</Pill>}
           </header>
           {result && <Banner tone={result.ok ? 'ok' : 'error'}>{result.text}</Banner>}
           {self && <Banner tone="warn">This is your own account. Another staff member must decide.</Banner>}
@@ -111,8 +101,8 @@ export function HostActivation() {
                   <dd>{profile.data?.languages.join(' · ') || '—'}</dd>
                 </dl>
                 <p className="small" style={{ margin: 0, color: 'var(--text-2)', lineHeight: 1.5 }}>
-                  Check the applicant's ID outside the console (no ID vendor is connected yet), then confirm the date of birth from the ID below. The server
-                  refuses anyone under 18.
+                  Legacy flow, used only if host approval is switched back on. Dashuri doesn't collect ID proof: confirm the date of birth you were given.
+                  The server refuses anyone under 18.
                 </p>
               </section>
               <section className="card col-2">
@@ -123,7 +113,7 @@ export function HostActivation() {
                   </p>
                 ) : app?.state === 'applied' ? (
                   <Banner tone="info">
-                    Waiting for the applicant to start the ID check in the app. You can approve or reject once they have.
+                    The applicant hasn't finished their host profile yet. You can approve or reject once they have.
                   </Banner>
                 ) : (
                   <>

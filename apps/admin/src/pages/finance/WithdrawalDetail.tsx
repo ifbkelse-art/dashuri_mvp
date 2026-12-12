@@ -10,7 +10,7 @@ import { FinanceNav, StatusPill, shortId } from './common';
 type Action = 'approve' | 'reject' | 'retry' | 'release' | 'sync';
 
 const CONFIRM: Record<Exclude<Action, 'sync'>, string> = {
-  approve: 'Approve this payout? With RazorpayX it is sent now; with manual payouts you then pay it by UPI and record the UTR here.',
+  approve: 'Approve this payout? Then pay the net amount by UPI or bank transfer and record the UTR here. (With RazorpayX, if it is ever switched on, it is sent at once.)',
   reject: 'Reject this withdrawal? The Beans go back to the host.',
   retry: 'Send a new payout attempt?',
   release: 'Give up on this withdrawal? The Beans go back to the host.',

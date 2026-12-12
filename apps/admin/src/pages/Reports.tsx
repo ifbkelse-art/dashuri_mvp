@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useCounts } from '../components/Layout';
-import { Banner, ErrorBanner, PageHead, Pill, Skeleton } from '../components/ui';
+import { AccountPill, Banner, EmptyState, ErrorBanner, PageHead, Pill, Skeleton, TabList } from '../components/ui';
 import { describeError } from '../lib/api';
-import { categoryLabels, formatDateTime, timeAgo } from '../lib/format';
+import { ageGender, categoryLabels, formatDateTime, timeAgo } from '../lib/format';
 import type { ModerationAction } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
 
@@ -49,6 +50,9 @@ export function Reports() {
 
   const report = tab === 'reports' ? reportItems.find((r) => r.report_id === sel) : undefined;
   const appeal = tab === 'appeals' ? appealItems.find((a) => a.appeal_id === sel) : undefined;
+  // The person the case is about: age, gender, status (staff profile).
+  const subjectId = report?.target_user_id ?? appeal?.user_id ?? null;
+  const subject = useLoad(() => (subjectId ? api.profile(subjectId).catch(() => null) : Promise.resolve(null)), [api, subjectId]);
 
   const choose = (t: Tab) => {
     setTab(t);
@@ -92,15 +96,24 @@ export function Reports() {
 
   return (
     <>
-      <PageHead title="Reports & appeals" lede="Highest severity first. Automated nudity flags from the first 3 minutes of calls appear with reports." />
-      <div className="tabs" role="tablist" aria-label="Queue">
-        <button type="button" role="tab" className="tab" aria-selected={tab === 'reports'} onClick={() => choose('reports')}>
-          Reports &amp; flags ({reportItems.length})
-        </button>
-        <button type="button" role="tab" className="tab" aria-selected={tab === 'appeals'} onClick={() => choose('appeals')}>
-          Appeals ({appealItems.length})
-        </button>
-      </div>
+      <PageHead
+        title="Reports & appeals"
+        lede="Highest severity first. Automated nudity flags from video calls appear with reports."
+        aside={
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void current.reload()} disabled={current.loading}>
+            {current.loading ? 'Loading…' : 'Reload'}
+          </button>
+        }
+      />
+      <TabList<Tab>
+        label="Queue"
+        value={tab}
+        onChange={choose}
+        tabs={[
+          { id: 'reports', label: <>Reports &amp; flags<span className="tab-count">{reportItems.length}</span></> },
+          { id: 'appeals', label: <>Appeals<span className="tab-count">{appealItems.length}</span></> },
+        ]}
+      />
       <ErrorBanner error={current.error} onRetry={current.reload} />
       {msg && <Banner tone={msg.ok ? 'ok' : 'error'}>{msg.text}</Banner>}
       {current.loading && !current.data ? (
@@ -108,7 +121,11 @@ export function Reports() {
       ) : (
         <div className="row">
           <ul className="col-2" style={{ listStyle: 'none', margin: 0, padding: 0, gap: 10 }}>
-            {ids.length === 0 && <li className="card empty">Queue is empty.</li>}
+            {ids.length === 0 && (
+              <li>
+                <EmptyState title={tab === 'reports' ? 'No open reports.' : 'No open appeals.'} hint="Press Reload after a while to look for new ones." />
+              </li>
+            )}
             {tab === 'reports'
               ? reportItems.map((r) => (
                   <li key={r.report_id}>
@@ -146,7 +163,14 @@ export function Reports() {
                   {report && (
                     <>
                       <dt>About</dt>
-                      <dd>{report.targetName}</dd>
+                      <dd>
+                        <strong>{report.targetName}</strong> <span className="muted">· {ageGender(subject.data?.age, subject.data?.gender)}</span>{' '}
+                        {subject.data?.account_status && subject.data.account_status !== 'active' && <AccountPill status={subject.data.account_status} />}
+                        <br />
+                        <Link className="small" to={`/moderation?user=${encodeURIComponent(report.target_user_id)}`}>
+                          See strikes and history
+                        </Link>
+                      </dd>
                       <dt>Evidence</dt>
                       <dd>{report.evidence_count ? `${report.evidence_count} item(s) on file` : 'None attached'}</dd>
                       <dt>Reporter said</dt>
@@ -155,6 +179,14 @@ export function Reports() {
                   )}
                   {appeal && (
                     <>
+                      <dt>From</dt>
+                      <dd>
+                        <strong>{appeal.display_name ?? 'Unknown user'}</strong> <span className="muted">· {ageGender(subject.data?.age, subject.data?.gender)}</span>
+                        <br />
+                        <Link className="small" to={`/moderation?user=${encodeURIComponent(appeal.user_id)}`}>
+                          See strikes and history
+                        </Link>
+                      </dd>
                       <dt>Original action</dt>
                       <dd>
                         {appeal.enforcement.action.replace(/_/g, ' ')} · {formatDateTime(appeal.enforcement.created_at)}
@@ -188,7 +220,7 @@ export function Reports() {
                 </div>
               </>
             ) : (
-              <p className="empty">Pick an item from the queue.</p>
+              <EmptyState bare title="Pick an item from the queue." />
             )}
           </section>
         </div>

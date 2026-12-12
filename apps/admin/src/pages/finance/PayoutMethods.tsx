@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
-import { Banner, ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
+import { Banner, EmptyState, ErrorBanner, PageHead, Pill, Skeleton } from '../../components/ui';
 import { describeError } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { useLoad } from '../../lib/useLoad';
@@ -56,7 +56,7 @@ export function PayoutMethods() {
       {list.loading && !list.data ? (
         <Skeleton rows={3} />
       ) : list.data?.items.length === 0 ? (
-        <p className="muted">Nothing here.</p>
+        <EmptyState title="No payout methods with this status." />
       ) : (
         list.data?.items.map((b) => {
           const canDecide = has('finance') && b.host_id !== staff?.user_id && b.name_review === 'pending';

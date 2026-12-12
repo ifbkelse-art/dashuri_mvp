@@ -52,7 +52,7 @@ beforeEach(() => {
   auth.staff = { user_id: 'staff-1', display_name: 'Founder', roles: ['customer', 'admin'] };
   auth.api = {
     verification: vi.fn(async () => detail('submitted')),
-    profile: vi.fn(async () => ({ user_id: 'h1', display_name: 'Rita', bio: 'Music', languages: ['Hindi'], photo_urls: [] })),
+    profile: vi.fn(async () => ({ user_id: 'h1', display_name: 'Rita', bio: 'Music', languages: ['Hindi'], photo_urls: [], age: 26, gender: 'woman', date_of_birth: '2000-05-01', age_method: 'self_declared', account_status: 'active' })),
     userNames: vi.fn(async () => ({ items: [] })),
     verificationAction: vi.fn(async () => detail('rejected')),
     evidenceAccess: vi.fn(),
@@ -62,11 +62,21 @@ beforeEach(() => {
 describe('Host review', () => {
   it('offers only the actions the status allows', async () => {
     review();
-    expect(await screen.findByRole('heading', { name: 'Rita' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Rita\s*, 26$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start review' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
-    expect(screen.getByText('5,000 / min')).toBeInTheDocument(); // limit if approved at level 5
+    // Level 5 price is fixed by level (Economy V2), whatever the badge.
+    expect(screen.getByText('2,400 Diamonds/min')).toBeInTheDocument();
+    // Staff see the locked gender and the declared age.
+    expect(screen.getByText('(set at sign-up, locked)')).toBeInTheDocument();
+    expect(screen.getByText(/born 2000-05-01, self-declared/)).toBeInTheDocument();
+  });
+
+  it('warns when the declared age is under 18', async () => {
+    auth.api.profile = vi.fn(async () => ({ user_id: 'h1', display_name: 'Rita', bio: null, languages: [], photo_urls: [], age: 16, gender: 'woman' }));
+    review();
+    expect(await screen.findByText(/makes this person 16/)).toBeInTheDocument();
   });
 
   it('shows Approve once under review', async () => {
@@ -111,7 +121,7 @@ describe('Role-based sections', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole('link', { name: 'Finance' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Host applications/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Verified Hosts/ })).not.toBeInTheDocument();
     expect(screen.getByText(/doesn't have access to this section/)).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { ErrorBanner, PageHead, Skeleton } from '../components/ui';
+import { EmptyState, ErrorBanner, PageHead, Skeleton } from '../components/ui';
 import { formatDateTime, humanizeAction } from '../lib/format';
 import { useLoad } from '../lib/useLoad';
 
@@ -43,7 +43,7 @@ export function AuditLog() {
       {audit.loading && !audit.data ? (
         <Skeleton rows={6} />
       ) : rows.length === 0 ? (
-        <section className="card"><span className="muted">{query ? 'No entries match.' : 'No staff actions yet.'}</span></section>
+        <EmptyState title={query ? 'No entries match.' : 'No staff actions yet.'} hint={query ? 'Try another name or action.' : undefined} />
       ) : (
         <div className="table-wrap">
           <table>

@@ -288,6 +288,9 @@ type VerificationQueueItem struct {
 	Status        string    `json:"status"`
 	SubmittedAt   time.Time `json:"submitted_at"`
 	Level         int       `json:"level"`
+	// Age (self-declared DOB, whole years) and gender: staff only.
+	Age    *int    `json:"age"`
+	Gender *string `json:"gender"`
 }
 
 // EvidenceAccess is a short-lived signed read URL for staff.
